@@ -1,11 +1,16 @@
-import "./globals.css";
-
-export const metadata = { title: "Studex" };
+import { LangProvider } from "@/i18n";
+import { Header } from "@/components/Header";
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <LangProvider>
+          <Header />
+          <main className="mx-auto max-w-4xl p-6">{children}</main>
+        </LangProvider>
+      </body>
     </html>
   );
 }
+
