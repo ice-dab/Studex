@@ -51,13 +51,14 @@ class User(Base):
 
 
 class Session(Base):
-    """Server-side session store: token -> user_id."""
+    """Server-side session store: sha256(token) -> user_id (raw token never stored)."""
 
     __tablename__ = "sessions"
 
-    token: Mapped[str] = mapped_column(String(64), primary_key=True)
+    token: Mapped[str] = mapped_column(String(64), primary_key=True)  # sha256 hex digest
     user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Profile(Base):
