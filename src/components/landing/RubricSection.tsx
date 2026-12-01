@@ -15,7 +15,7 @@ export function RubricSection() {
     <section id="rubric" className="border-b border-line py-20 sm:py-28">
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
         <Reveal>
-          <Eyebrow>03 —— {t("l2.eyebrow3")}</Eyebrow>
+          <Eyebrow>04 —— {t("l2.eyebrow3")}</Eyebrow>
           <div className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <h2 className="max-w-xl font-serif text-[36px] font-normal leading-[1.05] text-ink2 sm:text-[48px] lg:text-[60px] lg:leading-none">{t("l2.rubricH2")}</h2>
             <p className="max-w-md text-base leading-relaxed text-inksoft">{t("l2.rubricSub")}</p>

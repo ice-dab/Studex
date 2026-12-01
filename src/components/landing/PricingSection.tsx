@@ -30,7 +30,7 @@ export function PricingSection() {
     <section id="pricing" className="border-b border-line bg-p2 py-20 sm:py-28">
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
         <Reveal>
-          <Eyebrow>04 —— {t("l2.eyebrow4")}</Eyebrow>
+          <Eyebrow>05 —— {t("l2.eyebrow4")}</Eyebrow>
           <h2 className="mt-4 font-serif text-[36px] font-normal leading-[1.05] text-ink2 sm:text-[48px] lg:text-[60px] lg:leading-none">{t("l2.pricingH2")}</h2>
           <p className="mt-3 font-mono text-xs text-inksoft">* {t("l2.pricingNote")}</p>
         </Reveal>

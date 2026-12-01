@@ -9,8 +9,9 @@ const NAV = [
   { href: "#demo", key: "l2.navDemo", idx: "01" },
   { href: "#method", key: "l2.navMethod", idx: "02" },
   { href: "#how", key: "l2.navHow", idx: "03" },
-  { href: "#pricing", key: "l2.navPricing", idx: "04" },
-  { href: "#faq", key: "l2.navFaq", idx: "05" },
+  { href: "#rubric", key: "l2.navRubric", idx: "04" },
+  { href: "#pricing", key: "l2.navPricing", idx: "05" },
+  { href: "#faq", key: "l2.navFaq", idx: "06" },
 ];
 
 export function Header2() {

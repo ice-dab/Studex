@@ -21,7 +21,7 @@ export function FaqSection() {
     <section id="faq" className="border-b border-line py-20 sm:py-28">
       <div className="mx-auto grid max-w-[1320px] gap-10 px-4 sm:px-6 lg:grid-cols-[380px_1fr] lg:gap-20 lg:px-8">
         <Reveal>
-          <Eyebrow>05 —— {t("l2.eyebrow5")}</Eyebrow>
+          <Eyebrow>06 —— {t("l2.eyebrow5")}</Eyebrow>
           <h2 className="mt-4 max-w-xl font-serif text-[36px] font-normal leading-[1.1] text-ink2 sm:text-[44px] lg:text-[52px]">{t("l2.faqH2")}</h2>
         </Reveal>
         <Reveal delay={100}>
