@@ -203,6 +203,8 @@ Minimal indexes: `users.email` unique; `papers.search_id` btree; `searches.user_
 
 ## 7. Design and Technical Constraints
 
+- **Language policy**: all code, docs, commits, PRs, and UI default copy in English. UI ships an optional Malay (BM) language toggle (i18n: en default + ms).
+
 - 8-day hackathon: priority is easy deployment; no new infrastructure. No Redis, no queues, no additional microservices.
 - External API keys via env vars; do not commit secrets.
 - External source rate limits: avoid aggressive retries, use the in-memory cache to avoid getting banned during the demo.
