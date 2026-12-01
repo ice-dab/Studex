@@ -1,0 +1,43 @@
+{
+  "initial": {
+    "section_top": -8,
+    "text_top": 136.5399932861328,
+    "card_top": 135.19000244140625,
+    "section_h": 891
+  },
+  "scroll": {
+    "400": {
+      "text_top": -236.52999877929688,
+      "card_top": -305.2099914550781,
+      "text_delta": 26.93,
+      "card_delta": -40.4,
+      "progress": 0.4579
+    },
+    "800": {
+      "text_top": -609.5900268554688,
+      "card_top": -745.6199951171875,
+      "text_delta": 53.87,
+      "card_delta": -80.81,
+      "progress": 0.9068
+    }
+  },
+  "tilt": {
+    "before": "none",
+    "after": "matrix3d(0.999792, 0.000416933, -0.0204147, 0, 0, 0.999792, 0.0204189, 0, 0.0204189, -0.0204147, 0.999583, 0, 0, 0, 0, 1)"
+  },
+  "tilt_during_scroll": {
+    "text_delta": 53.87,
+    "card_delta": -80.81,
+    "panel_transform": "matrix3d(0.999993, 1.34336e-05, -0.00366516, 0, 0, 0.999993, 0.00366518, 0, 0.00366518, -0.00366516, 0.999987, 0, 0, 0, 0, 1)"
+  },
+  "reload": {
+    "text_top_initial": 136.5399932861328,
+    "card_top_initial": 135.19000244140625,
+    "text_delta_800": 53.87,
+    "card_delta_800": -80.81
+  },
+  "reduced_motion": {
+    "text_delta_800": 0,
+    "card_delta_800": 0
+  }
+}

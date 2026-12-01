@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useLang } from "@/i18n";
 import { HERO_PREVIEW } from "./data";
 import { TIER_LABEL, type Tier } from "./data";
@@ -243,17 +243,66 @@ function PreviewCard() {
   );
 }
 
+// Hero parallax (reference components__landing__Hero.jsx):
+// useScroll(target=hero, offset ["start start","end start"]) →
+//   textY [0,1]→[0,+60] (left column sinks), cardY [0,1]→[0,-90] (panel rises).
+// Implemented 0-dep: one rAF loop maps scroll to translateY on the two
+// grid-column wrappers — OUTSIDE TiltBoard's perspective/preserve-3d chain,
+// so the tilt matrix3d is untouched. Transform-only (no layout shift);
+// pointer events pass through; prefers-reduced-motion: disabled.
+const PARALLAX_TEXT_PX = 60;
+const PARALLAX_CARD_PX = -90;
+
+function useHeroParallax(sectionRef: RefObject<HTMLElement | null>) {
+  const reducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const textCol = section.querySelector<HTMLElement>("[data-hero-parallax='text']");
+    const cardCol = section.querySelector<HTMLElement>("[data-hero-parallax='card']");
+    if (!textCol || !cardCol) return;
+
+    let raf = 0;
+    let lastT = -1;
+    let lastC = -1;
+    const tick = () => {
+      // progress 0 at "start start" (section top = viewport top),
+      // 1 at "end start" (section bottom = viewport top) — linear, clamped.
+      const r = section.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, -r.top / r.height));
+      const t = Math.round(p * PARALLAX_TEXT_PX * 100) / 100;
+      const c = Math.round(p * PARALLAX_CARD_PX * 100) / 100;
+      if (t !== lastT) {
+        textCol.style.transform = t === 0 ? "" : `translateY(${t}px)`;
+        lastT = t;
+      }
+      if (c !== lastC) {
+        cardCol.style.transform = c === 0 ? "" : `translateY(${c}px)`;
+        lastC = c;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [sectionRef, reducedMotion]);
+}
+
 export function Hero() {
   const { t } = useLang();
+  const sectionRef = useRef<HTMLElement>(null);
+  useHeroParallax(sectionRef);
   const metrics: [string, string][] = [
     ["4", t("l2.metric1")],
     ["0–100", t("l2.metric2")],
     ["<1s", t("l2.metric3")],
   ];
   return (
-    <section id="top" className="paper-grain relative overflow-hidden pb-16 pt-28 sm:pt-32 lg:pb-24 lg:pt-36">
+    <section id="top" ref={sectionRef} className="paper-grain relative overflow-hidden pb-16 pt-28 sm:pt-32 lg:pb-24 lg:pt-36">
       <div className="mx-auto grid max-w-[1320px] items-start gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8">
-        <div className="min-w-0">
+        <div data-hero-parallax="text" className="min-w-0">
           <p className="mb-7 inline-flex items-center gap-2 rounded-lg border border-line2 bg-white px-3 py-1.5 font-mono text-xs uppercase tracking-[0.14em] text-inksoft">
             <span className="h-1.5 w-1.5 rounded-full bg-accent" />
             {t("l2.eyebrow")}
@@ -279,7 +328,7 @@ export function Hero() {
             ))}
           </dl>
         </div>
-        <div className="lg:pl-4">
+        <div data-hero-parallax="card" className="lg:pl-4 will-change-transform">
           <PreviewCard />
         </div>
       </div>
