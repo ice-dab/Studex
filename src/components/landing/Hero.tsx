@@ -25,9 +25,13 @@ import { useReducedMotion } from "./motion/useReducedMotion";
 // guarded by a cancelled flag — React 18 StrictMode double-mount and
 // unrelated re-renders cannot start a second chain.
 
-type DemoStage = "idle" | "typing" | "verifying" | "done";
+type DemoStage = 0 | 1 | 2 | 3 | 4;
 
-const STAGE_MS = { idle: 400, typing: 1500, verifying: 1100 } as const;
+// Reference stage timeline: [900, 1500, 2100, 3000] — stage i reveals row i
+// (skeleton→resolve), stage 3 sweeps the scan-wipe on the flagged row,
+// stage 4 lands the stamp. Stage 0 is our spec'd initial state (fully
+// composed first paint — no skeleton on frame 1).
+const STAGE_MS = [900, 1500, 2100, 3000] as const;
 
 /* ---------- Hero instrument badge — reference DOM fidelity ---------- */
 // lucide-style icons, stroke-width 2.4, h-4 w-4 (reference markup)
@@ -67,7 +71,7 @@ function HeroBadge({ tier, score, label, testId }: { tier: Tier; score?: number;
 function PreviewCard() {
   const { lang, t } = useLang();
   const reducedMotion = useReducedMotion();
-  const [stage, setStage] = useState<DemoStage>("idle");
+  const [stage, setStage] = useState<DemoStage>(0);
   const [typed, setTyped] = useState("");
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
@@ -80,30 +84,29 @@ function PreviewCard() {
 
     if (reducedMotion) {
       // Minimal motion: settle on the finished state immediately.
-      setStage("done");
+      setStage(4);
       setTyped(t("l2.heroQuery"));
       return () => { cancelled = true; };
     }
 
-    // Demo starts only after the page is ready (post-paint), never on the
-    // very first frame — that frame is the spec's initial state.
-    schedule(() => {
-      const query = t("l2.heroQuery");
-      let i = 0;
-      const type = () => {
-        if (cancelled) return;
-        i += 1;
-        setTyped(query.slice(0, i));
-        if (i < query.length) {
-          const id = setTimeout(type, 28 + Math.random() * 40);
-          timers.current.push(id);
-        }
-      };
-      setStage("typing");
-      type();
-    }, STAGE_MS.idle);
-    schedule(() => setStage("verifying"), STAGE_MS.idle + STAGE_MS.typing);
-    schedule(() => setStage("done"), STAGE_MS.idle + STAGE_MS.typing + STAGE_MS.verifying);
+    // Reference timeline: typing starts at 0; stage flips at [900,1500,2100,3000]
+    // (badge resolves per row, scan-wipe on the flagged row at stage 3, stamp at 4).
+    // Stage 0 keeps the spec'd fully-composed initial frame; the sequence only
+    // clears the query and re-derives it, then resolves rows into skeletons
+    // and back — never showing a skeleton on the first paint.
+    const query = t("l2.heroQuery");
+    let i = 0;
+    const type = () => {
+      if (cancelled) return;
+      i += 1;
+      setTyped(query.slice(0, i));
+      if (i < query.length) {
+        const id = setTimeout(type, 28 + Math.random() * 40);
+        timers.current.push(id);
+      }
+    };
+    type();
+    STAGE_MS.forEach((ms, idx) => schedule(() => setStage(idx + 1 as DemoStage), ms));
 
     return () => {
       cancelled = true;
@@ -114,36 +117,46 @@ function PreviewCard() {
     // cleanly (old chain cancelled, new one scheduled).
   }, [reducedMotion, t]);
 
-  const verifying = stage === "verifying";
-  const done = stage === "done";
+  const done = stage >= 4;
   const fullQuery = t("l2.heroQuery");
 
-  // Card reveal is staggered only while the demo is running; before the
-  // sequence starts and after it ends every card sits in the same resting
-  // style — so reload never sees a different composition (spec §4).
-  const cardStyle = (i: number): React.CSSProperties => {
-    if (reducedMotion || stage === "idle" || done) return {};
+  // Per-row reveal while the demo runs: rows dim + rise before their stage,
+  // badge swaps to a pulsing skeleton until its stage resolves it, then the
+  // badge springs in (scale .6 -> 1). Stage 0 and done: resting state —
+  // the initial frame equals the finished frame (spec §4).
+  const rowStyle = (i: number): React.CSSProperties => {
+    if (reducedMotion || stage === 0 || done) return {};
+    const shown = stage > i;
     return {
-      opacity: 0,
-      transform: "translateY(6px)",
-      transition: "opacity 480ms ease-out, transform 480ms ease-out",
-      transitionDelay: `${i * 140}ms`,
-      ...(verifying ? { opacity: 1, transform: "none" } : {}),
+      opacity: shown ? 1 : 0.35,
+      transform: shown ? "none" : "translateY(6px)",
+      transition: "opacity 500ms cubic-bezier(0.22,1,0.36,1), transform 500ms cubic-bezier(0.22,1,0.36,1)",
     };
   };
-  // Stamp keeps its -6° rotation at every stage (reference resting state).
-  const stampStyle: React.CSSProperties = (reducedMotion || stage === "idle" || done)
-    ? {}
-    : { opacity: 0, transform: "rotate(-6deg) scale(0.94)", transition: "opacity 300ms ease-out, transform 300ms ease-out" };
+  const badgeStyle = (i: number): React.CSSProperties => {
+    if (reducedMotion || stage === 0) return {};
+    const shown = stage > i;
+    if (!shown) return { display: "none" };
+    // spring-in: scale 0.6 -> 1 (reference spring stiffness 380 / damping 18
+    // ≈ 450ms with slight overshoot — cubic-bezier approximation).
+    return { transform: "scale(1)", transition: "transform 450ms cubic-bezier(0.34,1.56,0.64,1)" };
+  };
 
-  // initialState shows the full query; the demo clears and retypes it once
-  // the sequence starts (after page ready) — never on the first frame.
-  const queryText = reducedMotion || stage === "idle" ? fullQuery : typed;
-  const statusText = verifying
-    ? lang === "ms" ? "Mengesahkan…" : "Verifying…"
-    : done
-      ? "3 / 3"
-      : "1 / 3";
+  // Stamp: spring-in at stage 4 — scale 1.4 -> 1, rotate -14 -> -6,
+  // translateZ(60px). Resting rotate stays -6° at every stage.
+  const stampStyle: React.CSSProperties =
+    reducedMotion || stage === 0
+      ? { transform: "rotate(-6deg) translateZ(60px)" }
+      : done
+        ? {
+            transform: "rotate(-6deg) translateZ(60px) scale(1)",
+            transition: "transform 500ms cubic-bezier(0.34,1.45,0.64,1), opacity 300ms ease-out",
+          }
+        : { opacity: 0, transform: "rotate(-14deg) translateZ(60px) scale(1.4)" };
+
+  // initialState shows the full query; the demo retypes it live.
+  const queryText = reducedMotion || stage === 0 ? fullQuery : typed;
+  const statusText = done ? "3 / 3" : lang === "ms" ? "Mengesahkan…" : "Verifying…";
 
   // Reference DOM (hero instrument card): card frame on the tilted board,
   // search bar with a teal ml-auto caret, rows floating at translateZ(30px),
@@ -159,14 +172,14 @@ function PreviewCard() {
         data-testid="hero-caught-stamp"
         aria-hidden="true"
         className="absolute -right-2 -top-4 rounded-lg border-2 border-[#B91C1C] bg-[#FAFAF8] px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B91C1C] sm:-right-5"
-        style={{ transform: "rotate(-6deg)", ...stampStyle }}
+        style={stampStyle}
       >
         {t("l2.stamp")}
       </div>
       <div className="flex items-center justify-between border-b border-[#E5E3DC] pb-3 font-mono text-[11px] uppercase tracking-[0.14em] text-[#4A4D4A]">
         <span>studex / search</span>
         <span className="flex items-center gap-1.5">
-          <span className={`h-2 w-2 rounded-full ${done ? "bg-[#15803D]" : "bg-[#4A4D4A]/40"}`} />
+          <span className={`h-2 w-2 rounded-full ${done ? "bg-[#15803D]" : "animate-pulse bg-[#B45309]"}`} />
           {statusText}
         </span>
       </div>
@@ -178,6 +191,8 @@ function PreviewCard() {
       <ul className="mt-3 space-y-2.5" style={{ transform: "translateZ(30px)" }}>
         {HERO_PREVIEW.map((p, i) => {
           const retracted = p.tier === "retracted";
+          const shown = stage > i;
+          const skeletonActive = !reducedMotion && stage > 0 && !done && !shown;
           // Row hover: border darker + soft shadow, NO translate/scale (task §8).
           const hoverCls = retracted
             ? "hover:border-[#E3A9A9] hover:shadow-[0_6px_16px_rgba(185,28,28,0.10)]"
@@ -186,22 +201,39 @@ function PreviewCard() {
             <li
               key={p.id}
               data-hero-card=""
-              style={cardStyle(i)}
+              style={badgeStyle(i)}
               className={`relative overflow-hidden rounded-lg border p-3.5 transition-colors duration-500 ${
                 retracted ? "border-[#B91C1C] bg-[#FEF2F2]" : "border-[#E5E3DC] bg-[#FAFAF8]"
               } ${hoverCls}`}
             >
+              {/* Scan-wipe: teal #0F766E/10 band sweeps the flagged row at stage 3. */}
+              {retracted && stage === 3 && !reducedMotion && (
+                <span
+                  aria-hidden="true"
+                  data-hero-scan=""
+                  className="absolute inset-y-0 left-0 w-1/3 bg-[#0F766E]/10"
+                  style={{
+                    transform: "translateX(320%)",
+                    transition: "transform 900ms cubic-bezier(0.42,0,0.58,1)",
+                  }}
+                />
+              )}
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="line-clamp-2 font-serif text-[15px] leading-snug text-[#1A1A1A] sm:text-base">{p.title}</p>
                   <p className="mt-1 truncate font-mono text-[11px] text-[#4A4D4A]">{p.year} · {p.venue}</p>
                 </div>
-                <div style={cardStyle(i)}>
-                  <HeroBadge tier={p.tier} score={p.score} label={TIER_LABEL[p.tier][lang === "ms" ? "bm" : "en"]} testId={badgeIds[i]} />
-                </div>
+                {/* Badge until its stage resolves it, skeleton until then. */}
+                {skeletonActive ? (
+                  <span data-hero-skeleton="" aria-hidden="true" className="h-8 w-20 shrink-0 animate-pulse rounded-lg bg-[#EBE9E1]" />
+                ) : (
+                  <div style={badgeStyle(i)}>
+                    <HeroBadge tier={p.tier} score={p.score} label={TIER_LABEL[p.tier][lang === "ms" ? "bm" : "en"]} testId={badgeIds[i]} />
+                  </div>
+                )}
               </div>
-              {retracted && p.alert && (
-                <p className="mt-2 text-[13px] font-medium leading-snug text-[#7F1D1D]">{p.alert[lang === "ms" ? "bm" : "en"]}</p>
+              {retracted && p.alert && (done || reducedMotion) && (
+                <p data-hero-note="" className="mt-2 text-[13px] font-medium leading-snug text-[#7F1D1D]">{p.alert[lang === "ms" ? "bm" : "en"]}</p>
               )}
             </li>
           );
