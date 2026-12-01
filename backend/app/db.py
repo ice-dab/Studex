@@ -1,0 +1,241 @@
+"""SQLAlchemy models for Wave 2 (PRD v2 §6).
+
+SQLite for local dev; JSON columns (SQLite JSON1 via SQLAlchemy JSON type).
+DATABASE_URL env overrides, defaults to sqlite file backend/studex.db.
+"""
+from __future__ import annotations
+
+import os
+import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    create_engine,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
+
+DEFAULT_DB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "studex.db")
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _uuid() -> str:
+    return uuid.uuid4().hex
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(255), default="")
+    password_hash: Mapped[str] = mapped_column(String(512), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    profile: Mapped["Profile | None"] = relationship(back_populates="user", uselist=False)
+    topics: Mapped[list["ResearchTopic"]] = relationship(back_populates="user")
+
+
+class Session(Base):
+    """Server-side session store: sha256(token) -> user_id (raw token never stored)."""
+
+    __tablename__ = "sessions"
+
+    token: Mapped[str] = mapped_column(String(64), primary_key=True)  # sha256 hex digest
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Profile(Base):
+    __tablename__ = "profiles"
+    __table_args__ = (UniqueConstraint("user_id", name="uq_profiles_user"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), index=True)
+    field: Mapped[str] = mapped_column(String(255), default="")
+    department: Mapped[str] = mapped_column(String(255), default="")
+    research_topic: Mapped[str] = mapped_column(Text, default="")
+    level: Mapped[str] = mapped_column(String(32), default="")
+    study_year: Mapped[str] = mapped_column(String(32), default="")
+    preferred_language: Mapped[str] = mapped_column(String(8), default="en")
+    extra_answers: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+    user: Mapped[User] = relationship(back_populates="profile")
+
+
+class ResearchTopic(Base):
+    __tablename__ = "research_topics"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), index=True)
+    title: Mapped[str] = mapped_column(Text, default="")
+    purpose: Mapped[str] = mapped_column(String(64), default="")
+    derived_query: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(32), default="created")  # created|completed
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    user: Mapped[User] = relationship(back_populates="topics")
+    journals: Mapped[list["TopicJournal"]] = relationship(back_populates="topic", cascade="all, delete-orphan")
+    prisma_stages: Mapped[list["PrismaStage"]] = relationship(back_populates="topic", cascade="all, delete-orphan")
+    citation_stats: Mapped["CitationStat | None"] = relationship(back_populates="topic", uselist=False, cascade="all, delete-orphan")
+    draft: Mapped["PaperDraft | None"] = relationship(back_populates="topic", uselist=False, cascade="all, delete-orphan")
+
+
+class TopicJournal(Base):
+    __tablename__ = "topic_journals"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    topic_id: Mapped[str] = mapped_column(String(32), ForeignKey("research_topics.id"), index=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    authors: Mapped[list] = mapped_column(JSON, default=list)  # text[]
+    year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    citation_count: Mapped[int] = mapped_column(Integer, default=0)
+    is_retracted: Mapped[bool] = mapped_column(Boolean, default=False)
+    doi: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source: Mapped[str] = mapped_column(String(32), default="")  # semantic_scholar|openalex
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    journal: Mapped[str | None] = mapped_column(Text, nullable=True)
+    publisher: Mapped[str | None] = mapped_column(Text, nullable=True)
+    credibility_rubric: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    prisma_stage: Mapped[str] = mapped_column(String(32), default="identified")
+
+    topic: Mapped[ResearchTopic] = relationship(back_populates="journals")
+
+
+class PrismaStage(Base):
+    __tablename__ = "prisma_stages"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    topic_id: Mapped[str] = mapped_column(String(32), ForeignKey("research_topics.id"), index=True)
+    stage: Mapped[str] = mapped_column(String(32), nullable=False)  # identified|duplicates_removed|screened|eligible|included
+    count: Mapped[int] = mapped_column(Integer, nullable=False)
+    exclude_reasons: Mapped[list] = mapped_column(JSON, default=list)
+
+    topic: Mapped[ResearchTopic] = relationship(back_populates="prisma_stages")
+
+
+class CitationStat(Base):
+    __tablename__ = "citation_stats"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    topic_id: Mapped[str] = mapped_column(String(32), ForeignKey("research_topics.id"), index=True)
+    year: Mapped[int | None] = mapped_column(Integer, nullable=True)  # null = total row
+    paper_count: Mapped[int] = mapped_column(Integer, default=0)
+    histogram: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # {year: count} for chart
+
+    topic: Mapped[ResearchTopic] = relationship(back_populates="citation_stats")
+
+
+class PaperDraft(Base):
+    __tablename__ = "paper_drafts"
+    __table_args__ = (UniqueConstraint("topic_id", name="uq_paper_drafts_topic"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    topic_id: Mapped[str] = mapped_column(String(32), ForeignKey("research_topics.id"), index=True)
+    style: Mapped[str] = mapped_column(String(8), default="ieee")  # ieee|apa
+    sections: Mapped[dict] = mapped_column(JSON, default=dict)
+    citations: Mapped[list] = mapped_column(JSON, default=list)  # topic_journal ids (credibility-passed)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+    topic: Mapped[ResearchTopic] = relationship(back_populates="draft")
+
+
+# ---- Wave 4 (PRD v3 §6) ----
+
+
+class WorkspaceFile(Base):
+    """User workspace file on server disk. kind: pdf|docx|txt|image|media;
+    source: upload|generated|search_saved; paper_id links saved papers to topic_journals."""
+
+    __tablename__ = "workspace_files"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(Text, default="")
+    kind: Mapped[str] = mapped_column(String(16), default="txt")
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    storage_path: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(String(32), default="upload")
+    paper_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class PdfToolJob(Base):
+    """Audit trail for PDF Studio operations (merge/split/compress/convert)."""
+
+    __tablename__ = "pdf_tool_jobs"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), index=True)
+    operation: Mapped[str] = mapped_column(String(32), default="")
+    input_file_ids: Mapped[list] = mapped_column(JSON, default=list)
+    output_file_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    params: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    status: Mapped[str] = mapped_column(String(32), default="done")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class Transcript(Base):
+    """Media transcript: segments [{start,end,text,speaker}]; summary/key_quotes
+    filled by the summarize endpoint."""
+
+    __tablename__ = "transcripts"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), index=True)
+    file_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    segments: Mapped[list] = mapped_column(JSON, default=list)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    key_quotes: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class LiteratureMatrix(Base):
+    """Cached literature matrix rows per topic. row_source: llm|cache|mock."""
+
+    __tablename__ = "literature_matrices"
+    __table_args__ = (UniqueConstraint("topic_id", name="uq_literature_matrices_topic"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    topic_id: Mapped[str] = mapped_column(String(32), ForeignKey("research_topics.id"), index=True)
+    rows: Mapped[list] = mapped_column(JSON, default=list)
+    row_source: Mapped[str] = mapped_column(String(16), default="llm")
+    paper_sig: Mapped[str] = mapped_column(Text, default="")  # cache key: included paper ids
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+def _engine_kwargs(url: str) -> dict:
+    if url.startswith("sqlite"):
+        # check_same_thread=False: FastAPI may use threads across requests.
+        return {"connect_args": {"check_same_thread": False}}
+    return {}
+
+
+DATABASE_URL = os.environ.get("DATABASE_URL") or f"sqlite:///{DEFAULT_DB}"
+if DATABASE_URL.startswith("postgres"):
+    # ponytail: Neon Postgres needs the psycopg3 dialect spelled out; pooled URL
+    DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
+engine = create_engine(DATABASE_URL, **_engine_kwargs(DATABASE_URL))
+SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+
+def init_db() -> None:
+    """create_all on startup — no migrations framework (per lead decision)."""
+    Base.metadata.create_all(engine)

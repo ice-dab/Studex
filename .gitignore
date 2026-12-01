@@ -4,6 +4,7 @@ node_modules/
 .env
 .env.*
 !.env.example
+*.db
 __pycache__/
 venv/
 .next/
@@ -12,6 +13,6 @@ dist/
 build/
 .neon
 .vercel
-.env*
 *.egg-info/
 *.tsbuildinfo
+backend/workspace/

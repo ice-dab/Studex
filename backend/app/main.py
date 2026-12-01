@@ -1,70 +1,129 @@
+"""FastAPI app — Wave 2: auth, profile, history, guided intake, research suite, drafts.
+
+Wave-1 routes (/api/health, /api/search, /api/credibility, /api/export) retained.
+All /api/* routes except /api/health require Authorization: Bearer <token>.
+"""
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
+import math
+import os
+import re
+from typing import Any
+from urllib.parse import urlparse
 
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session as OrmSession
+
+from .auth import authenticate, create_session, create_user, hash_password
 from .credibility import score_paper
+from .db import (
+    CitationStat,
+    PaperDraft,
+    PrismaStage,
+    Profile as ProfileRow,
+    ResearchTopic,
+    SessionLocal,
+    Session as SessionRow,
+    TopicJournal,
+    User,
+    init_db,
+)
+from .drafts import SECTION_KEYS, build_scaffold, draft_from_row, format_reference
 from .models import (
+    AuthResponse,
+    CredibilityRequest,
     CredibilityResult,
+    DraftCreateRequest,
+    DraftPatchRequest,
+    DraftResponse,
     ExportResponse,
     HealthResponse,
+    HistoryResponse,
+    IntakeResponse,
+    LoginRequest,
     Paper,
+    PrismaOut,
+    ProfileRequest,
+    ProfileResponse,
     SearchRequest,
     SearchResponse,
+    SignupRequest,
+    StartResearchRequest,
+    StartResearchResponse,
+    SummaryResponse,
+    TopicDetailResponse,
+    TopicOut,
 )
+from .research import ilmu_chat, papers_per_year, prisma_pipeline, prisma_counts, summarize
+from .sources import compose_query, dedup, guided_fetch
+
+load_dotenv()  # backend/.env for local dev; real env vars win
+
+DEFAULT_CORS = "http://localhost:3000"
+_origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", DEFAULT_CORS).split(",") if o.strip()]
 
 app = FastAPI(title="Studex API")
 
+# Wave 4 routers (M-A/M-B/M-C)
+from .pdfstudio import router as pdfstudio_router  # noqa: E402
+from .chatpdf import router as chatpdf_router  # noqa: E402
+from .media import router as media_router  # noqa: E402
+from .matrix import router as matrix_router  # noqa: E402
+
+app.include_router(pdfstudio_router)
+app.include_router(chatpdf_router)
+app.include_router(media_router)
+app.include_router(matrix_router)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # ponytail: lock to Vercel domain before demo
+    allow_origins=_origins,  # CORS_ORIGINS env, default localhost:3000
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Hardcoded sample papers (no external API calls in the skeleton).
-SAMPLE_PAPERS: list[Paper] = [
-    Paper(
-        id="sample-001",
-        title="Deep Learning for Education: A Survey",
-        authors=["A. Author", "B. Author"],
-        year=2020,
-        citation_count=850,
-        is_retracted=False,
-        doi="10.1000/sample-001",
-        source_url="https://doi.org/10.1000/sample-001",
-        journal="Journal of Educational Technology",
-        publisher="Springer",
-    ),
-    Paper(
-        id="sample-002",
-        title="Machine Learning in Education: A Retracted Study",
-        authors=["C. Author"],
-        year=2023,
-        citation_count=12,
-        is_retracted=True,
-        doi="10.1000/sample-002",
-        source_url="https://doi.org/10.1000/sample-002",
-        journal=None,
-        publisher=None,
-    ),
-    Paper(
-        id="sample-003",
-        title="Adaptive Learning Systems Review",
-        authors=["D. Author", "E. Author", "F. Author"],
-        year=2024,
-        citation_count=45,
-        is_retracted=False,
-        doi=None,
-        source_url=None,
-        journal=None,
-        publisher=None,
-    ),
-]
 
-# Module-level in-memory store for the last search (PRD: in-memory cache OK).
-_last_search: SearchResponse | None = None
+@app.on_event("startup")
+def _startup() -> None:
+    init_db()
 
+
+# ---- Auth dependency ----
+
+_bearer = HTTPBearer(auto_error=False)
+
+
+def current_user(
+    creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> User:
+    if creds is None or not creds.credentials:
+        raise HTTPException(status_code=401, detail="Missing bearer token")
+    db = SessionLocal()
+    try:
+        from .auth import user_for_token
+
+        user = user_for_token(db, creds.credentials)
+        if user is None:
+            raise HTTPException(status_code=401, detail="Invalid or expired token")
+        db.add(user)  # re-attach for request lifetime
+        return user
+    finally:
+        db.close()
+
+
+def _profile_of(db: OrmSession, user: User) -> ProfileRow:
+    p = db.scalar(select(ProfileRow).where(ProfileRow.user_id == user.id))
+    if p is None:
+        raise HTTPException(status_code=400, detail="Profile not set — complete onboarding first")
+    return p
+
+
+# ---- Wave 1 routes (retained) ----
 
 @app.get("/api/health")
 def health() -> HealthResponse:
@@ -72,47 +131,447 @@ def health() -> HealthResponse:
 
 
 @app.post("/api/search")
-def search(req: SearchRequest) -> SearchResponse:
-    global _last_search
-    results = []
-    for p in SAMPLE_PAPERS:
-        scored = p.model_copy(update={"credibility": score_paper(p)})
-        results.append(scored)
-    resp = SearchResponse(query=req.query, results=results)
-    _last_search = resp
-    return resp
+def search(req: SearchRequest, user: User = Depends(current_user)) -> SearchResponse:
+    import asyncio
+
+    profile = _profile_of(SessionLocal(), user)
+    fetched = asyncio.run(guided_fetch(
+        {"research_topic": req.query, "field": "", "level": ""}, limit=20))
+    results = [
+        p.model_copy(update={"credibility": score_paper(p)})
+        for p in fetched["papers"]
+    ]
+    return SearchResponse(query=req.query, results=results)
 
 
 @app.post("/api/credibility")
-def credibility(paper: Paper) -> CredibilityResult:
+def credibility(paper: CredibilityRequest, user: User = Depends(current_user)) -> CredibilityResult:
     return score_paper(paper)
 
 
 @app.get("/api/export")
-def export(format: str = "md") -> ExportResponse:
+def export(format: str = "md", user: User = Depends(current_user)) -> ExportResponse:
     if format == "pdf":
         raise HTTPException(status_code=501, detail="PDF export not implemented yet")
     if format != "md":
         raise HTTPException(status_code=400, detail="format must be 'md' or 'pdf'")
-    if _last_search is None:
-        raise HTTPException(status_code=404, detail="No search results to export")
-    lines = [
-        "# Studex Research Report",
-        "",
-        f"Query: {_last_search.query}",
-        "",
-    ]
-    for p in _last_search.results:
-        c = p.credibility
-        assert c is not None  # search() always fills it
-        lines += [
-            f"## {p.title}",
-            "",
-            f"- Authors: {', '.join(p.authors)}",
-            f"- Year: {p.year}",
-            f"- Citations: {p.citation_count}",
-            f"- DOI: {p.doi or 'N/A'}",
-            f"- Credibility score: {c.score}/100 — {c.narrative}",
-            "",
+    db = SessionLocal()
+    try:
+        topics = db.scalars(
+            select(ResearchTopic).where(ResearchTopic.user_id == user.id)
+            .order_by(ResearchTopic.created_at.desc())
+        ).all()
+        if not topics:
+            raise HTTPException(status_code=404, detail="No search results to export")
+        topic = topics[0]
+        journals = topic.journals
+        lines = ["# Studex Research Report", "", f"Topic: {topic.title}", f"Query: {topic.derived_query}", ""]
+        for j in journals:
+            c = j.credibility_rubric or {}
+            lines += [
+                f"## {j.title}", "",
+                f"- Authors: {', '.join(j.authors or [])}",
+                f"- Year: {j.year}",
+                f"- Citations: {j.citation_count}",
+                f"- DOI: {j.doi or 'N/A'}",
+                f"- PRISMA stage: {j.prisma_stage}",
+                f"- Credibility score: {c.get('score', 'N/A')}/100", "",
+            ]
+        return ExportResponse(filename="studex-report.md", content="\n".join(lines))
+    finally:
+        db.close()
+
+
+# ---- F06: auth + profile ----
+
+@app.post("/api/auth/signup", status_code=201)
+def signup(req: SignupRequest) -> AuthResponse:
+    if "@" not in req.email:
+        raise HTTPException(status_code=422, detail="Invalid email")
+    db = SessionLocal()
+    try:
+        if db.scalar(select(User).where(User.email == req.email.strip().lower())):
+            raise HTTPException(status_code=409, detail="Email already registered")
+        user = create_user(db, req.email, req.password, req.name)
+        token = create_session(db, user.id)
+        return AuthResponse(token=token, user_id=user.id, email=user.email)
+    finally:
+        db.close()
+
+
+@app.post("/api/auth/login")
+def login(req: LoginRequest) -> AuthResponse:
+    db = SessionLocal()
+    try:
+        user = authenticate(db, req.email, req.password)
+        if user is None:
+            raise HTTPException(status_code=401, detail="Invalid email or password")
+        token = create_session(db, user.id)
+        return AuthResponse(token=token, user_id=user.id, email=user.email)
+    finally:
+        db.close()
+
+
+@app.post("/api/auth/logout")
+def logout(
+    creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> dict:
+    """M-4: server-side logout — deletes the session row; token becomes invalid."""
+    if creds is None or not creds.credentials:
+        raise HTTPException(status_code=401, detail="Missing bearer token")
+    db = SessionLocal()
+    try:
+        from .auth import delete_session
+
+        if not delete_session(db, creds.credentials):
+            raise HTTPException(status_code=401, detail="Invalid or expired token")
+        return {"ok": True}
+    finally:
+        db.close()
+
+
+@app.post("/api/profile", response_model=ProfileResponse)
+def save_profile(req: ProfileRequest, user: User = Depends(current_user)) -> ProfileResponse:
+    db = SessionLocal()
+    try:
+        p = db.scalar(select(ProfileRow).where(ProfileRow.user_id == user.id))
+        if p is None:
+            p = ProfileRow(user_id=user.id)
+            db.add(p)
+        for k in ("field", "department", "research_topic", "level", "study_year", "preferred_language"):
+            setattr(p, k, getattr(req, k))
+        p.extra_answers = req.extra_answers
+        db.commit()
+        db.refresh(p)
+        return get_profile(user=user)
+    finally:
+        db.close()
+
+
+@app.get("/api/profile", response_model=ProfileResponse)
+def get_profile(user: User = Depends(current_user)) -> ProfileResponse:
+    db = SessionLocal()
+    try:
+        p = db.scalar(select(ProfileRow).where(ProfileRow.user_id == user.id))
+        if p is None:
+            raise HTTPException(status_code=404, detail="Profile not found")
+        return ProfileResponse(
+            user_id=user.id, field=p.field, department=p.department,
+            research_topic=p.research_topic, level=p.level, study_year=p.study_year,
+            preferred_language=p.preferred_language, extra_answers=p.extra_answers,
+        )
+    finally:
+        db.close()
+
+
+# ---- F05: history ----
+
+@app.get("/api/history", response_model=HistoryResponse)
+def history(
+    user: User = Depends(current_user),
+    recent: bool | None = None,
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=25),
+) -> HistoryResponse:
+    if size not in (25, 50, 100):
+        raise HTTPException(status_code=422, detail="size must be 25, 50, or 100")
+    db = SessionLocal()
+    try:
+        q = select(ResearchTopic).where(ResearchTopic.user_id == user.id).order_by(ResearchTopic.created_at.desc())
+        total = db.scalar(select(func.count()).select_from(ResearchTopic).where(ResearchTopic.user_id == user.id)) or 0
+        if recent:
+            rows = db.scalars(q.limit(5)).all()
+            return HistoryResponse(items=[_topic_out(t) for t in rows], total=total, page=1, size=min(total, 5), pages=1)
+        rows = db.scalars(q.offset((page - 1) * size).limit(size)).all()
+        pages = math.ceil(total / size) if total else 0
+        return HistoryResponse(items=[_topic_out(t) for t in rows], total=total, page=page, size=size, pages=pages)
+    finally:
+        db.close()
+
+
+def _topic_out(t: ResearchTopic) -> TopicOut:
+    return TopicOut(
+        id=t.id, title=t.title, purpose=t.purpose, derived_query=t.derived_query,
+        status=t.status, created_at=t.created_at.isoformat() if t.created_at else None,
+    )
+
+
+def _journal_out(j: TopicJournal) -> dict:
+    return {
+        "id": j.id, "title": j.title, "authors": j.authors or [], "year": j.year,
+        "citation_count": j.citation_count, "is_retracted": j.is_retracted,
+        "doi": j.doi, "source": j.source, "source_url": j.source_url,
+        "journal": j.journal, "credibility_rubric": j.credibility_rubric,
+        "prisma_stage": j.prisma_stage,
+    }
+
+
+@app.get("/api/topics/{topic_id}", response_model=TopicDetailResponse)
+def topic_detail(topic_id: str, user: User = Depends(current_user)) -> TopicDetailResponse:
+    db = SessionLocal()
+    try:
+        topic = db.get(ResearchTopic, topic_id)
+        if topic is None or topic.user_id != user.id:
+            raise HTTPException(status_code=404, detail="Topic not found")
+        prisma = [
+            {"stage": s.stage, "count": s.count, "exclude_reasons": s.exclude_reasons or []}
+            for s in sorted(topic.prisma_stages, key=lambda s: s.stage)
         ]
-    return ExportResponse(filename="studex-report.md", content="\n".join(lines))
+        stats = topic.citation_stats
+        hist = stats.histogram if stats else None
+        draft = topic.draft
+        return TopicDetailResponse(
+            topic=_topic_out(topic),
+            journals=[_journal_out(j) for j in topic.journals],
+            prisma=prisma,
+            citation_stats=hist,
+            draft_id=draft.id if draft else None,
+        )
+    finally:
+        db.close()
+
+
+# ---- F01b: guided intake ----
+
+@app.post("/api/intake", response_model=IntakeResponse)
+async def intake(user: User = Depends(current_user)) -> IntakeResponse:
+    db = SessionLocal()
+    try:
+        p = _profile_of(db, user)
+        fetched = await guided_fetch({
+            "research_topic": p.research_topic, "field": p.field,
+            "department": p.department, "level": p.level,
+        }, limit=20)
+        papers = [p2.model_copy(update={"credibility": score_paper(p2)}) for p2 in fetched["papers"]]
+        return IntakeResponse(
+            derived_query=fetched["query"], sources_used=fetched["sources_used"],
+            papers=papers, errors=fetched["errors"],
+        )
+    finally:
+        db.close()
+
+
+# ---- F07: research suite ----
+
+PURPOSE_OPTIONS = ["assignment", "literature_review", "thesis_chapter", "presentation"]
+
+
+@app.post("/api/research/start", response_model=StartResearchResponse, status_code=201)
+def research_start(req: StartResearchRequest, user: User = Depends(current_user)) -> StartResearchResponse:
+    db = SessionLocal()
+    try:
+        p = _profile_of(db, user)
+        topic = ResearchTopic(
+            user_id=user.id,
+            title=req.title or p.research_topic or "Untitled research",
+            purpose=req.purpose,
+            derived_query="",
+            status="created",
+        )
+        db.add(topic)
+        db.commit()
+        db.refresh(topic)
+        return StartResearchResponse(id=topic.id, purpose=topic.purpose, purpose_options=PURPOSE_OPTIONS)
+    finally:
+        db.close()
+
+
+@app.post("/api/research/{topic_id}/run")
+async def research_run(topic_id: str, user: User = Depends(current_user)) -> dict:
+    db = SessionLocal()
+    try:
+        topic = db.get(ResearchTopic, topic_id)
+        if topic is None or topic.user_id != user.id:
+            raise HTTPException(status_code=404, detail="Topic not found")
+        p = _profile_of(db, user)
+        profile = {
+            "research_topic": p.research_topic, "field": p.field,
+            "department": p.department, "level": p.level,
+        }
+
+        fetched = await guided_fetch(profile, limit=20)
+        papers = fetched["papers"]
+        rubric = {p2.id: score_paper(p2) for p2 in papers}
+        rows = prisma_pipeline(papers, profile, rubric)
+        stages = prisma_counts(rows, fetched.get("duplicates_removed", 0))
+        # dedup info: guided_fetch already dedups; count = merged - unique
+        # guided_fetch returns unique set; duplicates count comes from its dedup step
+        stages["duplicates_removed"]["count"] = fetched.get("duplicates_removed", stages["duplicates_removed"]["count"])
+
+        # reset prior run data
+        db.execute(delete(TopicJournal).where(TopicJournal.topic_id == topic.id))
+        db.execute(delete(PrismaStage).where(PrismaStage.topic_id == topic.id))
+        db.execute(delete(CitationStat).where(CitationStat.topic_id == topic.id))
+
+        journal_rows: list[TopicJournal] = []
+        for paper, stage, reasons in rows:
+            c = rubric.get(paper.id)
+            j = TopicJournal(
+                topic_id=topic.id,
+                title=paper.title, authors=paper.authors, year=paper.year,
+                citation_count=paper.citation_count, is_retracted=paper.is_retracted,
+                doi=paper.doi, source=paper.source, source_url=paper.source_url,
+                journal=paper.journal, publisher=paper.publisher,
+                credibility_rubric=c.model_dump() if c else None,
+                prisma_stage=stage,
+            )
+            db.add(j)
+            journal_rows.append(j)
+        for s in stages.values():
+            db.add(PrismaStage(topic_id=topic.id, stage=s["stage"], count=s["count"], exclude_reasons=s["exclude_reasons"]))
+        included = [j for j in journal_rows if j.prisma_stage == "included"]
+        hist = papers_per_year(journal_rows)
+        db.add(CitationStat(topic_id=topic.id, year=None, paper_count=len(included), histogram=hist))
+        topic.derived_query = fetched["query"]
+        topic.status = "completed"
+        db.commit()
+        for j in journal_rows:
+            db.refresh(j)
+
+        return {
+            "topic_id": topic.id,
+            "derived_query": fetched["query"],
+            "sources_used": fetched["sources_used"],
+            "errors": fetched["errors"],
+            "prisma": [stages[k] for k in ("identified", "duplicates_removed", "screened", "eligible", "included")],
+            "journals": [_journal_out(j) for j in journal_rows],
+            "citation_stats": hist,
+        }
+    finally:
+        db.close()
+
+
+@app.get("/api/research/{topic_id}/prisma", response_model=PrismaOut)
+def research_prisma(topic_id: str, user: User = Depends(current_user)) -> PrismaOut:
+    db = SessionLocal()
+    try:
+        topic = _owned_topic(db, user, topic_id)
+        order = {"identified": 0, "duplicates_removed": 1, "screened": 2, "eligible": 3, "included": 4}
+        stages = sorted(topic.prisma_stages, key=lambda s: order.get(s.stage, 9))
+        return PrismaOut(stages=[
+            {"stage": s.stage, "count": s.count, "exclude_reasons": s.exclude_reasons or []} for s in stages
+        ])
+    finally:
+        db.close()
+
+
+@app.get("/api/research/{topic_id}/citations")
+def research_citations(topic_id: str, user: User = Depends(current_user)) -> dict:
+    db = SessionLocal()
+    try:
+        topic = _owned_topic(db, user, topic_id)
+        stats = topic.citation_stats
+        if stats is None:
+            raise HTTPException(status_code=404, detail="No citation stats — run research first")
+        return {"topic_id": topic.id, "histogram": stats.histogram or {}}
+    finally:
+        db.close()
+
+
+@app.get("/api/research/{topic_id}/summary", response_model=SummaryResponse)
+async def research_summary(topic_id: str, user: User = Depends(current_user)) -> SummaryResponse:
+    db = SessionLocal()
+    try:
+        topic = _owned_topic(db, user, topic_id)
+        included = [j for j in topic.journals if j.prisma_stage == "included"]
+        result = await summarize(included, topic.title)
+        if result is None:
+            return SummaryResponse(topic_id=topic.id, summary=None, reason="no_included_journals", claims=[])
+        return SummaryResponse(topic_id=topic.id, summary=result["summary"], reason=result["reason"], claims=result["claims"])
+    finally:
+        db.close()
+
+
+def _owned_topic(db: OrmSession, user: User, topic_id: str) -> ResearchTopic:
+    topic = db.get(ResearchTopic, topic_id)
+    if topic is None or topic.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Topic not found")
+    return topic
+
+
+# ---- F08: paper drafts ----
+
+@app.post("/api/research/{topic_id}/draft", response_model=DraftResponse, status_code=201)
+def create_draft(topic_id: str, req: DraftCreateRequest, user: User = Depends(current_user)) -> DraftResponse:
+    db = SessionLocal()
+    try:
+        topic = _owned_topic(db, user, topic_id)
+        if topic.draft is not None:
+            raise HTTPException(status_code=409, detail="Draft already exists for this topic")
+        if topic.status != "completed":
+            raise HTTPException(status_code=400, detail="Run research before generating a draft")
+        included = [j for j in topic.journals if j.prisma_stage == "included"]
+        prisma = {
+            s.stage: {"stage": s.stage, "count": s.count, "exclude_reasons": s.exclude_reasons or []}
+            for s in topic.prisma_stages
+        }
+        stats = topic.citation_stats
+        scaffold = build_scaffold(included, prisma, stats.histogram if stats else None, topic.title, req.style)
+        draft = PaperDraft(
+            topic_id=topic.id, style=req.style,
+            sections=scaffold["sections"], citations=scaffold["citations"],
+        )
+        db.add(draft)
+        db.commit()
+        db.refresh(draft)
+        return DraftResponse(
+            id=draft.id, topic_id=draft.topic_id, style=draft.style,
+            sections=draft.sections, citations=draft.citations,
+            created_at=draft.created_at.isoformat(), updated_at=draft.updated_at.isoformat(),
+        )
+    finally:
+        db.close()
+
+
+@app.get("/api/drafts/{draft_id}", response_model=DraftResponse)
+def get_draft(draft_id: str, user: User = Depends(current_user)) -> DraftResponse:
+    db = SessionLocal()
+    try:
+        draft = db.get(PaperDraft, draft_id)
+        if draft is None or draft.topic is None or draft.topic.user_id != user.id:
+            raise HTTPException(status_code=404, detail="Draft not found")
+        return DraftResponse(
+            id=draft.id, topic_id=draft.topic_id, style=draft.style,
+            sections=draft.sections, citations=draft.citations,
+            created_at=draft.created_at.isoformat(), updated_at=draft.updated_at.isoformat(),
+        )
+    finally:
+        db.close()
+
+
+@app.patch("/api/drafts/{draft_id}", response_model=DraftResponse)
+def patch_draft(draft_id: str, req: DraftPatchRequest, user: User = Depends(current_user)) -> DraftResponse:
+    db = SessionLocal()
+    try:
+        draft = db.get(PaperDraft, draft_id)
+        if draft is None or draft.topic is None or draft.topic.user_id != user.id:
+            raise HTTPException(status_code=404, detail="Draft not found")
+        if req.style is not None:
+            draft.style = req.style
+        if req.sections is not None:
+            bad = set(req.sections) - set(SECTION_KEYS)
+            if bad:
+                raise HTTPException(status_code=422, detail=f"Unknown sections: {sorted(bad)}")
+            # re-render references when style switches
+            if req.style is not None and "references" not in req.sections:
+                journals = [j for j in draft.topic.journals if j.id in draft.citations]
+                draft.sections["references"] = "\n".join(
+                    format_reference(j, i + 1, req.style) for i, j in enumerate(journals))
+            # reassign the JSON column so change detection fires (SQLAlchemy
+            # does not track in-place mutation of JSON columns)
+            draft.sections = {**draft.sections, **req.sections}
+        elif req.style is not None:
+            # style-only patch: re-render references (lead bug: text used to stay identical)
+            journals = [j for j in draft.topic.journals if j.id in draft.citations]
+            refs = "\n".join(format_reference(j, i + 1, req.style) for i, j in enumerate(journals))
+            # reassign the JSON column so change detection fires
+            draft.sections = {**draft.sections, "references": refs}
+        db.commit()
+        db.refresh(draft)
+        return DraftResponse(
+            id=draft.id, topic_id=draft.topic_id, style=draft.style,
+            sections=draft.sections, citations=draft.citations,
+            created_at=draft.created_at.isoformat(), updated_at=draft.updated_at.isoformat(),
+        )
+    finally:
+        db.close()
