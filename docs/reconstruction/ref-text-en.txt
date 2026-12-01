@@ -1,0 +1,399 @@
+Studex
+Demo
+Method
+Rubric
+Pricing
+FAQ
+EN
+BM
+Open Studex
+AI RESEARCH PLATFORM FOR STUDENTS
+Credibility
+you can
+see.
+
+Studex finds papers and grades every source on four visible signals — citation band, retraction status, predatory checklist and metadata — so you know what is safe to cite before you cite it.
+
+Open Studex
+Try the live demo
+4
+signals per paper
+0–100
+auditable score
+<1s
+to read a badge
+STUDEX / SEARCH
+3 / 3
+microplastics blood–brain barrier
+
+Microplastic Particle Translocation Across the Blood–Brain Barrier in Murine Models
+
+2024 · Environmental Health Review
+
+Credible
+· 91
+
+Neuroplasticity Modulation via Low-Intensity Ultrasound: Clinical Pilot Findings
+
+2025 · Preprint server (not peer reviewed)
+
+Check
+· 68
+
+Rapid Antiviral Efficacy of Compound X-17 Against Emerging Strains: A Retrospective Analysis
+
+2021 · International Journal of Emerging Medical Protocols
+
+Retracted
+· 20
+
+Retracted by the publisher: patient records could not be verified during an integrity audit.
+
+RETRACTION CAUGHT
+Read before you cite
+Credible
+Citation band
+Check
+Retraction status
+Flagged
+Predatory checklist
+Credible
+Metadata integrity
+Check
+Credibility you can see
+Flagged
+Read before you cite
+Credible
+Citation band
+Check
+Retraction status
+Flagged
+Predatory checklist
+Credible
+Metadata integrity
+Check
+Credibility you can see
+Flagged
+01
+LIVE INSTRUMENT
+Run a search. Watch the badges.
+
+Search the sample library below. Studex flags the retracted and predatory papers live — and shows you exactly why.
+
+* Sample data — illustrative records, not real papers
+
+All
+7
+Credible
+3
+Check
+2
+Flagged
+2
+TRY
+microplastics
+antiviral
+learning
+LLM
+
+7 results
+
+Few-Shot Hallucination Detection in Large Generative Language Models
+
+S. Chen, M. Vance, E. Rostova
+
+2024
+·
+Journal of Machine Cognition
+·
+412 citations
+
+Credible
+· 96
+Microplastic Particle Translocation Across the Blood–Brain Barrier in Murine Models
+
+H. Becker, S. Al-Mansoor, K. Takahashi
+
+2024
+·
+Environmental Health Review
+·
+178 citations
+
+Credible
+· 91
+Rapid Antiviral Efficacy of Compound X-17 Against Emerging Strains: A Retrospective Analysis
+
+P. D. Laurent, M. B. Dupont
+
+2021
+·
+International Journal of Emerging Medical Protocols
+·
+620 citations
+
+Retracted
+· 20
+Neuroplasticity Modulation via Low-Intensity Ultrasound: Clinical Pilot Findings
+
+J. A. Miller, K. Sato, R. Gomez
+
+2025
+·
+Preprint server (not peer reviewed)
+·
+14 citations
+
+Check
+· 68
+Social Media Use and Exam Performance: A Cross-Sectional Survey of 214 Undergraduates
+
+N. Rahman, L. Tan
+
+2023
+·
+Asian Journal of Education Studies
+·
+9 citations
+
+Check
+· 70
+Subliminal Cognitive Enhancement via Binaural Frequencies in Learning Environments
+
+V. S. Thorne, G. N. Wallace
+
+2022
+·
+Global Research Review of Mind Sciences
+·
+39 citations
+
+Predatory
+· 39
+Room-Temperature Coherence in Organic Superconductors: A Re-examination
+
+K. V. Ramaswamy, T. L. Henderson
+
+2023
+·
+Letters in Condensed Matter
+·
+88 citations
+
+Credible
+· 94
+
+Select a paper to open its rubric
+
+20
+/100
+
+CREDIBILITY SCORE
+
+Retracted
+Rapid Antiviral Efficacy of Compound X-17 Against Emerging Strains: A Retrospective Analysis
+
+P. D. Laurent, M. B. Dupont · International Journal of Emerging Medical Protocols · 2021 · 10.0000/sample.ijemp.2021.100412
+
+Retracted by the publisher: patient records could not be verified during an integrity audit.
+
+A confirmed retraction overrides the total. This paper is Flagged regardless of other signals.
+
+SIGNAL RUBRIC
+
+Citation band
+25% weight
+30
+
+High count, but most recent citations refute it
+
+Retraction
+30% weight
+0
+
+Confirmed retraction notice attached to the DOI
+
+Predatory checklist
+25% weight
+40
+
+Review completed in under 72 hours
+
+Metadata
+20% weight
+12
+
+Primary data withheld on request
+
+Export .md
+Export .pdf
+02
+HOW THE SCORE WORKS
+Four signals. One number you can audit.
+
+No black box. Each source is read like a lab sample: four measured signals, a weighted total, and a hard rule for retractions.
+
+01
+25% weight
+Citation band
+
+We place citations in a band relative to the paper's field and year, then separate supporting citations from refutations. Popular is not the same as right.
+
+02
+30% weight
+Retraction status
+
+Retraction notices and expressions of concern are matched to the DOI. A confirmed retraction forces the badge to Flagged — no averaging it away.
+
+03
+25% weight
+Predatory checklist
+
+A visible checklist of publisher red flags: unusually fast review, unverifiable editors, missing indexing, pay-to-publish pressure.
+
+04
+20% weight
+Metadata integrity
+
+Does the DOI resolve? Do authors, affiliations and dates agree across records? Is the data or code where the paper says it is?
+
+Score = Σ (signal × weight)
+
+Confirmed retraction → Flagged, whatever the total.
+
+80–100
+Credible
+50–79
+Check
+0–49
+Flagged
+03
+PAPER DETAIL
+An instrument panel, not a chat bubble.
+
+Every paper opens into the same rubric: per-signal scores, clear numbers, and a tooltip on every reading.
+
+RUBRIC / 10.0000/SAMPLE.GRRMS.2022.091
+LIVE
+39
+/100
+Predatory
+Subliminal Cognitive Enhancement via Binaural Frequencies in Learning Environments
+
+Global Research Review of Mind Sciences · 2022 · 39 citations
+
+Predatory publisher signals: unverifiable editorial board, no recognised indexing, pay-to-publish within days.
+
+Citation band
+25% weight
+35
+
+Citations come mostly from the same author group
+
+Retraction
+30% weight
+70
+
+No retraction, but no integrity policy published
+
+Predatory checklist
+25% weight
+15
+
+Fails 6 of 8 predatory checklist items
+
+Metadata
+20% weight
+28
+
+No data repository or analysis script
+
+Predatory checklist
+Fails 6 of 8 predatory checklist items
+Every number explains itself
+
+Hover or tap a signal to see the reason behind it — in plain language your supervisor will accept.
+
+doi:10.0000/unresolved
+Polite when unsure
+
+We couldn't verify this source because its DOI does not resolve in any index we check. Try the publisher page, or ask your librarian.
+
+.md
+.pdf
+Exports stay quiet
+
+PDF and Markdown exports carry the badge with them — but never compete with the credibility panel.
+
+04
+STUDENT PRICING
+Priced for a student budget.
+
+* Prices below are placeholders until launch.
+
+Student
+
+For coursework and first essays
+
+Free
+
+Credibility badges on every result
+Retraction alerts
+Full signal rubric
+Markdown export
+Start free
+Student Pro
+MOST CHOSEN
+
+For theses and final-year projects
+
+[Price]
+/ month
+
+Everything in Student
+Unlimited searches
+PDF and Markdown exports
+Saved reading lists
+EN / BM interface
+Choose Pro
+Campus
+
+For labs, faculties and libraries
+
+[Price]
+/ month
+
+Everything in Pro
+Seats for a whole cohort
+Shared reading lists
+Priority support
+Talk to us
+05
+QUESTIONS
+Asked by students, answered plainly.
+01
+How is Studex different from a chatbot?
+Chatbots write fluent answers and can invent citations. Studex is a research instrument: it finds papers and shows you, signal by signal, how far each one can be trusted. You still do the thinking — and the writing.
+02
+What do the three badges mean?
+03
+What happens when Studex can't verify a paper?
+04
+Can I export my results?
+05
+Is the interface available in Bahasa Melayu?
+Cite with confidence.
+
+Open Studex and see the credibility of every source before it reaches your reference list.
+
+Open Studex
+
+Studex
+
+AI research platform for students. Credibility you can see.
+
+EN
+BM
+
+© 2026 Studex. All rights reserved.
+Demo papers on this page are fictional samples.

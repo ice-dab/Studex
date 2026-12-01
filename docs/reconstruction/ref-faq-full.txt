@@ -1,0 +1,121 @@
+=== EN ===
+05
+QUESTIONS
+Asked by students, answered plainly.
+01
+How is Studex different from a chatbot?
+02
+What do the three badges mean?
+Green Credible: strong on all four signals. Amber Check: usable, but read with care — often preprints or thin metadata. Red Flagged: retracted, predatory or seriously inconsistent. Red is never softened, because that is the paper you most need to see.
+03
+What happens when Studex can't verify a paper?
+04
+Can I export my results?
+05
+Is the interface available in Bahasa Melayu?
+----
+05
+QUESTIONS
+Asked by students, answered plainly.
+01
+How is Studex different from a chatbot?
+02
+What do the three badges mean?
+03
+What happens when Studex can't verify a paper?
+We say so, and tell you why — for example, a DOI that doesn't resolve or a journal we can't find in any index. We'd rather be honest than guess.
+04
+Can I export my results?
+05
+Is the interface available in Bahasa Melayu?
+----
+05
+QUESTIONS
+Asked by students, answered plainly.
+01
+How is Studex different from a chatbot?
+02
+What do the three badges mean?
+03
+What happens when Studex can't verify a paper?
+04
+Can I export my results?
+Yes. Every paper can be exported as PDF or Markdown with its badge and rubric attached, ready for your notes or reference list.
+05
+Is the interface available in Bahasa Melayu?
+----
+05
+QUESTIONS
+Asked by students, answered plainly.
+01
+How is Studex different from a chatbot?
+02
+What do the three badges mean?
+03
+What happens when Studex can't verify a paper?
+04
+Can I export my results?
+05
+Is the interface available in Bahasa Melayu?
+Yes. Switch between English and BM at any time using the EN / BM toggle.
+
+=== BM ===
+05
+SOALAN
+Ditanya pelajar, dijawab dengan jelas.
+01
+Apa beza Studex dengan chatbot?
+02
+Apakah maksud tiga lencana itu?
+Hijau Dipercayai: kuat pada keempat-empat isyarat. Ambar Semak: boleh digunakan, tetapi baca dengan teliti. Merah Dibenderakan: ditarik balik, pemangsa atau tidak konsisten. Merah tidak pernah dilembutkan, kerana itulah kertas yang paling perlu anda lihat.
+03
+Apa berlaku jika Studex tidak dapat mengesahkan kertas?
+04
+Bolehkah saya mengeksport hasil?
+05
+Adakah antara muka tersedia dalam Bahasa Melayu?
+----
+05
+SOALAN
+Ditanya pelajar, dijawab dengan jelas.
+01
+Apa beza Studex dengan chatbot?
+02
+Apakah maksud tiga lencana itu?
+03
+Apa berlaku jika Studex tidak dapat mengesahkan kertas?
+Kami akan nyatakannya dan terangkan sebabnya — contohnya DOI yang tidak berfungsi atau jurnal yang tiada dalam mana-mana indeks. Kami lebih rela jujur daripada meneka.
+04
+Bolehkah saya mengeksport hasil?
+05
+Adakah antara muka tersedia dalam Bahasa Melayu?
+----
+05
+SOALAN
+Ditanya pelajar, dijawab dengan jelas.
+01
+Apa beza Studex dengan chatbot?
+02
+Apakah maksud tiga lencana itu?
+03
+Apa berlaku jika Studex tidak dapat mengesahkan kertas?
+04
+Bolehkah saya mengeksport hasil?
+Ya. Setiap kertas boleh dieksport sebagai PDF atau Markdown bersama lencana dan rubriknya, sedia untuk nota atau senarai rujukan anda.
+05
+Adakah antara muka tersedia dalam Bahasa Melayu?
+----
+05
+SOALAN
+Ditanya pelajar, dijawab dengan jelas.
+01
+Apa beza Studex dengan chatbot?
+02
+Apakah maksud tiga lencana itu?
+03
+Apa berlaku jika Studex tidak dapat mengesahkan kertas?
+04
+Bolehkah saya mengeksport hasil?
+05
+Adakah antara muka tersedia dalam Bahasa Melayu?
+Ya. Tukar antara English dan BM pada bila-bila masa menggunakan togol EN / BM.

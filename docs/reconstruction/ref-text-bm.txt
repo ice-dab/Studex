@@ -1,0 +1,399 @@
+Studex
+Demo
+Kaedah
+Rubrik
+Harga
+Soalan
+EN
+BM
+Buka Studex
+PLATFORM PENYELIDIKAN AI UNTUK PELAJAR
+Kredibiliti
+yang boleh
+dilihat.
+
+Studex mencari kertas kajian dan menilai setiap sumber berdasarkan empat isyarat yang jelas — jalur sitasi, status penarikan balik, senarai semak pemangsa dan metadata — supaya anda tahu sumber yang selamat dipetik sebelum memetiknya.
+
+Buka Studex
+Cuba demo langsung
+4
+isyarat setiap kertas
+0–100
+skor boleh diaudit
+<1s
+untuk membaca lencana
+STUDEX / SEARCH
+3 / 3
+mikroplastik sawar darah–otak
+
+Microplastic Particle Translocation Across the Blood–Brain Barrier in Murine Models
+
+2024 · Environmental Health Review
+
+Dipercayai
+· 91
+
+Neuroplasticity Modulation via Low-Intensity Ultrasound: Clinical Pilot Findings
+
+2025 · Preprint server (not peer reviewed)
+
+Semak
+· 68
+
+Rapid Antiviral Efficacy of Compound X-17 Against Emerging Strains: A Retrospective Analysis
+
+2021 · International Journal of Emerging Medical Protocols
+
+Ditarik balik
+· 20
+
+Ditarik balik oleh penerbit: rekod pesakit tidak dapat disahkan semasa audit integriti.
+
+PENARIKAN BALIK DIKESAN
+Baca sebelum memetik
+Dipercayai
+Jalur sitasi
+Semak
+Status penarikan balik
+Dibenderakan
+Senarai semak pemangsa
+Dipercayai
+Integriti metadata
+Semak
+Kredibiliti yang boleh dilihat
+Dibenderakan
+Baca sebelum memetik
+Dipercayai
+Jalur sitasi
+Semak
+Status penarikan balik
+Dibenderakan
+Senarai semak pemangsa
+Dipercayai
+Integriti metadata
+Semak
+Kredibiliti yang boleh dilihat
+Dibenderakan
+01
+INSTRUMEN LANGSUNG
+Buat carian. Perhatikan lencananya.
+
+Cari dalam pustaka sampel di bawah. Studex membenderakan kertas yang ditarik balik dan pemangsa secara langsung — dan menunjukkan sebabnya.
+
+* Data sampel — rekod ilustrasi, bukan kertas sebenar
+
+Semua
+7
+Dipercayai
+3
+Semak
+2
+Dibenderakan
+2
+CUBA
+microplastics
+antiviral
+learning
+LLM
+
+7 hasil
+
+Few-Shot Hallucination Detection in Large Generative Language Models
+
+S. Chen, M. Vance, E. Rostova
+
+2024
+·
+Journal of Machine Cognition
+·
+412 sitasi
+
+Dipercayai
+· 96
+Microplastic Particle Translocation Across the Blood–Brain Barrier in Murine Models
+
+H. Becker, S. Al-Mansoor, K. Takahashi
+
+2024
+·
+Environmental Health Review
+·
+178 sitasi
+
+Dipercayai
+· 91
+Rapid Antiviral Efficacy of Compound X-17 Against Emerging Strains: A Retrospective Analysis
+
+P. D. Laurent, M. B. Dupont
+
+2021
+·
+International Journal of Emerging Medical Protocols
+·
+620 sitasi
+
+Ditarik balik
+· 20
+Neuroplasticity Modulation via Low-Intensity Ultrasound: Clinical Pilot Findings
+
+J. A. Miller, K. Sato, R. Gomez
+
+2025
+·
+Preprint server (not peer reviewed)
+·
+14 sitasi
+
+Semak
+· 68
+Social Media Use and Exam Performance: A Cross-Sectional Survey of 214 Undergraduates
+
+N. Rahman, L. Tan
+
+2023
+·
+Asian Journal of Education Studies
+·
+9 sitasi
+
+Semak
+· 70
+Subliminal Cognitive Enhancement via Binaural Frequencies in Learning Environments
+
+V. S. Thorne, G. N. Wallace
+
+2022
+·
+Global Research Review of Mind Sciences
+·
+39 sitasi
+
+Pemangsa
+· 39
+Room-Temperature Coherence in Organic Superconductors: A Re-examination
+
+K. V. Ramaswamy, T. L. Henderson
+
+2023
+·
+Letters in Condensed Matter
+·
+88 sitasi
+
+Dipercayai
+· 94
+
+Pilih kertas untuk membuka rubriknya
+
+20
+/100
+
+SKOR KREDIBILITI
+
+Ditarik balik
+Rapid Antiviral Efficacy of Compound X-17 Against Emerging Strains: A Retrospective Analysis
+
+P. D. Laurent, M. B. Dupont · International Journal of Emerging Medical Protocols · 2021 · 10.0000/sample.ijemp.2021.100412
+
+Ditarik balik oleh penerbit: rekod pesakit tidak dapat disahkan semasa audit integriti.
+
+Penarikan balik yang disahkan mengatasi jumlah skor. Kertas ini Dibenderakan tanpa mengira isyarat lain.
+
+RUBRIK ISYARAT
+
+Jalur sitasi
+25% wajaran
+30
+
+Jumlah tinggi, tetapi kebanyakan sitasi terkini menyangkalnya
+
+Penarikan balik
+30% wajaran
+0
+
+Notis penarikan balik disahkan pada DOI
+
+Senarai semak pemangsa
+25% wajaran
+40
+
+Semakan selesai dalam kurang 72 jam
+
+Metadata
+20% wajaran
+12
+
+Data primer tidak diberikan apabila diminta
+
+Eksport .md
+Eksport .pdf
+02
+CARA SKOR BERFUNGSI
+Empat isyarat. Satu nombor yang boleh diaudit.
+
+Tiada kotak hitam. Setiap sumber dibaca seperti sampel makmal: empat isyarat diukur, jumlah berwajaran, dan peraturan tegas untuk penarikan balik.
+
+01
+25% wajaran
+Jalur sitasi
+
+Sitasi diletakkan dalam jalur berbanding bidang dan tahun kertas, kemudian sitasi sokongan diasingkan daripada sangkalan. Popular tidak semestinya betul.
+
+02
+30% wajaran
+Status penarikan balik
+
+Notis penarikan balik dan kenyataan kebimbangan dipadankan dengan DOI. Penarikan balik yang disahkan memaksa lencana menjadi Dibenderakan.
+
+03
+25% wajaran
+Senarai semak pemangsa
+
+Senarai semak tanda amaran penerbit: semakan terlalu pantas, editor yang tidak dapat disahkan, tiada pengindeksan, tekanan bayar-untuk-terbit.
+
+04
+20% wajaran
+Integriti metadata
+
+Adakah DOI berfungsi? Adakah pengarang, afiliasi dan tarikh sepadan? Adakah data atau kod berada di tempat yang dinyatakan?
+
+Skor = Σ (isyarat × wajaran)
+
+Penarikan balik disahkan → Dibenderakan, walau apa pun jumlahnya.
+
+80–100
+Dipercayai
+50–79
+Semak
+0–49
+Dibenderakan
+03
+BUTIRAN KERTAS
+Panel instrumen, bukan gelembung sembang.
+
+Setiap kertas dibuka kepada rubrik yang sama: skor setiap isyarat, nombor yang jelas, dan petua pada setiap bacaan.
+
+RUBRIC / 10.0000/SAMPLE.GRRMS.2022.091
+LIVE
+39
+/100
+Pemangsa
+Subliminal Cognitive Enhancement via Binaural Frequencies in Learning Environments
+
+Global Research Review of Mind Sciences · 2022 · 39 sitasi
+
+Tanda penerbit pemangsa: lembaga editorial tidak dapat disahkan, tiada pengindeksan diiktiraf, bayar-untuk-terbit dalam beberapa hari.
+
+Jalur sitasi
+25% wajaran
+35
+
+Sitasi kebanyakannya daripada kumpulan pengarang yang sama
+
+Penarikan balik
+30% wajaran
+70
+
+Tiada penarikan balik, tetapi tiada polisi integriti
+
+Senarai semak pemangsa
+25% wajaran
+15
+
+Gagal 6 daripada 8 item senarai semak pemangsa
+
+Metadata
+20% wajaran
+28
+
+Tiada repositori data atau skrip analisis
+
+Senarai semak pemangsa
+Gagal 6 daripada 8 item senarai semak pemangsa
+Setiap nombor menerangkan dirinya
+
+Tuding atau ketik isyarat untuk melihat sebabnya — dalam bahasa mudah yang diterima penyelia anda.
+
+doi:10.0000/unresolved
+Sopan apabila tidak pasti
+
+Kami tidak dapat mengesahkan sumber ini kerana DOI-nya tidak ditemui dalam mana-mana indeks yang kami semak. Cuba halaman penerbit, atau tanya pustakawan anda.
+
+.md
+.pdf
+Eksport kekal senyap
+
+Eksport PDF dan Markdown membawa lencana bersama — tetapi tidak sekali-kali menyaingi panel kredibiliti.
+
+04
+HARGA PELAJAR
+Harga untuk bajet pelajar.
+
+* Harga di bawah ialah pemegang tempat sehingga pelancaran.
+
+Pelajar
+
+Untuk kerja kursus dan esei pertama
+
+Percuma
+
+Lencana kredibiliti pada setiap hasil
+Amaran penarikan balik
+Rubrik isyarat penuh
+Eksport Markdown
+Mula percuma
+Pelajar Pro
+PALING DIPILIH
+
+Untuk tesis dan projek tahun akhir
+
+[Harga]
+/ bulan
+
+Semua dalam Pelajar
+Carian tanpa had
+Eksport PDF dan Markdown
+Senarai bacaan disimpan
+Antara muka EN / BM
+Pilih Pro
+Kampus
+
+Untuk makmal, fakulti dan perpustakaan
+
+[Harga]
+/ bulan
+
+Semua dalam Pro
+Tempat untuk seluruh kohort
+Senarai bacaan dikongsi
+Sokongan keutamaan
+Hubungi kami
+05
+SOALAN
+Ditanya pelajar, dijawab dengan jelas.
+01
+Apa beza Studex dengan chatbot?
+Chatbot menulis jawapan yang lancar dan boleh mereka sitasi. Studex ialah instrumen penyelidikan: ia mencari kertas dan menunjukkan, isyarat demi isyarat, sejauh mana setiap satu boleh dipercayai. Anda masih yang berfikir — dan menulis.
+02
+Apakah maksud tiga lencana itu?
+03
+Apa berlaku jika Studex tidak dapat mengesahkan kertas?
+04
+Bolehkah saya mengeksport hasil?
+05
+Adakah antara muka tersedia dalam Bahasa Melayu?
+Petik dengan yakin.
+
+Buka Studex dan lihat kredibiliti setiap sumber sebelum ia masuk ke senarai rujukan anda.
+
+Buka Studex
+
+Studex
+
+Platform penyelidikan AI untuk pelajar. Kredibiliti yang boleh dilihat.
+
+EN
+BM
+
+© 2026 Studex. Hak cipta terpelihara.
+Kertas demo di halaman ini ialah sampel rekaan.
