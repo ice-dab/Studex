@@ -92,7 +92,7 @@ async def ilmu_chat(messages: list[dict[str, str]], max_tokens: int = 600) -> st
     key = os.environ.get("ILMU_API_KEY", "")
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     payload = {
-        "model": os.environ.get("ILMU_MODEL", "il/ilmu-glm-5.3-flash"),
+        "model": os.environ.get("ILMU_MODEL", "il/ilmu-glm-5.3"),
         "messages": messages,
         "max_tokens": max_tokens,
         "temperature": 0.2,

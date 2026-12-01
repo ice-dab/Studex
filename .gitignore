@@ -11,3 +11,4 @@ venv/
 .next/
 dist/
 build/
+backend/workspace/

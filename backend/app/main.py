@@ -68,6 +68,17 @@ _origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", DEFAULT_CORS).spli
 
 app = FastAPI(title="Studex API")
 
+# Wave 4 routers (M-A/M-B/M-C)
+from .pdfstudio import router as pdfstudio_router  # noqa: E402
+from .chatpdf import router as chatpdf_router  # noqa: E402
+from .media import router as media_router  # noqa: E402
+from .matrix import router as matrix_router  # noqa: E402
+
+app.include_router(pdfstudio_router)
+app.include_router(chatpdf_router)
+app.include_router(media_router)
+app.include_router(matrix_router)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_origins,  # CORS_ORIGINS env, default localhost:3000
