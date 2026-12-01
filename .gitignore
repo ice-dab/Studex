@@ -10,3 +10,8 @@ venv/
 .next-harry/
 dist/
 build/
+.neon
+.vercel
+.env*
+*.egg-info/
+*.tsbuildinfo
