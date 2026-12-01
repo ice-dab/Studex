@@ -5,6 +5,15 @@
 @layer base {
   html {
     font-size: 16px;
+    /* Reference smooth-scroll: lenis offset -72px ≈ fixed 64px header + 8px
+       breathing room. Native equivalents: smooth behavior + scroll-margin. */
+    scroll-behavior: smooth;
+    scroll-padding-top: 72px;
+  }
+  /* Anchor targets under the fixed landing header (also covers plain
+     hash links and keyboard focus jumps when JS is unavailable). */
+  #top, #problem, #demo, #method, #how, #rubric, #faq {
+    scroll-margin-top: 72px;
   }
   :focus-visible {
     outline: 2px solid #0F6E5D;
@@ -512,6 +521,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .marquee-track {
     animation: none;
   }

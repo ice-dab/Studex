@@ -75,12 +75,55 @@ export function Bar({ pct, color }: { pct: number; color: string }) {
 }
 
 /* ---------- Logo ---------- */
-export function LogoMark({ size = 32 }: { size?: number }) {
+// Reference (Primitives.tsx): rect 32 rx-8 fill #0F766E, document path
+// stroke #FAFAF8 2.2, check stroke 2.4 — drawn on a 32 viewBox.
+export function LogoMark({ size = 32, className = "" }: { size?: number; className?: string }) {
   return (
-    <span aria-hidden="true" className="flex items-center justify-center rounded-lg bg-accent" style={{ width: size, height: size }}>
-      <Icon name="doc" size={size * 0.56} className="text-white" />
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <rect width="32" height="32" rx="8" fill="#0F766E" />
+      <path
+        d="M20 6.5H10.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V12.5L20 6.5Z"
+        stroke="#FAFAF8"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      <path d="M19.5 6.5v6h5" stroke="#FAFAF8" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="m13 18.5 2.5 2.5 5-5.5" stroke="#FAFAF8" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// Logo + wordmark lockup (reference Header/Footer).
+export function Logo({ size = 32, dark = false }: { size?: number; dark?: boolean }) {
+  return (
+    <span className="flex items-center gap-2.5">
+      <LogoMark size={size} />
+      <span className={`font-serif text-lg font-semibold ${dark ? "text-white" : "text-ink2"}`}>Studex</span>
     </span>
   );
+}
+
+/* ---------- Smooth scroll (reference scrollToId, native) ----------
+ * Lenis branch kept for contract parity, but no lenis dependency exists here:
+ * native scrollIntoView + CSS scroll-behavior/scroll-margin-top is visually
+ * equivalent for this page (verified vs reference: fixed 64px header, 72px
+ * offset). lenis would only earn its dep if we needed eased momentum scroll.
+ * ponytail: swap the native call for lenis.scrollTo only if momentum scroll
+ * becomes a requirement.
+ */
+export function scrollToId(id: string) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const lenis = (window as unknown as { __lenis?: { scrollTo: (e: Element, o?: { offset?: number }) => void } }).__lenis;
+  if (lenis) lenis.scrollTo(el, { offset: -72 });
+  else el.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 /* ---------- Eyebrow ---------- */

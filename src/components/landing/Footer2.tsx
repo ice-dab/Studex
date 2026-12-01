@@ -1,7 +1,7 @@
 "use client";
 
 import { useLang } from "@/i18n";
-import { Icon, LangToggle2, LogoMark } from "./bits";
+import { Icon, LangToggle2, Logo } from "./bits";
 import { ScrollRevealText } from "./motion/ScrollRevealText";
 
 export function Footer2() {
@@ -28,7 +28,7 @@ export function Footer2() {
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-[1320px] flex-col gap-4 px-4 py-7 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
           <div className="flex items-center gap-3">
-            <LogoMark size={28} />
+            <Logo size={28} dark />
             <p className="max-w-[280px] text-xs leading-relaxed text-white/60">{t("l2.footerTagline")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-4">
