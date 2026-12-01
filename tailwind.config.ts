@@ -75,6 +75,15 @@ const config: Config = {
       boxShadow: {
         card: "0 1px 3px rgba(28, 43, 42, 0.12), 0 4px 12px rgba(28, 43, 42, 0.08)",
       },
+      keyframes: {
+        "v2-marquee": {
+          from: { transform: "translateX(0)" },
+          to: { transform: "translateX(-25%)" },
+        },
+      },
+      animation: {
+        "v2-marquee": "v2-marquee 24s linear infinite",
+      },
     },
   },
   plugins: [],
