@@ -40,10 +40,12 @@ export default function SignupPage() {
         {t("auth.name")}
         <input
           type="text"
+          required
           value={name}
           onChange={(e) => setName(e.target.value)}
           className="field-input"
           autoComplete="name"
+          minLength={2}
         />
       </label>
       <label className="field-label">

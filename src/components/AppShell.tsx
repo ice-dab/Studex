@@ -33,6 +33,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const links = [
     { href: "/dashboard", key: "nav.dashboard" },
     { href: "/research/new", key: "nav.newResearch" },
+    { href: "/search", key: "nav.search" },
+    { href: "/library", key: "nav.library" },
+    { href: "/studio", key: "nav.studio" },
+    { href: "/transcriber", key: "nav.transcriber" },
     { href: "/history", key: "nav.history" },
     { href: "/settings", key: "nav.settings" },
   ];

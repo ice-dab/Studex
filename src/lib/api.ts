@@ -154,3 +154,208 @@ export function patchDraft(
     body: JSON.stringify(body),
   });
 }
+
+// Wave 4 (M-A/M-B/M-C) — Workspace files, PDF Studio, Chat-with-PDF, Media, Matrix
+
+export interface WorkspaceFile {
+  id: string;
+  name: string;
+  kind: "pdf" | "docx" | "txt" | "image" | "media";
+  size_bytes: number;
+  source: "upload" | "generated" | "search_saved";
+  paper_id: string | null;
+  created_at: string;
+}
+
+export interface FilesResponse {
+  files: WorkspaceFile[];
+}
+
+export interface Citation {
+  page: number;
+  text: string;
+}
+
+export interface ChatPdfResponse {
+  answer: string;
+  citations: Citation[];
+}
+
+export interface MatrixRow {
+  paper_id: string;
+  title: string;
+  authors: string;
+  badge: "high" | "medium" | "low";
+  methodology: string;
+  sample: string;
+  key_findings: string;
+  research_gap: string;
+}
+
+export interface MatrixResponse {
+  rows: MatrixRow[];
+  row_source: "llm" | "cache" | "mock";
+}
+
+const MAX_UPLOAD = 25 * 1024 * 1024;
+
+export function getFiles(): Promise<FilesResponse> {
+  return request<FilesResponse>("/api/files");
+}
+
+export function fileDownloadUrl(fileId: string): string {
+  return `${BASE_URL}/api/files/download/${fileId}`;
+}
+
+async function upload(path: string, file: File, query = ""): Promise<{ file_id: string; kind: string }> {
+  if (file.size > MAX_UPLOAD) {
+    throw new ApiError(413, `File exceeds 25MB limit (${file.name})`);
+  }
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await fetch(`${BASE_URL}${path}${query}`, {
+    method: "POST",
+    headers: { Authorization: authHeaders().Authorization ?? "" },
+    body: fd,
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, `API error ${res.status}: ${await res.text()}`);
+  }
+  return res.json();
+}
+
+export function uploadFile(file: File): Promise<{ file_id: string; kind: string }> {
+  return upload("/api/files/upload", file);
+}
+
+export function savePaper(paperId: string): Promise<{ file_id: string; kind: string; note: string | null }> {
+  return request<{ file_id: string; kind: string; note: string | null }>("/api/files/save-paper", {
+    method: "POST",
+    body: JSON.stringify({ paper_id: paperId }),
+  });
+}
+
+export function mergePdfs(fileIds: string[]): Promise<{ file_id: string; download_url: string }> {
+  return request<{ file_id: string; download_url: string }>("/api/pdf/merge", {
+    method: "POST",
+    body: JSON.stringify({ file_ids: fileIds }),
+  });
+}
+
+export function splitPdf(
+  fileId: string,
+  pages: string,
+): Promise<{ file_id: string; download_url: string }> {
+  return request<{ file_id: string; download_url: string }>("/api/pdf/split", {
+    method: "POST",
+    body: JSON.stringify({ file_id: fileId, pages }),
+  });
+}
+
+export function compressPdf(
+  fileId: string,
+  level: "light" | "standard" | "strong",
+): Promise<{ file_id: string; download_url: string; before_bytes: number; after_bytes: number }> {
+  return request<{ file_id: string; download_url: string; before_bytes: number; after_bytes: number }>(
+    "/api/pdf/compress",
+    { method: "POST", body: JSON.stringify({ file_id: fileId, level }) },
+  );
+}
+
+export function convertPdf(
+  fileId: string,
+  target: "docx" | "txt" | "images" | "pdf",
+): Promise<{
+  target: string;
+  file_id: string | null;
+  download_url: string | null;
+  file_ids?: string[];
+}> {
+  return request<{ target: string; file_id: string | null; download_url: string | null; file_ids?: string[] }>(
+    "/api/pdf/convert",
+    { method: "POST", body: JSON.stringify({ file_id: fileId, target }) },
+  );
+}
+
+export function chatPdf(
+  fileId: string,
+  body: { question: string; action?: "eli5"; page?: number },
+): Promise<ChatPdfResponse> {
+  return request<ChatPdfResponse>(`/api/chat/pdf/${fileId}`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export function translatePdf(
+  fileId: string,
+  direction: "en_id" | "id_en",
+  page?: number,
+): Promise<{ translation: string }> {
+  return request<{ translation: string }>(`/api/chat/pdf/${fileId}/translate`, {
+    method: "POST",
+    body: JSON.stringify({ direction, ...(page !== undefined ? { page } : {}) }),
+  });
+}
+
+export function transcribeMedia(
+  file?: File,
+  fileId?: string,
+): Promise<{ transcript_id: string; segments: { start: number; end: number; text: string; speaker: string }[] }> {
+  const query = fileId ? `?file_id=${encodeURIComponent(fileId)}` : "";
+  if (file) {
+    if (file.size > MAX_UPLOAD) {
+      throw new ApiError(413, `File exceeds 25MB limit (${file.name})`);
+    }
+    const fd = new FormData();
+    fd.append("file", file);
+    return (async () => {
+      const res = await fetch(`${BASE_URL}/api/media/transcribe${query}`, {
+        method: "POST",
+        headers: { Authorization: authHeaders().Authorization ?? "" },
+        body: fd,
+      });
+      if (!res.ok) {
+        throw new ApiError(res.status, `API error ${res.status}: ${await res.text()}`);
+      }
+      return res.json() as Promise<{
+        transcript_id: string;
+        segments: { start: number; end: number; text: string; speaker: string }[];
+      }>;
+    })();
+  }
+  if (!fileId) {
+    throw new ApiError(400, "Provide a file or a workspace file_id");
+  }
+  return request<{ transcript_id: string; segments: { start: number; end: number; text: string; speaker: string }[] }>(
+    `/api/media/transcribe${query}`,
+    { method: "POST", body: "{}" },
+  );
+}
+
+export function summarizeTranscript(
+  transcriptId: string,
+  actions: string[],
+): Promise<{ summary: string; key_quotes: string[] }> {
+  return request<{ summary: string; key_quotes: string[] }>(`/api/media/${transcriptId}/summarize`, {
+    method: "POST",
+    body: JSON.stringify({ actions }),
+  });
+}
+
+export function exportTranscript(
+  transcriptId: string,
+  format: "docx" | "txt",
+): Promise<{ file_id: string; download_url: string }> {
+  return request<{ file_id: string; download_url: string }>(`/api/media/${transcriptId}/export`, {
+    method: "POST",
+    body: JSON.stringify({ format }),
+  });
+}
+
+export function getMatrix(topicId: string, refresh = false): Promise<MatrixResponse> {
+  return request<MatrixResponse>("/api/literature/matrix", {
+    method: "POST",
+    body: JSON.stringify({ topic_id: topicId, ...(refresh ? { refresh: true } : {}) }),
+  });
+}
