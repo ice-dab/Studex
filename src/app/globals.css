@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-size: 16px;
+  }
+  :focus-visible {
+    outline: 2px solid #0F6E5D;
+    outline-offset: 2px;
+  }
+  body {
+    @apply bg-base text-ink;
+  }
+  input[type="radio"] {
+    accent-color: #0F6E5D;
+  }
+  th {
+    text-align: left;
+    @apply py-2 pr-4 font-semibold;
+  }
+  td {
+    @apply py-2 pr-4;
+  }
+}
+
+@layer components {
+  .field-label {
+    @apply flex flex-col gap-1 text-sm font-medium;
+  }
+  .field-input {
+    @apply min-h-[44px] rounded border border-ink/30 bg-white px-3 py-2 text-base placeholder:text-ink/50 focus:border-teal;
+  }
+  .btn-primary {
+    @apply inline-flex min-h-[44px] items-center justify-center rounded bg-teal px-4 py-2 font-medium text-white hover:bg-teal-hover disabled:opacity-50;
+  }
+  .btn-secondary {
+    @apply inline-flex min-h-[44px] items-center justify-center rounded border border-ink/30 bg-white px-4 py-2 font-medium hover:bg-teal-soft disabled:opacity-50;
+  }
+  .card {
+    @apply rounded border border-ink/10 bg-white shadow-card;
+  }
+}
