@@ -71,13 +71,32 @@ class LoginRequest(BaseModel):
 
 
 class ProfileRequest(BaseModel):
-    field: str = ""
-    department: str = ""
-    research_topic: str = ""
-    level: str = ""
-    study_year: str = ""
+    field: str = Field(default="", max_length=255)
+    department: str = Field(default="", max_length=255)
+    research_topic: str = Field(default="", max_length=500)
+    level: str = Field(default="", max_length=255)
+    study_year: str = Field(default="", max_length=255)
     preferred_language: str = "en"
     extra_answers: dict | None = None
+
+    @field_validator("preferred_language")
+    @classmethod
+    def _lang(cls, v: str) -> str:
+        v = v.lower()
+        if v not in ("en", "id"):
+            raise ValueError("preferred_language must be 'en' or 'id'")
+        return v
+
+    @field_validator("extra_answers")
+    @classmethod
+    def _extra(cls, v: dict | None) -> dict | None:
+        if v is None:
+            return v
+        if len(v) > 10:
+            raise ValueError("extra_answers: at most 10 keys")
+        if sum(len(str(k)) + len(str(val)) for k, val in v.items()) > 2000:
+            raise ValueError("extra_answers: total size exceeds 2000 chars")
+        return v
 
 
 class ProfileResponse(BaseModel):
@@ -142,6 +161,18 @@ class TopicDetailResponse(BaseModel):
 class StartResearchRequest(BaseModel):
     purpose: str = Field(default="", max_length=64)
     title: str = Field(default="", max_length=300)
+
+    @field_validator("purpose")
+    @classmethod
+    def _purpose(cls, v: str) -> str:
+        v = v.strip().lower()
+        if v and v not in (
+            "assignment", "literature_review", "thesis_chapter", "presentation",
+        ):
+            raise ValueError(
+                "purpose must be one of assignment|literature_review|thesis_chapter|presentation"
+            )
+        return v
 
 
 class StartResearchResponse(BaseModel):
