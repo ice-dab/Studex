@@ -1,34 +1,140 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { useLang } from "@/i18n";
 import { HERO_PREVIEW } from "./data";
 import { Icon, TierBadge } from "./bits";
-import { MagneticField } from "./motion/MagneticField";
+import { TiltBoard } from "./motion/TiltBoard";
+import { useReducedMotion } from "./motion/useReducedMotion";
+
+// Hero preview panel: 3D pointer tilt (TiltBoard) + a self-contained demo
+// sequence (search → verify → Credible → Check → Retracted → stamp).
+//
+// State separation (spec §6):
+// - initialState: the full composition rendered on first paint (no skeleton,
+//   no hide-then-show) — SSR markup below is already complete.
+// - demoState: one stage counter ("idle" → "typing" → "verifying" → "done");
+//   the cards re-enter via CSS opacity/transform when a stage flips, so the
+//   initial frame is identical to the finished frame.
+// - pointerState / isPointerInside: owned by TiltBoard, never tied to the
+//   demo timeline.
+// - reducedMotion: stages resolve instantly (all visible, no motion).
+//
+// Timer discipline (spec §4): one setTimeout chain inside a single effect,
+// guarded by a cancelled flag — React 18 StrictMode double-mount and
+// unrelated re-renders cannot start a second chain.
+
+type DemoStage = "idle" | "typing" | "verifying" | "done";
+
+const STAGE_MS = { idle: 400, typing: 1500, verifying: 1100 } as const;
 
 function PreviewCard() {
   const { lang, t } = useLang();
+  const reducedMotion = useReducedMotion();
+  const [stage, setStage] = useState<DemoStage>("idle");
+  const [typed, setTyped] = useState("");
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const schedule = (fn: () => void, ms: number) => {
+      const id = setTimeout(() => { if (!cancelled) fn(); }, ms);
+      timers.current.push(id);
+    };
+
+    if (reducedMotion) {
+      // Minimal motion: settle on the finished state immediately.
+      setStage("done");
+      setTyped(t("l2.heroQuery"));
+      return () => { cancelled = true; };
+    }
+
+    // Demo starts only after the page is ready (post-paint), never on the
+    // very first frame — that frame is the spec's initial state.
+    schedule(() => {
+      const query = t("l2.heroQuery");
+      let i = 0;
+      const type = () => {
+        if (cancelled) return;
+        i += 1;
+        setTyped(query.slice(0, i));
+        if (i < query.length) {
+          const id = setTimeout(type, 28 + Math.random() * 40);
+          timers.current.push(id);
+        }
+      };
+      setStage("typing");
+      type();
+    }, STAGE_MS.idle);
+    schedule(() => setStage("verifying"), STAGE_MS.idle + STAGE_MS.typing);
+    schedule(() => setStage("done"), STAGE_MS.idle + STAGE_MS.typing + STAGE_MS.verifying);
+
+    return () => {
+      cancelled = true;
+      timers.current.forEach(clearTimeout);
+      timers.current = [];
+    };
+    // t() is stable per language; a language switch restarts the sequence
+    // cleanly (old chain cancelled, new one scheduled).
+  }, [reducedMotion, t]);
+
+  const verifying = stage === "verifying";
+  const done = stage === "done";
+  const fullQuery = t("l2.heroQuery");
+
+  // Card reveal is staggered only while the demo is running; before the
+  // sequence starts and after it ends every card sits in the same resting
+  // style — so reload never sees a different composition (spec §4).
+  const cardStyle = (i: number): React.CSSProperties => {
+    if (reducedMotion || stage === "idle" || done) return {};
+    return {
+      opacity: 0,
+      transform: "translateY(6px)",
+      transition: "opacity 480ms ease-out, transform 480ms ease-out",
+      transitionDelay: `${i * 140}ms`,
+      ...(verifying ? { opacity: 1, transform: "none" } : {}),
+    };
+  };
+  const stampStyle: React.CSSProperties = (reducedMotion || stage === "idle" || done)
+    ? {}
+    : { opacity: 0, transform: "scale(0.94)", transition: "opacity 300ms ease-out, transform 300ms ease-out" };
+
+  // initialState shows the full query; the demo clears and retypes it once
+  // the sequence starts (after page ready) — never on the first frame.
+  const queryText = reducedMotion || stage === "idle" ? fullQuery : typed;
+  const statusText = verifying
+    ? lang === "ms" ? "Mengesahkan…" : "Verifying…"
+    : done
+      ? "3 / 3"
+      : "1 / 3";
+
   return (
-    <MagneticField className="relative">
-      {/* Tilted stamp — rotate on an inner span so the magnetic field can own the wrapper transform */}
-      <span aria-hidden="true" data-magnetic="1.4" className="absolute -right-3 -top-4 z-10">
+    <TiltBoard className="relative">
+      <span aria-hidden="true" data-hero-stamp="" className="absolute -right-3 -top-4 z-10" style={{ padding: 4, ...stampStyle }}>
         <span className="block rotate-[7deg] rounded border-2 border-dashed border-tier-red bg-white px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-tier-red shadow-sm">
           {t("l2.stamp")}
         </span>
       </span>
-      <div data-magnetic="0.6" className="rounded-xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(20,20,19,0.03),0_12px_32px_rgba(20,20,19,0.07)]">
+      <div className="rounded-xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(20,20,19,0.03),0_12px_32px_rgba(20,20,19,0.07)]">
         <div className="flex items-center justify-between font-mono text-xs uppercase tracking-[0.1em] text-inksoft">
           <span>Studex / Search</span>
-          <span className="flex items-center gap-1.5 text-tier-green"><span className="h-1.5 w-1.5 rounded-full bg-tier-green" />3 / 3</span>
+          <span className={`flex items-center gap-1.5 ${done ? "text-tier-green" : "text-inksoft"}`}>
+            {done && <span className="h-1.5 w-1.5 rounded-full bg-tier-green" />}
+            {statusText}
+          </span>
         </div>
-        <div className="relative mt-3" data-magnetic="0.8">
+        <div className="relative mt-3">
           <span aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-inksoft"><Icon name="search" size={15} /></span>
-          <p className="flex h-11 items-center rounded-lg border border-line bg-white pl-10 pr-4 text-sm text-ink2">{t("l2.heroQuery")}</p>
+          <p className="flex h-11 items-center rounded-lg border border-line bg-white pl-10 pr-4 text-sm text-ink2">
+            {queryText}
+            {stage === "typing" && <span className="ml-0.5 inline-block h-4 w-[2px] animate-pulse bg-inksoft" aria-hidden="true" />}
+          </p>
         </div>
         <ul className="mt-3 flex flex-col gap-2.5">
-          {HERO_PREVIEW.map((p) => {
+          {HERO_PREVIEW.map((p, i) => {
             const retracted = p.tier === "retracted";
             return (
-              <li key={p.id} data-magnetic={retracted ? "1.2" : "1"} className={`rounded-lg border p-3.5 ${retracted ? "border-tier-redline bg-tier-redbg" : "border-line bg-white"}`}>
+              <li key={p.id} data-hero-card="" style={cardStyle(i)} className={`rounded-lg border p-3.5 ${retracted ? "border-tier-redline bg-tier-redbg" : "border-line bg-white"}`}>
                 <div className="flex items-start justify-between gap-3">
                   <p className="line-clamp-2 font-serif text-[15px] leading-snug text-ink2">{p.title}</p>
                   <span className="shrink-0"><TierBadge tier={p.tier} score={p.score} solid={retracted} lang={lang === "ms" ? "bm" : "en"} /></span>
@@ -42,7 +148,7 @@ function PreviewCard() {
           })}
         </ul>
       </div>
-    </MagneticField>
+    </TiltBoard>
   );
 }
 
