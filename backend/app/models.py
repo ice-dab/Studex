@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class CredibilityResult(BaseModel):
@@ -25,6 +25,7 @@ class Paper(BaseModel):
     journal: str | None = None
     publisher: str | None = None
     credibility: CredibilityResult | None = None
+    source: str = ""
 
 
 class SearchRequest(BaseModel):
@@ -47,3 +48,154 @@ class HealthResponse(BaseModel):
 class ExportResponse(BaseModel):
     filename: str
     content: str
+
+
+# ---- Wave 2 ----
+
+
+class SignupRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=8, max_length=128)
+    name: str = ""
+
+
+class AuthResponse(BaseModel):
+    token: str
+    user_id: str
+    email: str
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class ProfileRequest(BaseModel):
+    field: str = ""
+    department: str = ""
+    research_topic: str = ""
+    level: str = ""
+    study_year: str = ""
+    preferred_language: str = "en"
+    extra_answers: dict | None = None
+
+
+class ProfileResponse(BaseModel):
+    user_id: str
+    field: str
+    department: str
+    research_topic: str
+    level: str
+    study_year: str
+    preferred_language: str
+    extra_answers: dict | None = None
+
+
+class TopicOut(BaseModel):
+    id: str
+    title: str
+    purpose: str
+    derived_query: str
+    status: str
+    created_at: str | None = None
+
+
+class HistoryResponse(BaseModel):
+    items: list[TopicOut]
+    total: int
+    page: int
+    size: int
+    pages: int
+
+
+class JournalOut(BaseModel):
+    id: str
+    title: str
+    authors: list[str]
+    year: int | None
+    citation_count: int
+    is_retracted: bool
+    doi: str | None
+    source: str
+    source_url: str | None
+    journal: str | None
+    credibility_rubric: dict | None
+    prisma_stage: str
+
+
+class PrismaOut(BaseModel):
+    stages: list[dict]
+
+
+class CitationsOut(BaseModel):
+    histogram: dict[str, int]
+
+
+class TopicDetailResponse(BaseModel):
+    topic: TopicOut
+    journals: list[JournalOut]
+    prisma: list[dict]
+    citation_stats: dict[str, int] | None
+    draft_id: str | None = None
+
+
+class StartResearchRequest(BaseModel):
+    purpose: str = Field(default="", max_length=64)
+    title: str = Field(default="", max_length=300)
+
+
+class StartResearchResponse(BaseModel):
+    id: str
+    purpose: str
+    purpose_options: list[str]
+
+
+class IntakeResponse(BaseModel):
+    derived_query: str
+    sources_used: list[str]
+    papers: list[Paper]
+    errors: list[str] = []
+
+
+class SummaryResponse(BaseModel):
+    topic_id: str
+    summary: str | None = None
+    reason: str | None = None
+    claims: list[dict] = []
+
+
+class DraftCreateRequest(BaseModel):
+    style: str = "ieee"
+
+    @field_validator("style")
+    @classmethod
+    def _style(cls, v: str) -> str:
+        v = v.lower()
+        if v not in ("ieee", "apa"):
+            raise ValueError("style must be ieee or apa")
+        return v
+
+
+class DraftPatchRequest(BaseModel):
+    sections: dict[str, str] | None = None
+    style: str | None = None
+
+    @field_validator("style")
+    @classmethod
+    def _style(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        v = v.lower()
+        if v not in ("ieee", "apa"):
+            raise ValueError("style must be ieee or apa")
+        return v
+
+
+class DraftResponse(BaseModel):
+    id: str
+    topic_id: str
+    style: str
+    sections: dict
+    citations: list[str]
+    created_at: str | None = None
+    updated_at: str | None = None
