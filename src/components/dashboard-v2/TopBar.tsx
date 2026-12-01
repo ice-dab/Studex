@@ -1,14 +1,15 @@
 "use client";
 /* Top bar + ticker marquee for dashboard-v2.
    Reference geometry (measured from ref-full-1440.png):
-   - topbar spans full viewport from x=0 (brand sits inside topbar, not a separate sidebar row)
-   - search input left edge ~65px right of viewport start-of-content rail; hero text aligns to input left edge. */
+   - topbar sits ONLY in the right column (starts right of the sidebar's full-height border);
+     its bottom hairline spans the full right column to the viewport right edge.
+   - search input left edge ~66px right of the sidebar border; hero text aligns to the same rail. */
 
 import { V2Icon } from "./icons";
 
 export function TopBar({ lang, onLang, onMenu }: { lang: "en" | "bm"; onLang: () => void; onMenu: () => void }) {
   return (
-    <header className="flex min-h-[56px] items-center gap-2 border-b border-[#E2E0D8] bg-[#F8F7F2] px-5 py-2 sm:px-7 lg:pl-[65px] lg:pr-16">
+    <header className="flex min-h-[56px] items-center gap-2 border-b border-[#E2E0D8] bg-[#F8F7F2] px-5 py-2 sm:px-7 lg:pl-[66px] lg:pr-16">
       <button
         type="button"
         onClick={onMenu}
