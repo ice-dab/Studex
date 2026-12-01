@@ -71,3 +71,69 @@ and badges Credible/Check venue/Retracted, so the mismatch is by spec.
 ## Run date
 
 2026-12-01
+
+---
+
+# Verification — Desktop Horizontal Whitespace Optimization
+
+RUN_ID=studex-landing-width-20261201
+
+Commit: fdf5b8c feat(landing): widen desktop container to max-w-6xl with readable
+text measures (12 files changed, 172 insertions)
+
+## Changes
+
+- Container main/header/footer: max-w-3xl (768px) → max-w-6xl (1152px),
+  px-4 sm:px-6 lg:px-8 (src/app/page.tsx:39,103; src/components/LandingHeader.tsx:59)
+- Hero h1/subtitle keep readable measure (max-w-[560px] / max-w-[540px], untouched)
+- Rubric list + FAQ list capped max-w-[720px]; rubric dd max-w-prose (65ch)
+- Demo card + how-it-works 3-col grid use full wide container (per brief req 2)
+- Commit also includes pending landing token refinements (teal #0F6E5D,
+  landing-ink #141413, focus-visible) from prior redesign run — landing scope only
+- No new npm deps. Tokens, badge/pill styling classes untouched.
+
+## Programmatic width checks (Playwright, scripts/tmp-landing-width-shots.py,
+width-report.json)
+
+Viewport | overflow | container | hero measure | step text | targets <44px
+   360   |   0px    |   360px   |    296px     |   296px   |      0
+   768   |   0px    |   768px   |    540px     |   540px   |      0
+  1366   |   0px    |  1152px   |    540px     |   540px   |      0
+  1440   |   0px    |  1152px   |    540px     |   540px   |      0
+  1920   |   0px    |  1152px   |    540px     |   540px   |      0
+
+- Container: 1152px at all 3 laptop widths → gutters 107px / 144px / 384px
+  symmetric; no per-viewport layout reflow between 1366–1920 (identical
+  measured metrics, only centering changes).
+- Text measure unchanged at all widths (540px ≈ 67ch) — no stretched lines.
+
+## Verification
+
+- npx tsc --noEmit → exit 0
+- npm run build → ✓ Compiled successfully, 12/12 static pages, exit 0
+- Server check: GET / → 200 (next start -p 4187)
+
+## Screenshots (new)
+
+- .lead/landing-20261201/screens/landing-1366.png
+- .lead/landing-20261201/screens/landing-1440.png
+- .lead/landing-20261201/screens/landing-1920.png
+- .lead/landing-20261201/screens/landing-360.png (re-shot, unchanged behavior)
+- .lead/landing-20261201/screens/landing-768.png (re-shot, unchanged behavior)
+
+## QA iterations (vision_analyze findings → fixes)
+
+1. Rubric cards hollow at 1152px (1-line text, >550px blank) → capped
+   max-w-[720px]
+2. FAQ hairline dividers stretched full container while text capped 640px
+   (long empty rule tails) → capped dl max-w-[720px], now matches rubric width
+3. Re-audit 1440px: balanced, no hollow boxes, no giant gaps, no stretched
+   text, "ship-ready" (blockers: none)
+4. 360px audit: no overflow, no clipped text, no broken elements
+   (vision's "34-36px pill" estimate contradicted by measured bounding boxes:
+   0 interactive elements under 44px)
+
+## Run date
+
+2026-12-01
+
