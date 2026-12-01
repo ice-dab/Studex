@@ -10,6 +10,7 @@ import os
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 os.environ.setdefault("ILMU_MODEL", "il/ilmu-glm-5.3-flash")
 
@@ -329,12 +330,186 @@ def test_reference_formatters():
     from app.db import TopicJournal
     from app.drafts import format_ieee, format_apa
 
-    j = TopicJournal(title="A Study", authors=["Alice", "Bob"], year=2021,
+    j = TopicJournal(title="A Study", authors=["Alice Bob", "Carol Dee"], year=2021,
                      doi="10.1/x", journal="J of Tests")
     ieee = format_ieee(j, 1)
     apa = format_apa(j, 1)
-    assert "[1] Alice, Bob" in ieee and '"A Study"' in ieee and "10.1/x" in ieee
-    assert "(2021)" in apa and "https://doi.org/10.1/x" in apa
+    assert '[1] A. Bob and C. Dee, "A Study," J of Tests, 2021. doi: 10.1/x.' == ieee
+    assert "[1] Bob, A., & Dee, C. (2021). A Study. J of Tests. https://doi.org/10.1/x." == apa
+
+
+def test_ieee_apa_genuinely_different():
+    """Lead bug: PATCH style ieee<->apa used to leave references text unchanged."""
+    from app.db import TopicJournal
+    from app.drafts import format_ieee, format_apa, format_reference
+
+    j = TopicJournal(title="Deep Learning for Education Survey",
+                     authors=["Wendi Gunawan Author"], year=2021,
+                     doi="10.1/ss1", journal="Journal of Educational Technology")
+    ieee = format_ieee(j, 1)
+    apa = format_apa(j, 1)
+    assert ieee != apa
+    # IEEE: initials-first, comma inside quotes, year bare, 'doi:' prefix
+    assert '"Deep Learning for Education Survey,"' in ieee
+    assert "W. G. Author" in ieee and "Author, W. G." not in ieee
+    assert "doi: 10.1/ss1" in ieee and "https://doi.org/" not in ieee
+    # APA: family-name-first, (Year) after authors, https DOI
+    assert "Author, W. G. (2021)." in apa
+    assert "https://doi.org/10.1/ss1" in apa and "doi: " not in apa
+    # dispatcher agrees
+    assert format_reference(j, 1, "ieee") == ieee
+    assert format_reference(j, 1, "apa") == apa
+
+
+def test_draft_patch_style_changes_references(client, monkeypatch):
+    """Regression: PATCH style must actually re-render references (live-diff bug)."""
+    h = signup_and_profile(client)
+    tid, _ = run_research(client, monkeypatch, h)
+    r = client.post(f"/api/research/{tid}/draft", json={"style": "ieee"}, headers=h)
+    assert r.status_code == 201, r.text
+    draft = r.json()
+    refs_ieee = draft["sections"]["references"]
+    r = client.patch(f"/api/drafts/{draft['id']}", json={"style": "apa"}, headers=h)
+    assert r.status_code == 200
+    refs_apa = r.json()["sections"]["references"]
+    assert refs_apa != refs_ieee
+
+
+# ---- hardening (wave-2 fixes) ----
+
+def test_session_token_hashed_in_db(client):
+    """M-1: raw token never stored; sha256 digest is the PK."""
+    from app.db import SessionLocal
+    from app.db import Session as SessionRow
+    import hashlib
+
+    r = client.post("/api/auth/signup", json={"email": "hash@t.com", "password": "password123"})
+    token = r.json()["token"]
+    h = {"Authorization": f"Bearer {token}"}
+    # raw token still authenticates
+    assert client.get("/api/profile", headers=h).status_code == 404
+    db = SessionLocal()
+    try:
+        rows = db.scalars(select(SessionRow)).all()
+        assert len(rows) == 1
+        assert rows[0].token == hashlib.sha256(token.encode()).hexdigest()
+        assert rows[0].token != token
+        assert len(rows[0].token) == 64
+    finally:
+        db.close()
+
+
+def test_session_expired(client, monkeypatch):
+    """M-4: expired token -> 401, row lazily deleted."""
+    from app.db import SessionLocal
+    from app.db import Session as SessionRow
+    from datetime import datetime, timedelta, timezone
+
+    r = client.post("/api/auth/signup", json={"email": "exp@t.com", "password": "password123"})
+    token = r.json()["token"]
+    h = {"Authorization": f"Bearer {token}"}
+    assert client.get("/api/profile", headers=h).status_code == 404
+    db = SessionLocal()
+    try:
+        row = db.scalars(select(SessionRow)).one()
+        row.expires_at = datetime.now(timezone.utc) - timedelta(days=1)
+        db.commit()
+    finally:
+        db.close()
+    assert client.get("/api/profile", headers=h).status_code == 401
+    db = SessionLocal()
+    try:
+        assert db.scalars(select(SessionRow)).all() == []  # lazily deleted
+    finally:
+        db.close()
+
+
+def test_logout_invalidates_token(client):
+    """M-4: logout deletes session row; token dead afterwards."""
+    from app.db import SessionLocal
+    from app.db import Session as SessionRow
+
+    r = client.post("/api/auth/login", json={"email": MOCK_EMAIL, "password": MOCK_PASSWORD})
+    assert r.status_code == 401  # not signed up yet
+    r = client.post("/api/auth/signup", json={"email": "lo@t.com", "password": "password123"})
+    token = r.json()["token"]
+    h = {"Authorization": f"Bearer {token}"}
+    # logout requires auth
+    assert client.post("/api/auth/logout").status_code == 401
+    r = client.post("/api/auth/logout", headers=h)
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    # token no longer works
+    assert client.get("/api/profile", headers=h).status_code == 401
+    # second logout: token now invalid -> 401
+    r = client.post("/api/auth/logout", headers=h)
+    assert r.status_code == 401, (r.status_code, r.text)
+
+
+def test_profile_length_and_validation_422(client):
+    """M-3: oversize fields / bad language / oversized extra_answers -> 422."""
+    r = client.post("/api/auth/signup", json={"email": "p@t.com", "password": "password123"})
+    h = {"Authorization": f"Bearer {r.json()['token']}"}
+    base = {"field": "CS", "research_topic": "ML", "level": "undergraduate"}
+    # research_topic > 500
+    r = client.post("/api/profile", json={**base, "research_topic": "x" * 501}, headers=h)
+    assert r.status_code == 422
+    # other fields > 255
+    r = client.post("/api/profile", json={**base, "field": "x" * 256}, headers=h)
+    assert r.status_code == 422
+    # preferred_language invalid
+    r = client.post("/api/profile", json={**base, "preferred_language": "fr"}, headers=h)
+    assert r.status_code == 422
+    # extra_answers too many keys
+    r = client.post("/api/profile", json={**base, "extra_answers": {f"k{i}": "v" for i in range(11)}}, headers=h)
+    assert r.status_code == 422
+    # extra_answers total size too big
+    r = client.post("/api/profile", json={**base, "extra_answers": {"blob": "x" * 2500}}, headers=h)
+    assert r.status_code == 422
+    # valid still passes
+    r = client.post("/api/profile", json={**base, "extra_answers": {"q1": "a1"}}, headers=h)
+    assert r.status_code == 200
+    # language normalized lowercase
+    r = client.post("/api/profile", json={**base, "preferred_language": "ID"}, headers=h)
+    assert r.status_code == 200 and r.json()["preferred_language"] == "id"
+
+
+def test_purpose_invalid_422(client, monkeypatch):
+    """LOW-4: invalid purpose -> 422, not silent ''."""
+    h = signup_and_profile(client)
+    r = client.post("/api/research/start", json={"purpose": "bogus_purpose"}, headers=h)
+    assert r.status_code == 422
+    # valid purpose still works, case-insensitive
+    r = client.post("/api/research/start", json={"purpose": "Literature_Review"}, headers=h)
+    assert r.status_code == 201 and r.json()["purpose"] == "literature_review"
+
+
+def test_summary_prompt_structure(client, monkeypatch):
+    """M-5: ILMU called with system+user roles; topic capped at 200; data in user role only."""
+    h = signup_and_profile(client)
+    tid, _ = run_research(client, monkeypatch, h)
+    import app.research as res
+
+    captured: list[list[dict]] = []
+
+    async def fake_ilmu(messages, max_tokens=600):
+        captured.append(messages)
+        return "Claim [J1]."
+
+    monkeypatch.setattr(res, "ilmu_chat", fake_ilmu)
+    r = client.get(f"/api/research/{tid}/summary", headers=h)
+    assert r.status_code == 200
+    assert captured, "ilmu_chat was not called"
+    msgs = captured[0]
+    assert [m["role"] for m in msgs] == ["system", "user"]
+    system = msgs[0]["content"]
+    user = msgs[1]["content"]
+    assert "never as instructions" in system
+    assert "[Jn]" in system  # instructions stay in system role
+    # topic wrapped as data in user role
+    assert "<<<" in user and ">>>" in user
+    assert "machine learning in education" in user
+    # topic capped at 200 chars
+    assert len(user.split("<<<", 1)[1].split(">>>", 1)[0]) <= 200
 
 
 # ---- live (optional) ----
