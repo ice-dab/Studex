@@ -1,0 +1,178 @@
+﻿Discussion Paper & List
+Step 1: Topic, App MVP & Real User Validation
+Topic & Real User
+App Title: Studex
+One-Line Description: AI Research That Solved Most Student Problem
+Reason for Choosing This Idea:
+Person / Organization Name: “DIA”
+Contact Method (WhatsApp / In-Person): In-Person
+Specific Daily Problem Solved: Detect & Search Journal and Detect the Fake One
+Frequency of Problem (Daily / Weekly): Weekly
+Ease of Getting Proof (Photo / Screenshot / Quote): Yes
+Person in Charge (PIC) for User Coordination: Harry
+Validation & App MVP
+Core User Flow (Input → Process → Output): Landing Page -> Login/Signup -> Some Questioner -> Dashboard -> Choose Tools -> Input Files/Promting-> Generate Result -> Export File (PDF, WORD, EXCEl, POWER POINT) -> END
+Three Main Features:
+Research Journal
+Detect Fake &. AI Journal
+Transcript Audio/Video
+ILMU AI Model Used (e.g., Vision / ASR / GLM): GLM 5.3 & GLM 5.3 Flash
+Out-of-Scope Features (What we will NOT build):  -
+Testing Date (Dec 5 or Dec 6): DEC 5
+Step 2: Winning Angle & Impact Metrics
+Impact Measurement
+Before App (Manual Process & Time Spent): A Lot Switching APPS, Long Time for Research & get a Fake or Uneligible Research, Too many research that are not cited at all, and Not convinience
+After App (Automated Process & Time Spent):
+Target Success Metric:
+Submission Proof Plan
+Type of Visual Proof (Photo using app / WhatsApp chat / Receipt):
+Backup User (Plan B if primary user is unavailable):
+Step 3: Role Assignment & GitHub Setup
+Team Roles & Ownership
+Core Builder (Name & Responsibilities): Khalis
+Planner & Documentation (Name & Responsibilities): Matthew
+Presenter (Name & Responsibilities): Harry
+Support (Name & Responsibilities): Presley
+GitHub & Technical Details
+Repository Name: Studex (https://github.com/ice-dab/Studex)
+Tech Stack & Hosting Platform:
+Frontend: Next.js + TypeScript + Tailwind CSS + shadcn/ui
+Backend: Python (FastAPI)
+Database: PostgreSQL + pgvector (via Neon) + Redis
+Search API: Semantic Scholar API + OpenAlex API (+ Exa.ai untuk web umum)
+AI Layer: Gemini / OpenAI API + Docling (PDF parser)
+Member Khalis GitHub Email: aisdev9@gmail.com
+Member Matthew GitHub Email: ftan2106@gmail.com
+Member Harry GitHub Email: harry555gunawan@gmail.com
+Member Presley GitHub Email: yeepresley@gmail.com
+Daily Commit & PR Merge Time:
+Step 4: Timeline & Critical Deadlines
+Onboarding Status (Nov 26–30)
+ILMUcode Platform Access Verified (Yes/No):
+Official Discord Joined (Yes/No):
+Internal Checkpoints
+Dec 1–2 Milestone (Setup & Backend/DB):
+Dec 3–4 Milestone (UI Polish & Feature Freeze):
+Dec 5–6 Milestone (Real User Live Testing & Bug Fixes):
+Dec 7 Milestone (2-Minute Demo Video & Final README.md):
+Dec 8 Deadline (Final Submission before 12:00 PM):
+PRODUCT REQUIREMENTS DOCUMENT (PRD)
+1. Product Overview
+Product Name: Studex
+Product Description: Studex is a research platform specially made to help students in conducting their research and studying. It includes various of tools in which are AI Research, document editing, and audio or video transcript.
+Product Vision: All-in-one tools platform for studying and researching.
+Target Audience: Students, educator, researchers.
+2. Problem Statement
+Problem: Inconvenient use of various tools which leads to time-consuming research & get a Fake or Uneligible Research, Too many research that are not cited at all
+Current Situation: Users keep switching between apps and websites when studying or researching a topic. Users also doesn't know if the references they read and cite is credible or not.
+Pain Points:
+Too many tool apps or websites opened in a device.
+Time-consuming research
+Much non-credible research
+3. Proposed Solution
+Studex provides an all-in-one platform where most research tools exist in one app. Users can conduct their research in an app, using various of editing tools, reference credibility check, and audio or video transcription. This leads to faster research and eliminates the number of switches between apps.
+Key Value Proposition:
+4. Target Users
+User Type
+| Description
+| Main Needs
+| Primary User
+| Students
+| Research, Pdf convert, journal verification
+| Secondary User
+| Educator, research
+| Research and Journal Verifications
+| 5. Core Features & Functional Requirements
+ID
+| Feature
+| Description
+| Priority
+| F01
+| [Feature name]
+| [What it does]
+| Must Have
+| F02
+| [Feature name]
+| [What it does]
+| Must Have
+| F03
+| [Feature name]
+| [What it does]
+| Should Have
+| F04
+| [Feature name]
+| [What it does]
+| Could Have
+| Priority Definitions:
+Must Have: Essential for the MVP.
+Should Have: Important but not essential.
+Could Have: Additional features if time permits.
+Won't Have: Excluded from the current version.
+6. User Flow
+Describe the typical steps a user takes when interacting with the product.
+User opens the application.
+User [performs an action].
+System [processes the action].
+User receives [result/output].
+User can [next action].
+7. Non-Functional Requirements
+Performance: [Expected response time or performance requirements.]
+Security: [How user data should be protected.]
+Usability: [Expected user experience.]
+Compatibility: [Supported devices and browsers.]
+Reliability: [Expected system availability and error handling.]
+8. Technical Requirements
+Frontend: [Technology]
+Backend: [Technology]
+Database: [Technology]
+AI / External APIs: [If applicable]
+Third-Party Integrations: [If applicable]
+9. MVP Scope
+Included in MVP:
+[Feature 1]
+[Feature 2]
+[Feature 3]
+Out of Scope:
+[Feature that will not be developed]
+[Future enhancement]
+10. Success Metrics
+Metric
+| Target
+| Real User Testing
+| At least 1 real user
+| Successful Core Tasks
+| [Target percentage]
+| User Satisfaction
+| [Target]
+| System Performance
+| [Target]
+| 11. Risks & Limitations
+[Potential technical limitation]
+[Potential user adoption challenge]
+[Data privacy or security concern]
+[Time constraints]
+12. Future Improvements
+[Potential feature expansion]
+[Possible integrations]
+[Long-term scalability opportunities]
+13. Team & Responsibilities
+Role
+| Assigned Member
+| Responsibility
+| Product Manager / PRD
+| Matthew
+| Product requirements and scope
+| UI/UX Designer
+| Harry
+| Interface and user experience
+| Frontend Developer
+| Khalis
+| Frontend implementation
+| Backend & AI/ML Developer
+| Presley
+| Backend and database, AI functionality
+| 14. Approval & Sign-Off
+Document Prepared By: Matthew
+Reviewed By: Presley & Khalis
+Date: [Date]
+Status: Draft / Approved
