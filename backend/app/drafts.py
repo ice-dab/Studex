@@ -9,29 +9,69 @@ from .db import CitationStat, PaperDraft, PrismaStage, TopicJournal
 SECTION_KEYS = ["abstract", "introduction", "related_work", "methodology", "results", "discussion", "references"]
 
 
+def _name_tokens(name: str) -> list[str]:
+    return [t for t in (name or "").split() if t]
+
+
+def _ieee_author(name: str) -> str:
+    """'Wendi G Author' -> 'W. G. Author'; single token kept as-is."""
+    tokens = _name_tokens(name)
+    if len(tokens) < 2:
+        return name
+    initials = " ".join(f"{t[0]}." for t in tokens[:-1])
+    return f"{initials} {tokens[-1]}"
+
+
+def _apa_author(name: str) -> str:
+    """'Wendi G Author' -> 'Author, W. G.'; single token kept as-is."""
+    tokens = _name_tokens(name)
+    if len(tokens) < 2:
+        return name
+    initials = " ".join(f"{t[0]}." for t in tokens[:-1])
+    return f"{tokens[-1]}, {initials}"
+
+
+def _ieee_authors(authors: list[str]) -> str:
+    if not authors:
+        return "Unknown"
+    names = [_ieee_author(a) for a in authors]
+    if len(names) == 1:
+        return names[0]
+    return ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def _apa_authors(authors: list[str]) -> str:
+    if not authors:
+        return "Unknown"
+    names = [_apa_author(a) for a in authors]
+    if len(names) == 1:
+        return names[0]
+    return ", ".join(names[:-1]) + ", & " + names[-1]
+
+
 def format_ieee(j: TopicJournal, n: int) -> str:
-    authors = ", ".join(j.authors or []) or "Unknown"
-    parts = [f"[{n}] {authors}, \"{j.title}\""]
+    """IEEE: [n] W. G. Author, "Title," Venue, Year. doi: X."""
+    authors = _ieee_authors(j.authors or [])
+    title = (j.title or "").rstrip(".")
+    out = f'[{n}] {authors}, "{title},"'
     if j.journal:
-        parts.append(f", {j.journal}")
-    if j.year:
-        parts.append(f", {j.year}")
+        out += f" {j.journal},"
+    out += f" {j.year}" if j.year else " n.d."
+    out += "."
     if j.doi:
-        parts.append(f". doi: {j.doi}")
-    return "".join(parts) + "."
+        out += f" doi: {j.doi}."
+    return out
 
 
 def format_apa(j: TopicJournal, n: int) -> str:
-    authors = ", ".join(j.authors or []) or "Unknown"
-    year = f"({j.year})" if j.year else "(n.d.)"
-    tail = []
+    """APA: [n] Author, W. G. (Year). Title. Venue. https://doi.org/X."""
+    authors = _apa_authors(j.authors or [])
+    year = str(j.year) if j.year else "n.d."
+    out = f"[{n}] {authors} ({year}). {(j.title or '').rstrip('.')}."
     if j.journal:
-        tail.append(j.journal)
+        out += f" {j.journal}."
     if j.doi:
-        tail.append(f"https://doi.org/{j.doi}")
-    out = f"[{n}] {authors} {year}. {j.title}."
-    if tail:
-        out += " " + ". ".join(tail) + "."
+        out += f" https://doi.org/{j.doi}."
     return out
 
 
