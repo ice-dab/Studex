@@ -77,7 +77,7 @@ export default function SignupPage() {
       <button type="submit" disabled={busy} className="btn-primary">
         {busy ? t("auth.signupSubmitting") : t("auth.submit")}
       </button>
-      <Link href="/login" className="text-center text-sm text-teal-hover hover:underline">
+      <Link href="/login" className="flex min-h-[44px] items-center justify-center text-sm text-teal-hover hover:underline">
         {t("auth.haveAccount")}
       </Link>
     </form>
