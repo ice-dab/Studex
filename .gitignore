@@ -4,6 +4,8 @@ node_modules/
 .env
 .env.*
 !.env.example
+*.db
+*.egg-info/
 __pycache__/
 venv/
 .next/
