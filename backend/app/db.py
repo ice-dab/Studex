@@ -157,6 +157,70 @@ class PaperDraft(Base):
     topic: Mapped[ResearchTopic] = relationship(back_populates="draft")
 
 
+# ---- Wave 4 (PRD v3 §6) ----
+
+
+class WorkspaceFile(Base):
+    """User workspace file on server disk. kind: pdf|docx|txt|image|media;
+    source: upload|generated|search_saved; paper_id links saved papers to topic_journals."""
+
+    __tablename__ = "workspace_files"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(Text, default="")
+    kind: Mapped[str] = mapped_column(String(16), default="txt")
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    storage_path: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(String(32), default="upload")
+    paper_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class PdfToolJob(Base):
+    """Audit trail for PDF Studio operations (merge/split/compress/convert)."""
+
+    __tablename__ = "pdf_tool_jobs"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), index=True)
+    operation: Mapped[str] = mapped_column(String(32), default="")
+    input_file_ids: Mapped[list] = mapped_column(JSON, default=list)
+    output_file_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    params: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    status: Mapped[str] = mapped_column(String(32), default="done")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class Transcript(Base):
+    """Media transcript: segments [{start,end,text,speaker}]; summary/key_quotes
+    filled by the summarize endpoint."""
+
+    __tablename__ = "transcripts"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), index=True)
+    file_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    segments: Mapped[list] = mapped_column(JSON, default=list)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    key_quotes: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class LiteratureMatrix(Base):
+    """Cached literature matrix rows per topic. row_source: llm|cache|mock."""
+
+    __tablename__ = "literature_matrices"
+    __table_args__ = (UniqueConstraint("topic_id", name="uq_literature_matrices_topic"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    topic_id: Mapped[str] = mapped_column(String(32), ForeignKey("research_topics.id"), index=True)
+    rows: Mapped[list] = mapped_column(JSON, default=list)
+    row_source: Mapped[str] = mapped_column(String(16), default="llm")
+    paper_sig: Mapped[str] = mapped_column(Text, default="")  # cache key: included paper ids
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
 def _engine_kwargs(url: str) -> dict:
     if url.startswith("sqlite"):
         # check_same_thread=False: FastAPI may use threads across requests.
@@ -165,6 +229,9 @@ def _engine_kwargs(url: str) -> dict:
 
 
 DATABASE_URL = os.environ.get("DATABASE_URL") or f"sqlite:///{DEFAULT_DB}"
+if DATABASE_URL.startswith("postgres"):
+    # ponytail: Neon Postgres needs the psycopg3 dialect spelled out; pooled URL
+    DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
 engine = create_engine(DATABASE_URL, **_engine_kwargs(DATABASE_URL))
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
