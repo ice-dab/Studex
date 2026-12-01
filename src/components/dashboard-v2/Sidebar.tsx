@@ -70,7 +70,7 @@ export function SidebarContent({ active, onNav, onUser, hideBrand = false }: { a
 
 export function Sidebar({ active, onNav }: { active: string; onNav: (n: string) => void }) {
   return (
-    <aside className="fixed bottom-0 left-0 top-0 z-30 hidden w-[220px] border-r border-[#E2E0D8] bg-[#F3F2ED] lg:block">
+    <aside className="sticky top-0 hidden h-screen w-[220px] shrink-0 border-r border-[#E2E0D8] bg-[#F3F2ED] lg:block">
       <SidebarContent active={active} onNav={onNav} />
     </aside>
   );

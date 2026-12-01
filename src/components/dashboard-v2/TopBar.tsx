@@ -1,11 +1,14 @@
 "use client";
-/* Top bar + ticker marquee for dashboard-v2. */
+/* Top bar + ticker marquee for dashboard-v2.
+   Reference geometry (measured from ref-full-1440.png):
+   - topbar spans full viewport from x=0 (brand sits inside topbar, not a separate sidebar row)
+   - search input left edge ~65px right of viewport start-of-content rail; hero text aligns to input left edge. */
 
 import { V2Icon } from "./icons";
 
 export function TopBar({ lang, onLang, onMenu }: { lang: "en" | "bm"; onLang: () => void; onMenu: () => void }) {
   return (
-    <header className="flex min-h-[56px] items-center gap-2 border-b border-[#E2E0D8] bg-[#F8F7F2] px-5 py-2 sm:px-7">
+    <header className="flex min-h-[56px] items-center gap-2 border-b border-[#E2E0D8] bg-[#F8F7F2] px-5 py-2 sm:px-7 lg:pl-[65px] lg:pr-16">
       <button
         type="button"
         onClick={onMenu}
@@ -15,7 +18,7 @@ export function TopBar({ lang, onLang, onMenu }: { lang: "en" | "bm"; onLang: ()
         <V2Icon name="menu" size={18} />
       </button>
 
-      <div className="relative flex min-w-0 flex-1 items-center gap-2 md:max-w-[560px]">
+      <div className="relative flex min-w-0 flex-1 items-center gap-2 lg:max-w-[440px]">
         <V2Icon name="search" size={14} className="pointer-events-none absolute left-3 text-[#8E8D86]" />
         <input
           type="search"

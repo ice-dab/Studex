@@ -20,20 +20,18 @@ with sync_playwright() as p:
     time.sleep(2)
     pg.screenshot(path=f"{OUT}/impl-full-1440.png", full_page=True)
 
-    # nav clicks
-    for name in ["Papers", "History", "Rubric", "Settings"]:
-        pg.locator(f"button:has-text('{name}')").first.click()
+    # nav clicks (scope to the visible <aside> so the hidden MobileDrawer copy is not matched)
+    for name in ["Papers", "History", "Rubric", "Settings", "Search"]:
+        pg.locator(f"aside nav button:has-text('{name}')").first.click(force=True)
         time.sleep(0.5)
-    pg.locator("button:has-text('Search')").first.click()
-    time.sleep(0.5)
     pg.screenshot(path=f"{OUT}/impl-nav-back-search.png", full_page=True)
 
     # filter chips
-    pg.locator("button:has-text('Credible')").first.click(); time.sleep(0.5)
+    pg.locator("[role=group] button:has-text('Credible')").first.click(); time.sleep(0.5)
     pg.screenshot(path=f"{OUT}/impl-filter-credible.png", full_page=True)
-    pg.locator("button:has-text('Flagged')").first.click(); time.sleep(0.5)
+    pg.locator("[role=group] button:has-text('Flagged')").first.click(); time.sleep(0.5)
     pg.screenshot(path=f"{OUT}/impl-filter-flagged.png", full_page=True)
-    pg.locator("button:has-text('All')").first.click(); time.sleep(0.4)
+    pg.locator("[role=group] button:has-text('All')").first.click(); time.sleep(0.4)
 
     # card select
     pg.locator("button", has_text="The Attention Economy").first.click(); time.sleep(0.6)

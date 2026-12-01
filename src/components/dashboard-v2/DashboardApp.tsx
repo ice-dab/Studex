@@ -1,6 +1,8 @@
 "use client";
 /* Dashboard v2 — full app shell composition. Route: /dashboard2 (isolated; does not touch /dashboard).
-   .v2-shell negates the root layout's <main class="mx-auto max-w-6xl px-4 py-6 sm:px-6"> constraints. */
+   .v2-shell negates the root layout's <main class="mx-auto max-w-6xl px-4 py-6 sm:px-6"> constraints.
+   Reference geometry: topbar spans full viewport width from x=0; below it, sidebar + content column
+   (ticker only in content column); footer spans content column only. */
 
 import { useState } from "react";
 import { Sidebar, MobileDrawer } from "./Sidebar";
@@ -21,35 +23,41 @@ export function DashboardApp() {
 
   return (
     <div className="v2-shell bg-[#F8F7F2] text-[#1A1A18]">
-      <Sidebar active={nav} onNav={setNav} />
       <MobileDrawer open={menuOpen} onClose={() => setMenuOpen(false)} active={nav} onNav={setNav} />
 
-      <div className="flex min-h-screen flex-col lg:pl-[220px]">
+      <div className="flex min-h-screen flex-col">
         <TopBar lang={lang} onLang={() => setLang((l) => (l === "en" ? "bm" : "en"))} onMenu={() => setMenuOpen(true)} />
-        <Ticker />
-        <Hero />
 
-        <main className="grid flex-1 lg:grid-cols-[55fr_45fr]">
-          <SearchResults
-            query={query}
-            onQuery={setQuery}
-            filter={filter}
-            onFilter={setFilter}
-            showFilters={showFilters}
-            onToggleFilters={() => setShowFilters((v) => !v)}
-            selectedId={selected.id}
-            onSelect={setSelected}
-          />
-          <PaperDetail paper={selected} />
-        </main>
+        <div className="flex flex-1">
+          <Sidebar active={nav} onNav={setNav} />
 
-        <footer className="flex flex-col justify-between gap-2 border-t border-[#E2E0D8] px-5 py-6 sm:flex-row sm:items-center sm:px-7 lg:px-9">
-          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6E6E68]">Studex / Academic credibility platform</p>
-          <p className="flex items-center gap-1 text-[12px] text-[#1A1A18]">
-            Built for better questions
-            <span aria-hidden="true" className="text-[#0A6847]">↗</span>
-          </p>
-        </footer>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <Ticker />
+            <Hero />
+
+            <main className="grid flex-1 lg:grid-cols-[55fr_45fr]">
+              <SearchResults
+                query={query}
+                onQuery={setQuery}
+                filter={filter}
+                onFilter={setFilter}
+                showFilters={showFilters}
+                onToggleFilters={() => setShowFilters((v) => !v)}
+                selectedId={selected.id}
+                onSelect={setSelected}
+              />
+              <PaperDetail paper={selected} />
+            </main>
+
+            <footer className="flex flex-col justify-between gap-2 border-t border-[#E2E0D8] px-5 py-6 sm:flex-row sm:items-center sm:px-7 lg:px-9">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6E6E68]">Studex / Academic credibility platform</p>
+              <p className="flex items-center gap-1 text-[12px] text-[#1A1A18]">
+                Built for better questions
+                <span aria-hidden="true" className="text-[#0A6847]">↗</span>
+              </p>
+            </footer>
+          </div>
+        </div>
       </div>
     </div>
   );
