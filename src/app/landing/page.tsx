@@ -10,6 +10,21 @@ import { RubricSection } from "@/components/landing/RubricSection";
 import { PricingSection } from "@/components/landing/PricingSection";
 import { FaqSection } from "@/components/landing/FaqSection";
 import { Footer2 } from "@/components/landing/Footer2";
+import type { Metadata } from "next";
+
+const description =
+  "Studex grades every source on four visible signals — citation band, retraction status, predatory checklist and metadata — so you know what is safe to cite before you cite it. Product previews on this page are illustrative mockups with sample data.";
+
+export const metadata: Metadata = {
+  title: "Studex — Credibility you can see",
+  description,
+  alternates: { canonical: "/landing" },
+  openGraph: {
+    title: "Studex — Credibility you can see",
+    description,
+    type: "website",
+  },
+};
 
 // Landing v2 — visual reconstruction of the reference site
 // (docs/reconstruction/). Full-bleed: `.l2-shell` negates the root layout's
