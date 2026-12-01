@@ -13,11 +13,14 @@ export function Header() {
   // Landing (/) renders its own marketing header; hide the app chrome there.
   const isLanding = pathname === "/";
 
+  // Sliding auth panel takes over the whole viewport; no app chrome.
+  const isAuth = pathname === "/login" || pathname === "/signup";
+
   useEffect(() => {
     setAuthed(Boolean(window.localStorage.getItem("studex-token")));
   }, [pathname]);
 
-  if (isLanding) return null;
+  if (isLanding || isAuth) return null;
 
   return (
     <header className="flex min-h-[56px] items-center justify-between border-b border-ink/10 bg-white px-4 py-2 sm:px-6">
