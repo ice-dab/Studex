@@ -220,7 +220,7 @@ function PreviewCard() {
               )}
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="line-clamp-2 font-serif text-[15px] leading-snug text-[#1A1A1A] sm:text-base">{p.title}</p>
+                  <p className="line-clamp-2 font-serif text-[15px] leading-snug text-[#1A1A1A] sm:text-[16px]">{p.title}</p>
                   <p className="mt-1 truncate font-mono text-[11px] text-[#4A4D4A]">{p.year} · {p.venue}</p>
                 </div>
                 {/* Badge until its stage resolves it, skeleton until then. */}
@@ -253,7 +253,7 @@ export function Hero() {
   return (
     <section id="top" className="paper-grain relative overflow-hidden pb-16 pt-28 sm:pt-32 lg:pb-24 lg:pt-36">
       <div className="mx-auto grid max-w-[1320px] items-start gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8">
-        <div>
+        <div className="min-w-0">
           <p className="mb-7 inline-flex items-center gap-2 rounded-lg border border-line2 bg-white px-3 py-1.5 font-mono text-xs uppercase tracking-[0.14em] text-inksoft">
             <span className="h-1.5 w-1.5 rounded-full bg-accent" />
             {t("l2.eyebrow")}

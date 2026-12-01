@@ -11,7 +11,7 @@ import { useEffect, useRef } from "react";
 const MAX_DEG = 4; // rotation cap, degrees (reference: 2–4°)
 const K = 0.08; // interpolation factor per frame — settle ≈1s (reference reset)
 
-export function TiltBoard({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+export function TiltBoard({ children, className = "", testId }: { children: React.ReactNode; className?: string; testId?: string }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const state = useRef({ rx: 0, ry: 0, trx: 0, try_: 0, active: false });
@@ -79,12 +79,15 @@ export function TiltBoard({ children, className = "" }: { children: React.ReactN
     };
   }, []);
 
+  // Reference DOM: wrapper [perspective:1400px] → tilted card with
+  // transform-style:preserve-3d (className carries the card frame styles).
   return (
-    <div ref={wrapRef} className={className} style={{ perspective: "1100px" }}>
+    <div ref={wrapRef} className="[perspective:1400px]">
       <div
         ref={boardRef}
         data-hero-panel=""
-        className="relative [transform-style:preserve-3d] will-change-transform"
+        data-testid={testId}
+        className={`relative [transform-style:preserve-3d] will-change-transform ${className}`}
       >
         {children}
       </div>
