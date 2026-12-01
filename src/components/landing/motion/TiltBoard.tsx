@@ -8,7 +8,8 @@ import { useEffect, useRef } from "react";
 // the stamp attached, per the reference recording.
 // Coarse pointer / reduced-motion / SSR: inert (identity transform).
 // ponytail: ceiling is a generic tilt hook; second tilted surface → extract.
-const MAX_DEG = 7; // rotation cap, degrees
+const MAX_DEG = 4; // rotation cap, degrees (reference: 2–4°)
+const K = 0.08; // interpolation factor per frame — settle ≈1s (reference reset)
 
 export function TiltBoard({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -31,10 +32,18 @@ export function TiltBoard({ children, className = "" }: { children: React.ReactN
       const px = (e.clientX - r.left) / r.width - 0.5;
       const py = (e.clientY - r.top) / r.height - 0.5;
       s.active = true;
-      // Pointer right → panel turns its left side toward viewer (negative Y rot);
-      // pointer down → top edge leans away (positive X rot). Matches reference.
-      s.try_ = -px * MAX_DEG;
-      s.trx = py * MAX_DEG;
+      // Reference (video analysis §3): the side/corner NEAREST the cursor
+      // recedes (moves away from the viewer). CSS uses a Y-DOWN right-handed
+      // system; with that: positive rotateY pushes the RIGHT edge back, and
+      // positive rotateX pushes the TOP edge back. So for a pointer at
+      // (px, py) relative to panel center:
+      //   pointer right (px>0) → right side recedes → rotateY(+) → +px*MAX
+      //   pointer below (py>0) → bottom recedes   → rotateX(−) → −py*MAX
+      // Cursor near the search bar (above center) → lateral neutral, top
+      // slightly recessed — matches the recording.
+      // (Old code negated Y and kept +X — that pulled the near side FORWARD.)
+      s.try_ = px * MAX_DEG;
+      s.trx = -py * MAX_DEG;
     };
     const onLeave = () => {
       s.active = false;
@@ -44,9 +53,9 @@ export function TiltBoard({ children, className = "" }: { children: React.ReactN
 
     let raf = 0;
     const tick = () => {
-      // Critically-damped spring (k=0.12) — smooth, no overshoot.
-      s.rx += (s.trx - s.rx) * 0.12;
-      s.ry += (s.try_ - s.ry) * 0.12;
+      // Critically-damped lerp — smooth, no overshoot, ~1s settle (K above).
+      s.rx += (s.trx - s.rx) * K;
+      s.ry += (s.try_ - s.ry) * K;
       if (Math.abs(s.trx - s.rx) < 0.01 && Math.abs(s.try_ - s.ry) < 0.01) {
         s.rx = s.trx;
         s.ry = s.try_;

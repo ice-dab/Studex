@@ -133,8 +133,15 @@ function PreviewCard() {
         <ul className="mt-3 flex flex-col gap-2.5">
           {HERO_PREVIEW.map((p, i) => {
             const retracted = p.tier === "retracted";
+            // Row hover (video analysis task): border darker + soft shadow under
+            // the row, NO translate/scale. Applies to result rows only — the
+            // searchbar/badge/stamp carry no hover. Border color must stay
+            // darker on hover in BOTH row variants.
+            const hoverCls = retracted
+              ? "hover:border-[#E3A9A9] hover:shadow-[0_6px_16px_rgba(185,28,28,0.10)]"
+              : "hover:border-line2 hover:shadow-[0_6px_16px_rgba(20,20,19,0.10)]";
             return (
-              <li key={p.id} data-hero-card="" style={cardStyle(i)} className={`rounded-lg border p-3.5 ${retracted ? "border-tier-redline bg-tier-redbg" : "border-line bg-white"}`}>
+              <li key={p.id} data-hero-card="" style={cardStyle(i)} className={`rounded-lg border p-3.5 transition-[border-color,box-shadow] duration-200 ${retracted ? "border-tier-redline bg-tier-redbg" : "border-line bg-white"} ${hoverCls}`}>
                 <div className="flex items-start justify-between gap-3">
                   <p className="line-clamp-2 font-serif text-[15px] leading-snug text-ink2">{p.title}</p>
                   <span className="shrink-0"><TierBadge tier={p.tier} score={p.score} solid={retracted} lang={lang === "ms" ? "bm" : "en"} /></span>
