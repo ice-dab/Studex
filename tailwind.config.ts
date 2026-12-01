@@ -16,6 +16,26 @@ const config: Config = {
         "card-border": "#E5E3DD",
         "teal-soft-landing": "#E8F3F0",
         "landing-ink": "#141413",
+        // landing v2 (reconstruction) tokens — reference: studex emergentagent
+        p2: "#F4F3EF",
+        ink2: "#1A1A1A",
+        inksoft: "#4A4D4A",
+        inkmute: "#686B66",
+        line: "#E5E3DC",
+        line2: "#D3D0C7",
+        accent: { DEFAULT: "#0F766E", hover: "#0B5D57" },
+        tier: {
+          green: "#127A52",
+          greenbg: "#ECF7F2",
+          greenline: "#BFE3D2",
+          amber: "#B45309",
+          amberbg: "#FEF7EC",
+          amberline: "#F2D9A8",
+          red: "#B91C1C",
+          redbg: "#FEF2F2",
+          redline: "#F2C7C7",
+        },
+        "watermark": "#242826",
         "badge-credible": {
           bg: "#EBF7F2",
           border: "#B8E2D0",
@@ -47,6 +67,7 @@ const config: Config = {
       fontFamily: {
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],
         serif: ["var(--font-source-serif)", "Georgia", "serif"],
+        mono: ["var(--font-jetbrains)", "Menlo", "monospace"],
       },
       borderRadius: {
         DEFAULT: "8px",

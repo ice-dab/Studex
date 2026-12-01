@@ -451,6 +451,72 @@
   }
 }
 
+/* line-clamp helper (TW3.4 without line-clamp plugin) */
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---------------------------------------------------------------------------
+   Landing v2 (reconstruction) — full-bleed shell, textures, marquee.
+   ------------------------------------------------------------------------- */
+.l2-shell {
+  /* Negate root layout <main> padding on all sides (same trick as .auth-shell). */
+  margin: calc(-1 * (1.5rem + 0.5rem)) calc(50% - 50vw) -1.5rem;
+  width: 100vw;
+  padding: 0;
+}
+
+@media (max-width: 767px) {
+  .l2-shell {
+    margin: -1.5rem -1rem -1.5rem;
+  }
+}
+
+/* Hero paper-grain: faint square grid on warm paper. */
+.paper-grain {
+  background-image:
+    linear-gradient(to right, rgba(26, 26, 26, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(26, 26, 26, 0.028) 1px, transparent 1px);
+  background-size: 56px 56px;
+  background-color: #FAFAF8;
+}
+
+/* Method section ruled paper: horizontal hairlines. */
+.ruled {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent,
+    transparent 47px,
+    rgba(26, 26, 26, 0.045) 47px,
+    rgba(26, 26, 26, 0.045) 48px
+  );
+  background-color: #F4F3EF;
+}
+
+/* Marquee: 70s linear infinite, pause on hover, off for reduced motion. */
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.marquee-track {
+  animation: 70s linear 0s infinite normal none running marquee;
+  will-change: transform;
+}
+
+.marquee-wrap:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .auth-container::before,
   .auth-form-col,

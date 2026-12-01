@@ -10,8 +10,8 @@ export function Header() {
   const pathname = usePathname();
   const [authed, setAuthed] = useState(false);
 
-  // Landing (/) renders its own marketing header; hide the app chrome there.
-  const isLanding = pathname === "/";
+  // Landing (/, /landing) renders its own marketing header; hide the app chrome there.
+  const isLanding = pathname === "/" || pathname === "/landing";
 
   // Sliding auth panel takes over the whole viewport; no app chrome.
   const isAuth = pathname === "/login" || pathname === "/signup";
