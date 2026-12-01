@@ -6,7 +6,31 @@ const config: Config = {
     extend: {
       colors: {
         base: "#FAFAF8",
+        body: "#57534E",
+        muted: "#78716C",
         ink: "#1C2B2A",
+        paper: "#FAF9F6",
+        "paper-input": "#F6F5F1",
+        hairline: "#EAE8E3",
+        "hairline-soft": "#F0EEE9",
+        "card-border": "#E5E3DD",
+        "teal-soft-landing": "#E8F3F0",
+        "badge-credible": {
+          bg: "#EBF7F2",
+          border: "#B8E2D0",
+          text: "#0F6E5D",
+        },
+        "badge-check": {
+          bg: "#FEF6E7",
+          border: "#F2D29B",
+          text: "#9A5B13",
+        },
+        "badge-retracted": {
+          bg: "#FDF0F0",
+          border: "#F2C2C2",
+          text: "#B42318",
+        },
+        "card-soft": "0 1px 2px rgba(24,24,27,0.04), 0 8px 24px rgba(24,24,27,0.06)",
         teal: {
           DEFAULT: "#0F766E",
           hover: "#0B5D57",

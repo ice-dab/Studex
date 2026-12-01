@@ -10,9 +10,14 @@ export function Header() {
   const pathname = usePathname();
   const [authed, setAuthed] = useState(false);
 
+  // Landing (/) renders its own marketing header; hide the app chrome there.
+  const isLanding = pathname === "/";
+
   useEffect(() => {
     setAuthed(Boolean(window.localStorage.getItem("studex-token")));
   }, [pathname]);
+
+  if (isLanding) return null;
 
   return (
     <header className="flex min-h-[56px] items-center justify-between border-b border-ink/10 bg-white px-4 py-2 sm:px-6">
