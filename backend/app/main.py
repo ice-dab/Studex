@@ -201,6 +201,24 @@ def login(req: LoginRequest) -> AuthResponse:
         db.close()
 
 
+@app.post("/api/auth/logout")
+def logout(
+    creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> dict:
+    """M-4: server-side logout — deletes the session row; token becomes invalid."""
+    if creds is None or not creds.credentials:
+        raise HTTPException(status_code=401, detail="Missing bearer token")
+    db = SessionLocal()
+    try:
+        from .auth import delete_session
+
+        if not delete_session(db, creds.credentials):
+            raise HTTPException(status_code=401, detail="Invalid or expired token")
+        return {"ok": True}
+    finally:
+        db.close()
+
+
 @app.post("/api/profile", response_model=ProfileResponse)
 def save_profile(req: ProfileRequest, user: User = Depends(current_user)) -> ProfileResponse:
     db = SessionLocal()
@@ -335,7 +353,7 @@ def research_start(req: StartResearchRequest, user: User = Depends(current_user)
         topic = ResearchTopic(
             user_id=user.id,
             title=req.title or p.research_topic or "Untitled research",
-            purpose=req.purpose if req.purpose in PURPOSE_OPTIONS else "",
+            purpose=req.purpose,
             derived_query="",
             status="created",
         )
@@ -531,6 +549,12 @@ def patch_draft(draft_id: str, req: DraftPatchRequest, user: User = Depends(curr
             # reassign the JSON column so change detection fires (SQLAlchemy
             # does not track in-place mutation of JSON columns)
             draft.sections = {**draft.sections, **req.sections}
+        elif req.style is not None:
+            # style-only patch: re-render references (lead bug: text used to stay identical)
+            journals = [j for j in draft.topic.journals if j.id in draft.citations]
+            refs = "\n".join(format_reference(j, i + 1, req.style) for i, j in enumerate(journals))
+            # reassign the JSON column so change detection fires
+            draft.sections = {**draft.sections, "references": refs}
         db.commit()
         db.refresh(draft)
         return DraftResponse(
