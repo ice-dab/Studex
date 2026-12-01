@@ -5,9 +5,10 @@ import { useLang } from "@/i18n";
 import { Icon, LangToggle2, LogoMark } from "./bits";
 
 const NAV = [
+  { href: "#problem", key: "l2.navProblem", idx: "00" },
   { href: "#demo", key: "l2.navDemo", idx: "01" },
   { href: "#method", key: "l2.navMethod", idx: "02" },
-  { href: "#rubric", key: "l2.navRubric", idx: "03" },
+  { href: "#how", key: "l2.navHow", idx: "03" },
   { href: "#pricing", key: "l2.navPricing", idx: "04" },
   { href: "#faq", key: "l2.navFaq", idx: "05" },
 ];

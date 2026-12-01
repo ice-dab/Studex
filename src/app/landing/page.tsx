@@ -3,6 +3,7 @@
 import { Header2 } from "@/components/landing/Header2";
 import { Hero } from "@/components/landing/Hero";
 import { Marquee } from "@/components/landing/Marquee";
+import { ProblemSection, HowItWorks } from "@/components/landing/ProblemSection";
 import { DemoSection } from "@/components/landing/DemoSection";
 import { MethodSection } from "@/components/landing/MethodSection";
 import { RubricSection } from "@/components/landing/RubricSection";
@@ -23,8 +24,10 @@ export default function Page() {
       <main id="content" className="flex-1">
         <Hero />
         <Marquee />
+        <ProblemSection />
         <DemoSection />
         <MethodSection />
+        <HowItWorks />
         <RubricSection />
         <PricingSection />
         <FaqSection />
