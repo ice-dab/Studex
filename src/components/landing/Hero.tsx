@@ -58,8 +58,8 @@ export function Hero() {
             <span className="h-1.5 w-1.5 rounded-full bg-accent" />
             {t("l2.eyebrow")}
           </p>
-          <h1 className="font-serif text-[52px] font-medium leading-[1.02] tracking-[-0.02em] text-ink2 sm:text-[72px] lg:text-[96px] xl:text-[104px] xl:leading-[1.0] xl:tracking-[-0.03em]">
-            {t("l2.h1l1")}<br />{t("l2.h1l2")}<br /><em className="italic text-accent">{t("l2.h1l3")}</em>
+          <h1 className="font-serif text-[44px] font-normal leading-[1.02] tracking-[-0.015em] text-ink2 sm:text-[64px] sm:tracking-[-0.02em] lg:text-[84px] lg:tracking-[-0.025em] xl:text-[92px] xl:leading-[1.0] xl:tracking-[-0.03em]">
+            {t("l2.h1l1")}<br />{t("l2.h1l2")}<br /><em className="italic text-tier-green">{t("l2.h1l3")}</em>
           </h1>
           <p className="mt-6 max-w-[480px] text-base leading-relaxed text-inksoft">{t("l2.heroSub")}</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">

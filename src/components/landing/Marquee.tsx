@@ -29,7 +29,7 @@ function Row() {
             <Icon name={it.kind === "green" ? "shield" : it.kind === "amber" ? "warn" : "alert"} size={11} />
             {t(it.pillKey)}
           </span>
-          <span className="font-serif text-2xl italic text-ink2">{t(it.labelKey)}</span>
+          <span className="font-serif text-3xl italic text-ink2 sm:text-4xl">{t(it.labelKey)}</span>
         </span>
       ))}
     </div>
@@ -38,7 +38,7 @@ function Row() {
 
 export function Marquee() {
   return (
-    <div className="marquee-wrap overflow-hidden border-y border-ink2 bg-p2 py-8">
+    <div className="marquee-wrap overflow-hidden border-y border-ink2 bg-p2 py-12">
       <div className="marquee-track flex w-max">
         <Row />
         <Row />
