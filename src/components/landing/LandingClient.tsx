@@ -7,7 +7,6 @@ import { ProblemSection, HowItWorks } from "@/components/landing/ProblemSection"
 import { DemoSection } from "@/components/landing/DemoSection";
 import { MethodSection } from "@/components/landing/MethodSection";
 import { RubricSection } from "@/components/landing/RubricSection";
-import { PricingSection } from "@/components/landing/PricingSection";
 import { FaqSection } from "@/components/landing/FaqSection";
 import { Footer2 } from "@/components/landing/Footer2";
 
@@ -29,7 +28,6 @@ export function LandingClient() {
         <MethodSection />
         <HowItWorks />
         <RubricSection />
-        <PricingSection />
         <FaqSection />
       </main>
       <Footer2 />
