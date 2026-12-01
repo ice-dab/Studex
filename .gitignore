@@ -7,5 +7,11 @@ node_modules/
 __pycache__/
 venv/
 .next/
+.next-harry/
 dist/
 build/
+.neon
+.vercel
+.env*
+*.egg-info/
+*.tsbuildinfo

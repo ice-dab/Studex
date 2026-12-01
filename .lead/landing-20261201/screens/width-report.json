@@ -1,0 +1,42 @@
+[
+  {
+    "w": 360,
+    "overflow_px": 0,
+    "main_width": 360,
+    "hero_sub_w": 296,
+    "step_text_w": 296,
+    "targets_under_44": 0
+  },
+  {
+    "w": 768,
+    "overflow_px": 0,
+    "main_width": 768,
+    "hero_sub_w": 540,
+    "step_text_w": 540,
+    "targets_under_44": 0
+  },
+  {
+    "w": 1366,
+    "overflow_px": 0,
+    "main_width": 1152,
+    "hero_sub_w": 540,
+    "step_text_w": 540,
+    "targets_under_44": 0
+  },
+  {
+    "w": 1440,
+    "overflow_px": 0,
+    "main_width": 1152,
+    "hero_sub_w": 540,
+    "step_text_w": 540,
+    "targets_under_44": 0
+  },
+  {
+    "w": 1920,
+    "overflow_px": 0,
+    "main_width": 1152,
+    "hero_sub_w": 540,
+    "step_text_w": 540,
+    "targets_under_44": 0
+  }
+]

@@ -1,0 +1,171 @@
+export interface Paper {
+  id: string;
+  title: string;
+  authors: string[];
+  year: number;
+  citation_count: number;
+  is_retracted: boolean;
+  doi: string | null;
+  source_url: string | null;
+  credibility: CredibilityResult;
+}
+
+export interface CredibilityResult {
+  score: number;
+  citation_band: "low" | "medium" | "high";
+  retracted: boolean;
+  predatory_flags: string[];
+  metadata_complete: boolean;
+  reasons: string[];
+  narrative: string;
+}
+
+export interface SearchRequest {
+  query: string;
+}
+
+export interface SearchResponse {
+  query: string;
+  results: Paper[];
+}
+
+export interface HealthResponse {
+  status: string;
+}
+
+export interface ExportResponse {
+  filename: string;
+  content: string;
+}
+
+// Wave 2 additions — shapes from .lead/wave2-20261201/api-contract.json
+
+export interface AuthResponse {
+  token: string;
+  user_id: string;
+  email: string;
+}
+
+export interface Profile {
+  user_id: string;
+  field: string;
+  department: string;
+  research_topic: string;
+  level: string;
+  study_year: string;
+  preferred_language: string;
+  extra_answers: Record<string, string> | null;
+}
+
+export interface ProfileInput {
+  field: string;
+  department: string;
+  research_topic: string;
+  level: string;
+  study_year: string;
+  preferred_language: string;
+  extra_answers?: Record<string, string> | null;
+}
+
+export interface HistoryItem {
+  id: string;
+  title: string;
+  purpose: string;
+  derived_query: string;
+  status: string;
+  created_at: string | null;
+}
+
+// Human labels for raw API enums (i18n key names kept in sync with src/i18n).
+export const PURPOSE_LABEL: Record<string, { en: string; ms: string }> = {
+  assignment: { en: "Assignment", ms: "Tugasan" },
+  literature_review: { en: "Literature Review", ms: "Kajian Literatur" },
+  thesis_chapter: { en: "Thesis Chapter", ms: "Bab Tesis" },
+  presentation: { en: "Presentation", ms: "Pembentangan" },
+};
+
+export const STATUS_LABEL: Record<string, { en: string; ms: string }> = {
+  completed: { en: "Completed", ms: "Selesai" },
+  running: { en: "Running", ms: "Sedang berjalan" },
+  failed: { en: "Failed", ms: "Gagal" },
+  created: { en: "Created", ms: "Dicipta" },
+};
+
+export interface HistoryResponse {
+  items: HistoryItem[];
+  total: number;
+  page: number;
+  size: number;
+  pages: number;
+}
+
+export interface TopicJournal {
+  id: string;
+  title: string;
+  authors: string[];
+  year: number | null;
+  citation_count: number;
+  is_retracted: boolean;
+  doi: string | null;
+  source: string;
+  source_url: string | null;
+  journal: string | null;
+  credibility_rubric: CredibilityResult;
+  prisma_stage: "identified" | "screened" | "eligible" | "included";
+}
+
+export interface PrismaStage {
+  stage: string;
+  count: number;
+  exclude_reasons: string[];
+}
+
+export interface TopicDetail {
+  topic: HistoryItem;
+  journals: TopicJournal[];
+  prisma: PrismaStage[];
+  citation_stats: Record<string, number> | null;
+  draft_id: string | null;
+}
+
+export interface ResearchStartResponse {
+  id: string;
+  purpose: string;
+  purpose_options: string[];
+}
+
+export interface ResearchRunResponse {
+  topic_id: string;
+  derived_query: string;
+  sources_used: string[];
+  errors: string[];
+  prisma: PrismaStage[];
+  journals: TopicJournal[];
+  citation_stats: Record<string, number>;
+}
+
+export interface SummaryResponse {
+  topic_id: string;
+  summary: string | null;
+  reason: string | null;
+  claims: { marker: string; journal_id: string }[];
+}
+
+export type DraftSectionName =
+  | "abstract"
+  | "introduction"
+  | "related_work"
+  | "methodology"
+  | "results"
+  | "discussion"
+  | "references";
+
+export interface Draft {
+  id: string;
+  topic_id: string;
+  style: "ieee" | "apa";
+  sections: Record<DraftSectionName, string>;
+  citations: string[];
+  created_at: string | null;
+  updated_at: string | null;
+}

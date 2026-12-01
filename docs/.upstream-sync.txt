@@ -1,4 +1,4 @@
-﻿Discussion Paper & List
+Discussion Paper & List
 Step 1: Topic, App MVP & Real User Validation
 Topic & Real User
 App Title: Studex
@@ -171,7 +171,8 @@ Role
 | Backend & AI/ML Developer
 | Presley
 | Backend and database, AI functionality
-| 14. Approval & Sign-Off
+|
+14. Approval & Sign-Off
 Document Prepared By: Matthew
 Reviewed By: Presley & Khalis
 Date: [Date]
