@@ -49,8 +49,8 @@
    overlay panels slide with translateX only (GPU-safe, no width/top/left).
    ------------------------------------------------------------------------- */
 .auth-shell {
-  /* Fill the viewport: root layout's <main> padding is negated here. */
-  margin: calc(-1 * (1.5rem + 0.5rem)) calc(50% - 50vw);
+  /* Fill the viewport: root layout's <main> padding is negated on all sides. */
+  margin: calc(-1 * (1.5rem + 0.5rem)) calc(50% - 50vw) -1.5rem;
   width: 100vw;
   padding: 0;
   font-family: var(--font-poppins), var(--font-inter), system-ui, sans-serif;
@@ -345,7 +345,7 @@
 /* Mobile: stack — form bottom-sheet, overlay becomes top hero */
 @media (max-width: 767px) {
   .auth-shell {
-    margin: -1.5rem -1rem 0;
+    margin: -1.5rem -1rem -1.5rem;
   }
 
   .auth-container {
@@ -373,6 +373,9 @@
     text-align: center;
     width: 100%;
     padding: 1rem;
+    /* Mobile: both panels anchored to the full-width overlay. */
+    left: 0;
+    right: 0;
   }
 
   .auth-panel-left,
@@ -425,6 +428,10 @@
     padding: 1rem;
     align-items: flex-start;
     overflow-y: auto;
+    /* Mobile: full-width column (desktop keeps 50% left/right split). */
+    left: 0;
+    right: 0;
+    width: 100%;
   }
 
   .auth-form {
@@ -436,7 +443,7 @@
 /* Full-height desktop mode */
 @media (min-width: 768px) {
   .auth-shell {
-    margin-top: calc(-1.5rem - 1.5rem);
+    margin-top: -1.5rem;
   }
 
   .auth-container {
