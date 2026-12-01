@@ -156,7 +156,7 @@ function PreviewCard() {
 
   // initialState shows the full query; the demo retypes it live.
   const queryText = reducedMotion || stage === 0 ? fullQuery : typed;
-  const statusText = done ? "3 / 3" : lang === "ms" ? "Mengesahkan…" : "Verifying…";
+  const statusText = done ? "3 / 3" : t("l2.heroScanning");
 
   // Reference DOM (hero instrument card): card frame on the tilted board,
   // search bar with a teal ml-auto caret, rows floating at translateZ(30px),
@@ -201,7 +201,7 @@ function PreviewCard() {
             <li
               key={p.id}
               data-hero-card=""
-              style={badgeStyle(i)}
+              style={rowStyle(i)}
               className={`relative overflow-hidden rounded-lg border p-3.5 transition-colors duration-500 ${
                 retracted ? "border-[#B91C1C] bg-[#FEF2F2]" : "border-[#E5E3DC] bg-[#FAFAF8]"
               } ${hoverCls}`}
