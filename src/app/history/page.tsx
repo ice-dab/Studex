@@ -7,12 +7,14 @@ import { fmt, useLang } from "@/i18n";
 import { ApiError, getHistory } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
+import { StatusPill } from "@/components/StatusPill";
+import { PURPOSE_LABEL } from "@/lib/types";
 import type { HistoryItem } from "@/lib/types";
 
 const SIZES = [25, 50, 100] as const;
 
 export default function HistoryPage() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const router = useRouter();
   const [items, setItems] = useState<HistoryItem[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -121,8 +123,10 @@ export default function HistoryPage() {
                         {item.title || item.derived_query}
                       </Link>
                     </td>
-                    <td className="px-4 py-3">{item.purpose || "—"}</td>
-                    <td className="px-4 py-3">{item.status}</td>
+                    <td className="px-4 py-3">{item.purpose ? PURPOSE_LABEL[item.purpose]?.[lang] ?? item.purpose : "—"}</td>
+                    <td className="px-4 py-3">
+                      <StatusPill status={item.status} />
+                    </td>
                     <td className="px-4 py-3">{dateFmt(item.created_at)}</td>
                     <td className="px-4 py-3">
                       <Link

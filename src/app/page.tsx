@@ -36,7 +36,7 @@ export default function Page() {
     <div className="flex min-h-screen flex-col bg-paper text-ink">
       <LandingHeader ctaLabel={t("landing.cta")} />
 
-      <main id="content" className="mx-auto w-full max-w-3xl flex-1 px-4 sm:px-6">
+      <main id="content" className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 lg:px-8">
         <section className="pb-16 pt-16 sm:pt-[72px]">
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-teal">{t("landing.eyebrow")}</p>
           <h1 className="mt-4 max-w-[560px] font-serif text-[36px] font-normal leading-[1.12] text-ink sm:text-[46px]">
@@ -80,7 +80,7 @@ export default function Page() {
                 <span className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium ${TIER_SWATCH[r.tier]}`}>
                   {t(r.titleKey)}
                 </span>
-                <dd className="text-sm leading-relaxed text-body">{t(r.bodyKey)}</dd>
+                <dd className="max-w-prose text-sm leading-relaxed text-body">{t(r.bodyKey)}</dd>
               </div>
             ))}
           </dl>
@@ -100,7 +100,7 @@ export default function Page() {
       </main>
 
       <footer className="border-t border-hairline bg-white">
-        <div className="mx-auto flex max-w-3xl flex-col items-center gap-4 px-4 py-8 text-center sm:flex-row sm:justify-between sm:px-6 sm:text-left">
+        <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-4 px-4 py-8 text-center sm:flex-row sm:justify-between sm:px-6 sm:text-left lg:px-8">
           <p className="text-sm text-muted">{t("landing.footer")}</p>
           <Link
             href="/login"

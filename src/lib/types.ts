@@ -76,6 +76,21 @@ export interface HistoryItem {
   created_at: string | null;
 }
 
+// Human labels for raw API enums (i18n key names kept in sync with src/i18n).
+export const PURPOSE_LABEL: Record<string, { en: string; ms: string }> = {
+  assignment: { en: "Assignment", ms: "Tugasan" },
+  literature_review: { en: "Literature Review", ms: "Kajian Literatur" },
+  thesis_chapter: { en: "Thesis Chapter", ms: "Bab Tesis" },
+  presentation: { en: "Presentation", ms: "Pembentangan" },
+};
+
+export const STATUS_LABEL: Record<string, { en: string; ms: string }> = {
+  completed: { en: "Completed", ms: "Selesai" },
+  running: { en: "Running", ms: "Sedang berjalan" },
+  failed: { en: "Failed", ms: "Gagal" },
+  created: { en: "Created", ms: "Dicipta" },
+};
+
 export interface HistoryResponse {
   items: HistoryItem[];
   total: number;

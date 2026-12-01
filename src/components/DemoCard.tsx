@@ -74,7 +74,7 @@ export function DemoCard() {
           </svg>
         </span>
         <p className="flex h-11 items-center overflow-hidden whitespace-nowrap text-ellipsis rounded-lg border border-hairline bg-paper-input px-11 text-sm text-muted">
-          {t("search.button")}: {t("landing.demoQuery")}
+          {t("landing.demoQuery")}
         </p>
       </div>
 
@@ -87,7 +87,7 @@ export function DemoCard() {
             onClick={() => setFilter(f.key)}
             className={`flex h-11 items-center rounded-full border px-4 text-sm font-medium transition-colors ${
               filter === f.key
-                ? "border-ink bg-ink text-white"
+                ? "border-landing-ink bg-landing-ink text-white"
                 : "border-hairline bg-white text-body hover:border-muted hover:text-ink"
             }`}
           >

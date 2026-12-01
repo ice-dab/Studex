@@ -20,7 +20,7 @@ export function LangToggle({ compact = false }: { compact?: boolean }) {
           aria-pressed={lang === o}
           onClick={() => setLang(o)}
           className={`h-11 min-w-[44px] rounded-full px-3 text-xs font-medium ${
-            lang === o ? "bg-ink text-white" : "text-body hover:text-ink"
+            lang === o ? "bg-landing-ink text-white" : "text-body hover:text-ink"
           }`}
         >
           {o === "en" ? "EN" : "BM"}
@@ -56,7 +56,7 @@ export function LandingHeader({ ctaLabel }: { ctaLabel: string }) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-hairline bg-paper/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <Logo />
         <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
           {links.map((l) => (

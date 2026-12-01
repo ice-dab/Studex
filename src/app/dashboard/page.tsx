@@ -7,10 +7,17 @@ import { fmt, useLang } from "@/i18n";
 import { ApiError, getHistory, getProfile } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
+import { StatusPill } from "@/components/StatusPill";
+import { PURPOSE_LABEL } from "@/lib/types";
 import type { HistoryItem } from "@/lib/types";
 
+function purposeLabel(purpose: string | null, lang: "en" | "ms"): string {
+  if (!purpose) return "—";
+  return PURPOSE_LABEL[purpose]?.[lang] ?? purpose;
+}
+
 export default function DashboardPage() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const router = useRouter();
   const [items, setItems] = useState<HistoryItem[] | null>(null);
   const [error, setError] = useState(false);
@@ -89,10 +96,10 @@ export default function DashboardPage() {
                     href={`/research/${item.id}`}
                     className="card flex flex-col gap-1 p-4 hover:border-teal/40"
                   >
-                    <span className="font-serif text-base font-semibold">{item.title || item.derived_query}</span>
+                    <span className="font-serif text-base font-semibold text-ink">{item.title || item.derived_query}</span>
                     <span className="text-sm text-ink/70">
-                      {t("hist.purpose")}: {item.purpose || "—"} · {t("dash.status")}: {item.status}
-                      {item.created_at ? ` · ${t("dash.created")} ${item.created_at.slice(0, 10)}` : ""}
+                      {t("hist.purpose")}: {purposeLabel(item.purpose, lang)} · {t("dash.status")}:{" "}
+                      <StatusPill status={item.status} />
                     </span>
                   </Link>
                 </li>

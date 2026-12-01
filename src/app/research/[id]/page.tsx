@@ -11,10 +11,13 @@ import { JournalBadge } from "@/components/JournalBadge";
 import { PrismaFlow } from "@/components/PrismaFlow";
 import { CitationChart } from "@/components/CitationChart";
 import { RunResearchInline } from "@/components/RunResearchInline";
+import { StatusPill } from "@/components/StatusPill";
+import { CredibilityBadge } from "@/components/SemanticBadge";
+import { PURPOSE_LABEL } from "@/lib/types";
 import type { TopicDetail } from "@/lib/types";
 
 export default function TopicPage() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const id = Array.isArray(params?.id) ? params.id[0] : params?.id ?? "";
@@ -123,7 +126,11 @@ export default function TopicPage() {
           <div className="min-w-0">
             <h1 className="font-serif text-2xl font-bold">{topic.topic.title || topic.topic.derived_query}</h1>
             <p className="mt-1 text-sm text-ink/70">
-              {t("hist.purpose")}: {topic.topic.purpose || "—"} · {t("dash.status")}: {topic.topic.status}
+              {t("hist.purpose")}:{" "}
+              {topic.topic.purpose
+                ? PURPOSE_LABEL[topic.topic.purpose]?.[lang] ?? topic.topic.purpose
+                : "—"}{" "}
+              · {t("dash.status")}: <StatusPill status={topic.topic.status} />
             </p>
           </div>
           <div className="flex gap-2">
@@ -225,9 +232,13 @@ export default function TopicPage() {
                 <ol className="mt-4 flex flex-col gap-3">
                   {topic.journals.map((j) => (
                     <li key={j.id} className="flex flex-col gap-1 border-t border-ink/10 pt-3 first:border-0 first:pt-0">
-                      <span className="font-serif text-sm font-semibold">{j.title}</span>
-                      <span className="text-xs text-ink/70">
-                        {j.source} · {j.prisma_stage} · {t("paper.score")}: {j.credibility_rubric?.score ?? "—"}
+                      <span className="font-serif text-sm font-semibold text-ink">{j.title}</span>
+                      <span className="flex flex-wrap items-center gap-2 text-xs text-ink/70">
+                        {j.source} · {j.prisma_stage}
+                        <CredibilityBadge
+                          score={j.credibility_rubric?.score ?? null}
+                          retracted={j.credibility_rubric?.retracted || j.is_retracted}
+                        />
                       </span>
                     </li>
                   ))}
