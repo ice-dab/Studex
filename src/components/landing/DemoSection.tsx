@@ -154,9 +154,10 @@ export function DemoSection() {
           <Eyebrow>01 —— {t("l2.eyebrow1")}</Eyebrow>
           <div className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <h2 className="max-w-xl font-serif text-[36px] font-normal leading-[1.05] text-ink2 sm:text-[48px] lg:text-[60px] lg:leading-none">{t("l2.demoH2")}</h2>
-            <p className="max-w-md text-base leading-relaxed text-inksoft">{t("l2.demoSub")}</p>
+            <p className="max-w-md text-base leading-relaxed text-inksoft">{t("l2.demoSub")}
+              <span className="mt-1 block font-mono text-xs text-inksoft">* {t("l2.demoNote")}</span>
+            </p>
           </div>
-          <p className="mt-3 font-mono text-xs text-inksoft">* {t("l2.demoNote")}</p>
         </Reveal>
 
         <Reveal delay={100}>
@@ -190,7 +191,9 @@ export function DemoSection() {
                   </button>
                 );
               })}
-              <span className="ml-2 font-mono text-xs uppercase tracking-[0.1em] text-inksoft">{t("l2.try")}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs uppercase tracking-[0.1em] text-inksoft">{t("l2.try")}</span>
               {QUICK_TAGS.map((tag) => (
                 <button key={tag} type="button" onClick={() => setQuery(tag)} className="rounded-full border border-dashed border-line2 px-3 py-1 font-mono text-xs text-inksoft transition-colors hover:border-accent hover:text-accent">
                   {tag}
@@ -211,7 +214,7 @@ export function DemoSection() {
                 <p className="rounded-xl border border-dashed border-line2 p-8 text-center text-sm text-inksoft">{t("l2.noResults")}</p>
               )}
             </div>
-            <div aria-live="polite">
+            <div aria-live="polite" className="rounded-2xl border border-line2 bg-white p-4 sm:p-5">
               <p className="mb-3 font-mono text-xs text-inksoft">{t("l2.selectPaper")}</p>
               <RubricPanel p={paper} />
             </div>

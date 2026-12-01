@@ -28,7 +28,7 @@ export function RubricSection() {
             <div className="h-full rounded-xl border border-line bg-white">
               <div className="flex items-center justify-between border-b border-line px-6 py-3.5 font-mono text-xs uppercase tracking-[0.1em] text-inksoft">
                 <span>Rubric / {p.doi?.toUpperCase()}</span>
-                <span className="flex items-center gap-1.5 text-tier-red"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-tier-red" />{t("l2.live")}</span>
+                <span className="text-tier-red">{t("l2.live")}</span>
               </div>
               <div className="p-6">
                 <div className="flex items-center gap-5 max-sm:flex-col max-sm:items-start">
