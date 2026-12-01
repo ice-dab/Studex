@@ -6,26 +6,26 @@ import { V2Icon } from "./icons";
 
 export function PaperDetail({ paper }: { paper: Paper }) {
   const ui = STATUS_UI[paper.status];
-  const idx = PAPERS.findIndex((p) => p.id === paper.id) + 1;
   const statusLabel = paper.status === "retracted" ? "Retracted" : paper.status === "flagged" ? "Flagged" : paper.status === "check" ? "Check" : "Credible";
 
   return (
     <section aria-label="Paper detail" className="flex flex-col bg-[#F1F0E9]">
-      <div className="px-5 py-8 sm:px-7 lg:px-9">
+      <div className="px-5 py-8 sm:px-7 lg:px-9 lg:py-12">
         <div className="flex items-center justify-between">
           <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6E6E68]">Paper detail</p>
           <p className="font-mono text-[10px] text-[#6E6E68]">{paper.id} / {String(PAPERS.length).padStart(2, "0")}</p>
         </div>
 
-        <h2 className="mt-4 font-serif text-[24px] leading-[1.15] text-[#1A1A18] lg:text-[26px]">{paper.title}</h2>
+        <h2 className="mt-4 font-serif text-[26px] leading-[1.15] text-[#1A1A18] lg:text-[30px]">{paper.title}</h2>
         <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.08em] text-[#6E6E68]">DOI · {paper.doi}</p>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <p className="font-serif text-[48px] leading-none text-[#1A1A18]">
+        <div className="mt-6 flex flex-wrap items-baseline gap-3">
+          <p className="font-serif text-[56px] leading-none text-[#1A1A18] lg:text-[64px]">
             {paper.score}
             <span className="font-sans text-[14px] text-[#7A7972]">/100</span>
           </p>
-          <span className={`flex items-center gap-1.5 rounded-full border border-dashed px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.08em] ${ui.pill} border-current`}>
+          <span className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.08em] ${ui.pill}`}>
+            <StatusIcon status={paper.status} />
             {statusLabel}
           </span>
         </div>
@@ -101,8 +101,32 @@ export function PaperDetail({ paper }: { paper: Paper }) {
             Export .pdf
           </button>
         </div>
-        <span className="sr-only" aria-live="polite">Paper {idx} of {PAPERS.length} selected: {paper.title}</span>
       </div>
     </section>
+  );
+}
+
+function StatusIcon({ status }: { status: Paper["status"] }) {
+  const cls = "shrink-0";
+  if (status === "credible")
+    return (
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={cls}>
+        <path d="m5 12 5 5 9-9" />
+      </svg>
+    );
+  if (status === "check")
+    return (
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={cls}>
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+        <path d="M12 9v4" />
+        <path d="M12 17h.01" />
+      </svg>
+    );
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={cls}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="m9 9 6 6" />
+      <path d="m15 9-6 6" />
+    </svg>
   );
 }

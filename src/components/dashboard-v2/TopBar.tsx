@@ -5,23 +5,23 @@ import { V2Icon } from "./icons";
 
 export function TopBar({ lang, onLang, onMenu }: { lang: "en" | "bm"; onLang: () => void; onMenu: () => void }) {
   return (
-    <header className="flex min-h-[56px] flex-wrap items-center gap-2 border-b border-[#E2E0D8] bg-[#F8F7F2] px-5 py-2 sm:px-7">
+    <header className="flex min-h-[56px] items-center gap-2 border-b border-[#E2E0D8] bg-[#F8F7F2] px-5 py-2 sm:px-7">
       <button
         type="button"
         onClick={onMenu}
         aria-label="Open workspace menu"
-        className="flex h-11 w-11 cursor-pointer items-center justify-center text-[#1A1A18] lg:hidden"
+        className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center text-[#1A1A18] lg:hidden"
       >
         <V2Icon name="menu" size={18} />
       </button>
 
-      <div className="relative flex min-w-0 flex-1 items-center gap-2 md:max-w-[420px]">
+      <div className="relative flex min-w-0 flex-1 items-center gap-2 md:max-w-[560px]">
         <V2Icon name="search" size={14} className="pointer-events-none absolute left-3 text-[#8E8D86]" />
         <input
           type="search"
           placeholder="Search papers, authors, DOI..."
           aria-label="Search papers, authors, DOI"
-          className="h-9 min-w-0 flex-1 cursor-text border border-[#DCDAD0] bg-[#FCFBF8] pl-9 pr-14 text-[12px] text-[#1A1A18] placeholder:text-[#8E8D86] focus:border-[#0A6847] focus:outline-none"
+          className="h-10 min-w-0 flex-1 cursor-text border border-[#DCDAD0] bg-[#FCFBF8] pl-9 pr-12 text-[12px] text-[#1A1A18] placeholder:text-[#8E8D86] focus:border-[#0A6847] focus:outline-none"
         />
         <span aria-hidden="true" className="pointer-events-none absolute right-3 hidden items-center gap-0.5 sm:flex">
           <span className="flex h-4 w-4 items-center justify-center border border-[#E2E0D8] bg-[#F8F7F2] font-mono text-[8px] leading-none text-[#6E6E68]">⌘</span>

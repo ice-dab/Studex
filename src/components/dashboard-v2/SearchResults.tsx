@@ -43,8 +43,18 @@ export function SearchResults({
           </div>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
-          <div className="relative w-full sm:max-w-[360px]">
+        <div className="mt-6">
+          <div className="flex items-end justify-end">
+            <button
+              type="button"
+              onClick={onToggleFilters}
+              className="mb-2 flex h-8 cursor-pointer items-center gap-1.5 border border-[#D5D3C9] bg-[#FBFBF7] px-3 text-[12px] text-[#5E5D58] transition-colors hover:bg-[#F3F1EA]"
+            >
+              <V2Icon name="funnel" size={13} />
+              {showFilters ? "Hide filters" : "Show filters"}
+            </button>
+          </div>
+          <div className="relative w-full">
             <input
               type="search"
               value={query}
@@ -55,14 +65,6 @@ export function SearchResults({
             />
             <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[9px] tracking-[0.1em] text-[#6E6E68]">⌘ ENTER</span>
           </div>
-          <button
-            type="button"
-            onClick={onToggleFilters}
-            className="flex h-9 cursor-pointer items-center gap-1.5 border border-[#D5D3C9] bg-[#FBFBF7] px-3 text-[12px] text-[#5E5D58] transition-colors hover:bg-[#F3F1EA]"
-          >
-            <V2Icon name="funnel" size={13} />
-            {showFilters ? "Hide filters" : "Show filters"}
-          </button>
         </div>
 
         {showFilters && (
@@ -73,7 +75,7 @@ export function SearchResults({
                 type="button"
                 onClick={() => onFilter(f)}
                 aria-pressed={filter === f}
-                className={`h-8 cursor-pointer px-3 text-[12px] transition-colors ${
+                className={`h-7 cursor-pointer px-2.5 text-[11.5px] transition-colors ${
                   filter === f
                     ? "bg-[#1A1A18] font-medium text-[#F8F7F2]"
                     : "border border-[#D8D6CC] bg-[#F7F6F1] text-[#5E5D58] hover:bg-[#EFEEE6]"
@@ -103,7 +105,7 @@ export function SearchResults({
                   style={{ padding: "18px 19px 15px" }}
                 >
                   <span className="flex items-center justify-between">
-                    <span className={`flex h-[26px] w-[26px] items-center justify-center border font-mono text-[10px] font-medium ${ui.pill}`}>{p.code}</span>
+                    <span className="flex h-[24px] w-[24px] items-center justify-center border border-[#BFE3D2] bg-[#E3EFEA] font-mono text-[10px] font-medium text-[#0A6847]">{p.code}</span>
                     <span className="font-mono text-[11px] text-[#6E6E68]">{p.year}</span>
                   </span>
                   <span className="mt-3 block font-serif text-[16px] leading-snug text-[#1A1A18]">{p.title}</span>

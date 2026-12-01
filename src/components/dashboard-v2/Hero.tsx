@@ -4,13 +4,13 @@
 export function Hero() {
   return (
     <section className="border-b border-[#E2E0D8]">
-      <div className="grid gap-10 px-5 py-10 sm:px-7 md:py-12 lg:grid-cols-[7fr_5fr] lg:gap-8 lg:px-9 lg:py-12">
+      <div className="grid gap-10 px-5 py-12 sm:px-7 md:py-14 lg:grid-cols-[7fr_5fr] lg:gap-8 lg:px-9">
         <div className="flex max-w-[560px] flex-col justify-center">
           <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#1A1A18]">
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#0A6847]" />
             Academic credibility, clarified
           </p>
-          <h1 className="mt-5 font-serif text-[42px] leading-[0.98] tracking-[-0.01em] text-[#1A1A18] sm:text-[54px] lg:text-[60px]">
+          <h1 className="mt-5 font-serif text-[46px] leading-[0.98] tracking-[-0.01em] text-[#1A1A18] sm:text-[58px] lg:text-[64px]">
             Read between
             <br />
             <em className="text-[#0A6847]">the citations.</em>
