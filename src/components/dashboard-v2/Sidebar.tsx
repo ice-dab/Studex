@@ -4,14 +4,16 @@
 import { NAV } from "./data";
 import { V2Icon, V2LogoMark } from "./icons";
 
-export function SidebarContent({ active, onNav, onUser }: { active: string; onNav: (n: string) => void; onUser?: () => void }) {
+export function SidebarContent({ active, onNav, onUser, hideBrand = false }: { active: string; onNav: (n: string) => void; onUser?: () => void; hideBrand?: boolean }) {
   return (
     <div className="flex h-full flex-col">
       {/* brand — repo mark, not copied from reference */}
-      <div className="flex items-center gap-2.5 px-4 pb-3 pt-5">
-        <V2LogoMark />
-        <span className="font-serif text-[17px] font-semibold tracking-tight text-[#1A1A18]">studex</span>
-      </div>
+      {!hideBrand && (
+        <div className="flex items-center gap-2.5 px-4 pb-3 pt-5">
+          <V2LogoMark />
+          <span className="font-serif text-[17px] font-semibold tracking-tight text-[#1A1A18]">studex</span>
+        </div>
+      )}
 
       <div className="mt-4 flex items-center justify-between border-t border-[#E2E0D8] px-4 pt-3">
         <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6E6E68]">Workspace</span>
@@ -91,20 +93,23 @@ export function MobileDrawer({ open, onClose, active, onNav }: { open: boolean; 
         role="dialog"
         aria-label="Workspace menu"
       >
-        <div className="flex justify-end px-2 pt-3">
-          <button type="button" onClick={onClose} aria-label="Close menu" className="flex h-11 w-11 cursor-pointer items-center justify-center text-[#1A1A18]">
+        <div className="flex items-center justify-between gap-2 px-4 pb-3 pt-5">
+          <div className="flex items-center gap-2.5">
+            <V2LogoMark />
+            <span className="font-serif text-[17px] font-semibold tracking-tight text-[#1A1A18]">studex</span>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close menu" className="-mr-2 flex h-11 w-11 cursor-pointer items-center justify-center text-[#1A1A18]">
             <V2Icon name="x" size={18} />
           </button>
         </div>
-        <div className="-mt-9">
-          <SidebarContent
-            active={active}
-            onNav={(n) => {
-              onNav(n);
-              onClose();
-            }}
-          />
-        </div>
+        <SidebarContent
+          active={active}
+          onNav={(n) => {
+            onNav(n);
+            onClose();
+          }}
+          hideBrand
+        />
       </div>
     </div>
   );

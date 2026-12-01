@@ -6,9 +6,9 @@
   html {
     font-size: 16px;
     /* Reference smooth-scroll: lenis offset -72px ≈ fixed 64px header + 8px
-       breathing room. Native equivalents: smooth behavior + scroll-margin. */
+       breathing room. Native equivalent: smooth behavior + scroll-margin on
+       the anchors below (NOT scroll-padding too — they stack double). */
     scroll-behavior: smooth;
-    scroll-padding-top: 72px;
   }
   /* Anchor targets under the fixed landing header (also covers plain
      hash links and keyboard focus jumps when JS is unavailable). */
@@ -35,6 +35,23 @@
 }
 
 @layer components {
+  /* dashboard-v2 shell: negate root layout main constraints, fill viewport edge-to-edge */
+  .v2-shell {
+    margin: calc(-1 * (1.5rem + 0.5rem)) calc(50% - 50vw) -1.5rem;
+    width: 100vw;
+    padding: 0;
+  }
+  @media (min-width: 640px) {
+    .v2-shell {
+      margin-top: calc(-1 * (1.5rem + 0.5rem));
+    }
+  }
+  /* marquee loop honored; paused under prefers-reduced-motion */
+  @media (prefers-reduced-motion: reduce) {
+    .v2-shell .animate-v2-marquee {
+      animation: none;
+    }
+  }
   .field-label {
     @apply flex flex-col gap-1 text-sm font-medium;
   }

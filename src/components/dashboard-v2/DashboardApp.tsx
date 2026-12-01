@@ -1,5 +1,6 @@
 "use client";
-/* Dashboard v2 — full app shell composition. Route: /dashboard2 (isolated; does not touch /dashboard). */
+/* Dashboard v2 — full app shell composition. Route: /dashboard2 (isolated; does not touch /dashboard).
+   .v2-shell negates the root layout's <main class="mx-auto max-w-6xl px-4 py-6 sm:px-6"> constraints. */
 
 import { useState } from "react";
 import { Sidebar, MobileDrawer } from "./Sidebar";
@@ -19,7 +20,7 @@ export function DashboardApp() {
   const [selected, setSelected] = useState<Paper>(PAPERS[3]);
 
   return (
-    <div className="bg-[#F8F7F2] text-[#1A1A18]">
+    <div className="v2-shell bg-[#F8F7F2] text-[#1A1A18]">
       <Sidebar active={nav} onNav={setNav} />
       <MobileDrawer open={menuOpen} onClose={() => setMenuOpen(false)} active={nav} onNav={setNav} />
 

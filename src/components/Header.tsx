@@ -12,6 +12,8 @@ export function Header() {
 
   // Landing (/, /landing) renders its own marketing header; hide the app chrome there.
   const isLanding = pathname === "/" || pathname === "/landing";
+  // dashboard-v2 renders its own full-bleed shell (sidebar + topbar); no app chrome.
+  const isDashboardV2 = pathname === "/dashboard2";
 
   // Sliding auth panel takes over the whole viewport; no app chrome.
   const isAuth = pathname === "/login" || pathname === "/signup";
@@ -20,7 +22,7 @@ export function Header() {
     setAuthed(Boolean(window.localStorage.getItem("studex-token")));
   }, [pathname]);
 
-  if (isLanding || isAuth) return null;
+  if (isLanding || isAuth || isDashboardV2) return null;
 
   return (
     <header className="flex min-h-[56px] items-center justify-between border-b border-ink/10 bg-white px-4 py-2 sm:px-6">
