@@ -1,21 +1,50 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useLang } from "@/i18n";
 
 export function Header() {
   const { lang, setLang, t } = useLang();
+  const pathname = usePathname();
+  const [authed, setAuthed] = useState(false);
+
+  useEffect(() => {
+    setAuthed(Boolean(window.localStorage.getItem("studex-token")));
+  }, [pathname]);
+
   return (
-    <header className="flex items-center justify-between border-b p-4">
-      <Link href="/" className="text-lg font-bold">Studex</Link>
-      <nav className="flex items-center gap-4">
-        <Link href="/dashboard" className="hover:underline">{t("nav.dashboard")}</Link>
-        <Link href="/login" className="hover:underline">{t("nav.login")}</Link>
+    <header className="flex min-h-[56px] items-center justify-between border-b border-ink/10 bg-white px-4 py-2 sm:px-6">
+      <Link href="/" className="font-serif text-lg font-bold text-ink">
+        Studex
+      </Link>
+      <nav className="flex items-center gap-2 sm:gap-4" aria-label="Main">
+        {!authed ? (
+          <>
+            <Link href="/dashboard" className="min-h-[44px] px-2 py-2 leading-[28px] hover:underline">
+              {t("nav.dashboard")}
+            </Link>
+            <Link href="/login" className="min-h-[44px] px-2 py-2 leading-[28px] hover:underline">
+              {t("nav.login")}
+            </Link>
+          </>
+        ) : (
+          <button
+            onClick={() => {
+              window.localStorage.removeItem("studex-token");
+              window.location.href = "/";
+            }}
+            className="min-h-[44px] px-2 py-2 leading-[28px] hover:underline"
+          >
+            {t("nav.logout")}
+          </button>
+        )}
         <select
-          aria-label="Language"
+          aria-label={t("set.language")}
           value={lang}
           onChange={(e) => setLang(e.target.value as "en" | "ms")}
-          className="rounded border p-1"
+          className="min-h-[44px] rounded border border-ink/30 bg-white px-2 py-2"
         >
           <option value="en">EN</option>
           <option value="ms">BM</option>
