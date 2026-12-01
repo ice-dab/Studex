@@ -1,0 +1,102 @@
+{
+ "sidebar": {
+  "bg": "rgb(243, 242, 237)",
+  "color": "rgb(26, 26, 24)",
+  "border": "rgb(229, 231, 235) rgb(220, 218, 209) rgb(229, 231, 235) rgb(229, 231, 235)",
+  "font": "ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\" 16px",
+  "radius": "0px",
+  "transform": "none",
+  "shadow": "none",
+  "padding": "27px 22px 22px",
+  "cursor": "auto"
+ },
+ "navItem": {
+  "bg": "rgb(234, 233, 226)",
+  "color": "rgb(26, 26, 24)",
+  "border": "rgb(26, 26, 24)",
+  "font": "ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\" 16px",
+  "radius": "0px",
+  "transform": "none",
+  "shadow": "none",
+  "padding": "11px 10px",
+  "cursor": "pointer"
+ },
+ "navItemActive": {
+  "bg": "rgb(234, 233, 226)",
+  "color": "rgb(26, 26, 24)",
+  "border": "rgb(26, 26, 24)",
+  "font": "ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\" 16px",
+  "radius": "0px",
+  "transform": "none",
+  "shadow": "none",
+  "padding": "11px 10px",
+  "cursor": "pointer"
+ },
+ "ticker": {
+  "bg": "rgba(0, 0, 0, 0)",
+  "color": "rgb(116, 115, 108)",
+  "border": "rgb(229, 231, 235) rgb(229, 231, 235) rgb(220, 218, 209)",
+  "font": "\"DM Mono\", monospace 10px",
+  "radius": "0px",
+  "transform": "matrix(1, 0, 0, 1, -111.216, 0)",
+  "shadow": "none",
+  "padding": "0px",
+  "cursor": "auto"
+ },
+ "paperCard": {
+  "bg": "rgb(241, 241, 233)",
+  "color": "rgb(26, 26, 24)",
+  "border": "rgb(14, 111, 89)",
+  "font": "ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\" 16px",
+  "radius": "0px",
+  "transform": "none",
+  "shadow": "none",
+  "padding": "18px 19px 15px",
+  "cursor": "pointer"
+ },
+ "paperCardSelected": {
+  "bg": "rgb(241, 241, 233)",
+  "color": "rgb(26, 26, 24)",
+  "border": "rgb(14, 111, 89)",
+  "font": "ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\" 16px",
+  "radius": "0px",
+  "transform": "none",
+  "shadow": "none",
+  "padding": "18px 19px 15px",
+  "cursor": "pointer"
+ },
+ "chipActive": {
+  "bg": "rgb(234, 233, 226)",
+  "color": "rgb(26, 26, 24)",
+  "border": "rgb(26, 26, 24)",
+  "font": "ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\" 16px",
+  "radius": "0px",
+  "transform": "none",
+  "shadow": "none",
+  "padding": "11px 10px",
+  "cursor": "pointer"
+ },
+ "searchInput": {
+  "bg": "rgba(0, 0, 0, 0)",
+  "color": "rgb(26, 26, 24)",
+  "border": "rgb(26, 26, 24)",
+  "font": "ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\" 12px",
+  "radius": "0px",
+  "transform": "none",
+  "shadow": "none",
+  "padding": "0px",
+  "cursor": "text"
+ },
+ "exportMd": null,
+ "detailPanel": {
+  "bg": "rgb(241, 240, 233)",
+  "color": "rgb(26, 26, 24)",
+  "border": "rgb(229, 231, 235)",
+  "font": "ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\" 16px",
+  "radius": "0px",
+  "transform": "none",
+  "shadow": "none",
+  "padding": "45px 64.8px 55px",
+  "cursor": "auto"
+ }
+}

@@ -1,0 +1,100 @@
+studex
+WORKSPACE
+01
+Search
+Papers
+History
+Rubric
+Settings
+Live credibility index
+Updated 4 min ago
+AM
+Alex Morgan
+University of Bristol
+⌘ K
+EN/BM
+AM
+RESEARCH DESERVES A SECOND LOOK
+✳
+EVIDENCE OVER INTUITION
+✳
+RESEARCH DESERVES A SECOND LOOK
+✳
+EVIDENCE OVER INTUITION
+ACADEMIC CREDIBILITY, CLARIFIED
+Read between
+the citations.
+
+Studex helps you understand whether a paper deserves your trust — before it enters your bibliography.
+
+04,821 PAPERS INDEXED
+LAST SYNC · 4 MIN AGO
+STUDEX / FIELD NOTE 04
+Trust is
+traceable.
+10.1038/S41586-024-07111-8
+SEARCH RESULTS
+Recent checks 04
+Show filters
+⌘ ENTER
+CA
+2024
+The Attention Economy and the New Shape of Scholarly Work
+
+Journal of Cultural Analytics
+
+CIT. 284
+Credible
+91
+CE
+2023
+Generative Models in the Undergraduate Classroom
+
+Computers & Education
+
+CIT. 68
+Check
+68
+RP
+2022
+When Metrics Mislead: Citation Counts and Research Quality
+
+Research Policy
+
+CIT. 41
+Flagged
+20
+PO
+2021
+A Framework for Open Peer Review in the Social Sciences
+
+PLOS ONE
+
+CIT. 193
+Retracted
+12
+PAPER DETAIL
+P1 / 04
+The Attention Economy and the New Shape of Scholarly Work
+DOI · 10.21428/6FFD8432.4F9A1C2D
+91/100
+Credible
+Signals are aligned with a credible scholarly record.
+SIGNAL BREAKDOWN
+WEIGHTED MODEL
+Citation band
+25%
+Retraction status
+30%
+Predatory checklist
+25%
+Metadata integrity
+20%
+ABSTRACT NOTE
+
+A longitudinal study of how academic discovery changes when research is shaped by recommendation systems.
+
+Export .md
+Export .pdf
+STUDEX / ACADEMIC CREDIBILITY PLATFORM
+Built for better questions
