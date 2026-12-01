@@ -74,7 +74,7 @@ export default function Page() {
         <section id="credibility-rubric" className="scroll-mt-20 border-t border-hairline py-14">
           <h2 className="font-serif text-2xl font-normal text-ink">{t("landing.rubricTitle")}</h2>
           <p className="mt-2 max-w-[540px] text-sm leading-relaxed text-body">{t("landing.rubricSub")}</p>
-          <dl className="mt-8 flex flex-col gap-3">
+          <dl className="mt-8 flex max-w-[720px] flex-col gap-3">
             {RUBRIC.map((r) => (
               <div key={r.tier} className="flex items-center gap-4 rounded-lg border border-card-border bg-white p-4">
                 <span className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium ${TIER_SWATCH[r.tier]}`}>
@@ -88,7 +88,7 @@ export default function Page() {
 
         <section id="faq" className="scroll-mt-20 border-t border-hairline py-14">
           <h2 className="font-serif text-2xl font-normal text-ink">{t("landing.faqTitle")}</h2>
-          <dl className="mt-6 flex flex-col">
+          <dl className="mt-6 flex max-w-[720px] flex-col">
             {FAQ.map((f) => (
               <div key={f.q} className="border-t border-hairline-soft py-5 last:border-b">
                 <dt className="text-[15px] font-semibold text-ink">{t(f.q)}</dt>
