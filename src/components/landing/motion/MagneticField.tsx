@@ -35,12 +35,12 @@ export function MagneticField({ children, className = "" }: { children: React.Re
         const dist = Math.hypot(dx, dy) || 1;
         const u = dx / dist;
         const v = dy / dist;
-        // Repulsion dominates within ~140px (quadratic falloff); a weak
+        // Repulsion dominates within ~220px (quadratic falloff); a weak
         // attraction beyond that gently leans distant elements toward the cursor.
-        const near = Math.max(0, 1 - dist / 140);
+        const near = Math.max(0, 1 - dist / 220);
         const far = 1 - near;
-        const push = near * near * 10 * n.depth;
-        const pull = far * far * 1.6 * n.depth;
+        const push = near * near * 12 * n.depth;
+        const pull = far * far * 2 * n.depth;
         n.tx = u * (push - pull * 0.5);
         n.ty = v * (push - pull * 0.5);
       }

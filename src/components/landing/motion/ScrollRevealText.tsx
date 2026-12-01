@@ -20,11 +20,10 @@ export function ScrollRevealText({ as: Tag = "p", className = "", children }: { 
       raf = 0;
       const r = el.getBoundingClientRect();
       const vh = window.innerHeight;
-      // Progress 0 when the block's bottom hits the viewport bottom,
-      // 1 when its bottom reaches ~25% above the fold.
-      const total = r.bottom - vh;
-      const span = vh * 0.75;
-      const p = Math.min(1, Math.max(0, 1 - (total + 0) / span));
+      // Progress 0 when the block's top enters the viewport bottom,
+      // 1 when its top reaches 55% of the viewport height — reveal completes
+      // while the text is on screen, and reverses naturally on scroll back.
+      const p = Math.min(1, Math.max(0, (vh - r.top) / (vh * 0.45)));
       el.style.clipPath = p >= 1 ? "none" : `inset(0 ${((1 - p) * 100).toFixed(3)}% 0 0)`;
     };
     const onScroll = () => {
@@ -42,7 +41,7 @@ export function ScrollRevealText({ as: Tag = "p", className = "", children }: { 
   }, []);
 
   return (
-    <Tag ref={ref as React.Ref<HTMLParagraphElement>} className={className} style={{ clipPath: "inset(0 100% 0 0)" }}>
+    <Tag ref={ref as React.Ref<HTMLParagraphElement>} className={className}>
       {children}
     </Tag>
   );
