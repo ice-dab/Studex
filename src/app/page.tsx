@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
+import LandingPage from "./landing/page";
 
-// ponytail: root goes straight to the app; landing page lives at /landing.
+// ponytail: root serves the landing first; app starts at /dashboard, CTA /login.
 export default function RootPage() {
-  redirect("/dashboard");
+  return <LandingPage />;
 }
