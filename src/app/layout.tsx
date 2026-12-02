@@ -1,4 +1,5 @@
 import "./globals.css";
+import "@/styles/design-tokens.css";
 import { Inter, Newsreader, Poppins, JetBrains_Mono } from "next/font/google";
 import { LangProvider } from "@/i18n";
 import { Header } from "@/components/Header";
