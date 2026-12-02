@@ -3,9 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useLang } from "@/i18n";
+import { useT } from "@/i18n/w12b";
 import { ApiError, postResearchRun, postResearchStart } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { ErrorBlock, PageHead, PageShell } from "@/components/v2/PageShell";
 
 const PURPOSES = [
   { value: "assignment", titleKey: "res.purposeAssignment", descKey: "res.purposeAssignmentDesc" },
@@ -16,6 +17,7 @@ const PURPOSES = [
 
 export default function NewResearchPage() {
   const { t } = useLang();
+  const x = useT().t;
   const router = useRouter();
   const [purpose, setPurpose] = useState<string>("");
   const [phase, setPhase] = useState<"choose" | "starting" | "running">("choose");
@@ -66,77 +68,69 @@ export default function NewResearchPage() {
   };
 
   return (
-    <AppShell>
-      <div className="flex flex-col gap-6">
-        <h1 className="font-serif text-2xl font-bold">{t("res.title")}</h1>
+    <PageShell>
+      <PageHead eyebrow={x("eyebrow.new")} title={t("res.title")} lead={x("new.lead")} />
 
-        {phase === "choose" && (
-          <form onSubmit={start} className="flex flex-col gap-6">
-            <fieldset className="flex flex-col gap-3">
-              <legend className="mb-1 font-semibold">{t("res.purposeQ")}</legend>
-              <div role="radiogroup" aria-label={t("res.purposeQ")} className="flex flex-col gap-2">
-                {PURPOSES.map((p) => (
-                  <label
-                    key={p.value}
-                    className={`flex min-h-[44px] cursor-pointer flex-col gap-1 rounded border p-4 ${
-                      purpose === p.value ? "border-teal bg-teal-soft" : "border-ink/30 bg-white"
-                    }`}
-                  >
-                    <span className="flex items-center gap-3">
-                      <input
-                        type="radio"
-                        name="purpose"
-                        value={p.value}
-                        checked={purpose === p.value}
-                        onChange={() => setPurpose(p.value)}
-                      />
-                      <span className="font-medium">{t(p.titleKey)}</span>
-                    </span>
-                    <span className="text-sm text-ink/70">{t(p.descKey)}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+      {phase === "choose" && (
+        <form onSubmit={start} className="flex flex-col gap-8">
+          <fieldset className="flex flex-col gap-3">
+            <legend className="v2-eyebrow mb-3">{x("new.step")}</legend>
+            <p className="v2-h3 mb-1">{t("res.purposeQ")}</p>
+            <div role="radiogroup" aria-label={t("res.purposeQ")} className="grid gap-3 min-[700px]:grid-cols-2">
+              {PURPOSES.map((p) => (
+                <label key={p.value} className="v2-chip !items-start !px-4 !py-4" data-on={purpose === p.value} style={{ flexDirection: "column", gap: 4 }}>
+                  <span className="flex items-center gap-3">
+                    <input
+                      type="radio"
+                      name="purpose"
+                      value={p.value}
+                      checked={purpose === p.value}
+                      onChange={() => setPurpose(p.value)}
+                      className="v2-check"
+                    />
+                    <span className="text-[16px] font-medium">{t(p.titleKey)}</span>
+                  </span>
+                  <span className="text-[14px] font-normal text-[var(--ink-2)]">{t(p.descKey)}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
-            <section className="card p-4">
-              <h2 className="font-semibold">{t("res.deliverables")}</h2>
-              <ul className="mt-2 flex flex-col gap-1 text-sm text-ink/80">
-                {["res.del1", "res.del2", "res.del3", "res.del4", "res.del5"].map((k) => (
-                  <li key={k}>{t(k)}</li>
-                ))}
-              </ul>
-            </section>
+          <section className="v2-card p-5" aria-labelledby="nr-del">
+            <h2 id="nr-del" className="v2-eyebrow">{x("new.deliverables")}</h2>
+            <ul className="v2-rows mt-3 flex flex-col text-[16px] text-[var(--ink-2)]">
+              {["res.del1", "res.del2", "res.del3", "res.del4", "res.del5"].map((k) => (
+                <li key={k} className="py-2.5">{t(k)}</li>
+              ))}
+            </ul>
+          </section>
 
-            {error && (
-              <p role="alert" className="rounded border border-bad/40 bg-badsoft px-3 py-2 text-bad">
-                {error}
-              </p>
-            )}
+          {error && <ErrorBlock message={error} />}
 
-            <button type="submit" className="btn-primary w-fit" disabled={!purpose}>
-              {t("res.start")}
-            </button>
-          </form>
-        )}
+          <button type="submit" className="v2-btn w-fit" disabled={!purpose}>
+            {t("res.start")}
+          </button>
+        </form>
+      )}
 
-        {phase === "starting" && (
-          <p role="status" className="text-sm text-ink/70">
-            {t("res.starting")}
-          </p>
-        )}
+      {phase === "starting" && (
+        <div role="status" aria-busy="true" className="v2-card flex flex-col gap-3 p-5">
+          <span className="v2-skeleton block h-[22px] w-[50%]" />
+          <span className="v2-skeleton block h-[11px] w-[30%]" />
+          <p className="v2-body">{x("new.starting")}</p>
+        </div>
+      )}
 
-        {phase === "running" && (
-          <div className="card flex flex-col gap-4 p-6">
-            <p role="status" className="text-sm text-ink/70">
-              {t("res.running")}
-            </p>
-            <p className="text-sm text-ink/60">{t("res.runningHint")}</p>
-            <button onClick={run} className="btn-primary w-fit">
-              {t("res.openResults")}
-            </button>
-          </div>
-        )}
-      </div>
-    </AppShell>
+      {phase === "running" && (
+        <div className="v2-card flex flex-col gap-4 p-6">
+          <p className="v2-eyebrow">{x("new.runStep")}</p>
+          <p role="status" className="v2-h3">{t("res.running")}</p>
+          <p className="v2-body">{t("res.runningHint")}</p>
+          <button onClick={run} className="v2-btn w-fit">
+            {t("res.openResults")}
+          </button>
+        </div>
+      )}
+    </PageShell>
   );
 }
