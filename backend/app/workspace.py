@@ -84,11 +84,29 @@ def save_bytes(user_id: str, data: bytes, ext: str, name: str = "", kind: str | 
     return row
 
 
+def _validate_upload_magic(ext: str, handle) -> None:
+    """appsec F1 T-2: .pdf uploads must start with the %PDF- magic bytes.
+
+    Reads only the first 5 bytes, then rewinds the stream so the caller can
+    read it again. docx skip: magic check is a 2-byte local-header zip sniff —
+    not worth the coupling for the same threat (corrupt input still 400s in
+    convert via _open_pdf_safe).
+    """
+    if ext != "pdf" or not hasattr(handle, "file"):
+        return
+    pos = handle.file.tell()
+    head = handle.file.read(5)
+    handle.file.seek(pos)
+    if head != b"%PDF-":
+        raise HTTPException(status_code=400, detail="Invalid or corrupted PDF")
+
+
 def save_file_handle(user_id: str, handle, ext: str, name: str = "", kind: str | None = None,
                      source: str = "upload", db: OrmSession | None = None) -> tuple[WorkspaceFile, int]:
     """Stream an UploadFile to disk (avoids buffering 25MB fully in RAM where possible)."""
     from fastapi import UploadFile
 
+    _validate_upload_magic(ext, handle)
     fid = uuid.uuid4().hex
     path = user_dir(user_id) / f"{fid}.{ext}"
     size = 0

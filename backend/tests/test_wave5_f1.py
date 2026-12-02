@@ -67,6 +67,54 @@ def upload(client, h, data: bytes, name: str) -> str:
     return r.json()["file_id"]
 
 
+# ---- corrupted pdf guard (appsec F1 T-1/T-2) ----
+
+
+def _user_id_for(email: str) -> str:
+    import app.db as db_mod
+    from sqlalchemy import select
+
+    from app.db import User
+
+    db = db_mod.SessionLocal()
+    try:
+        u = db.scalars(select(User).where(User.email == email)).one()
+        return u.id
+    finally:
+        db.close()
+
+
+def test_upload_non_pdf_content_rejected(client):
+    # T-2: file named .pdf whose content is not a PDF -> 400 at upload
+    h = signup(client, email="t2-upload@example.com")
+    r = client.post(
+        "/api/files/upload",
+        files={"file": ("fake.pdf", b"not a pdf", "application/pdf")},
+        headers=h,
+    )
+    assert r.status_code == 400, r.text
+
+
+def test_convert_corrupted_pdf_returns_400_not_500(client):
+    # T-1: corrupt/mime-mismatch .pdf that somehow got stored -> convert 400, not 500
+    h = signup(client, email="t1-convert@example.com")
+    import app.db as db_mod
+    import app.workspace as ws_mod
+
+    uid = _user_id_for("t1-convert@example.com")
+    db = db_mod.SessionLocal()
+    try:
+        row = ws_mod.save_bytes(uid, b"not a pdf at all", "pdf", name="bad.pdf", db=db)
+        row_id = row.id
+    finally:
+        db.close()
+    for target in ("txt", "md", "html", "docx", "images"):
+        r = client.post(
+            "/api/pdf/convert", json={"file_id": row_id, "target": target}, headers=h
+        )
+        assert r.status_code == 400, (target, r.status_code, r.text)
+
+
 # ---- pdf -> md ----
 
 

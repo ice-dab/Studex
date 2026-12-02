@@ -70,6 +70,18 @@ def _job(user: User, operation: str, input_ids: list[str], output_id: str | None
         db.close()
 
 
+def _open_pdf_safe(path: str) -> "fitz.Document":
+    """Open a stored PDF; 400 (not 500) on corrupted/mismatched content.
+
+    appsec F1 T-1: every fitz.open on user-supplied PDF bytes must go through
+    this guard so a corrupt file fails as 400, never as an unhandled 500.
+    """
+    try:
+        return fitz.open(path)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid or corrupted PDF")
+
+
 def _open_owned_pdf(user: User, file_id: str) -> tuple[WorkspaceFile, "fitz.Document"]:
     db = _db()
     try:
@@ -80,11 +92,7 @@ def _open_owned_pdf(user: User, file_id: str) -> tuple[WorkspaceFile, "fitz.Docu
         db.close()
     if kind != "pdf":
         raise HTTPException(status_code=400, detail="Not a PDF file")
-    try:
-        doc = fitz.open(path)
-    except Exception:
-        raise HTTPException(status_code=400, detail="Cannot open PDF")
-    return row, doc
+    return row, _open_pdf_safe(path)
 
 
 # ---- workspace files ----
@@ -311,7 +319,7 @@ def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> Conv
 
     if src.kind != "pdf":
         raise HTTPException(status_code=400, detail="Source must be a PDF")
-    doc = fitz.open(src.storage_path)
+    doc = _open_pdf_safe(src.storage_path)
     try:
         if req.target == "txt":
             text = "\n\n".join(page.get_text() for page in doc)
