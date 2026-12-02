@@ -99,3 +99,71 @@ export function postGroundedAdvisor(
   });
 }
 
+// ---- F7: synthesis + export ----
+
+export type ExportStyle = "apa7" | "ieee" | "harvard" | "bibtex" | "ris";
+
+export interface ExportResponse {
+  style: ExportStyle;
+  mode: string;
+  references: string[];
+  disclaimer: string;
+}
+
+export function postLibraryExport(fileIds: string[], style: ExportStyle): Promise<ExportResponse> {
+  return request<ExportResponse>("/api/library/export", {
+    method: "POST",
+    body: JSON.stringify({ file_ids: fileIds, style }),
+  });
+}
+
+export interface CompareRow {
+  n: number;
+  paper_id: string;
+  title: string;
+  year: number | null;
+  venue: string | null;
+  method: string;
+  findings: string;
+  citation: string;
+}
+
+export interface CompareResponse {
+  columns: string[];
+  rows: CompareRow[];
+  mode: string;
+}
+
+export function postLibraryCompare(
+  fileIds: string[],
+  style: "apa7" | "ieee" | "harvard",
+): Promise<CompareResponse> {
+  return request<CompareResponse>("/api/library/compare", {
+    method: "POST",
+    body: JSON.stringify({ file_ids: fileIds, style }),
+  });
+}
+
+export interface ReviewResponse {
+  review: string;
+  research_gap: {
+    stated_limitations: { n: number; title: string; limitation: string }[];
+    year_min: number | null;
+    year_max: number | null;
+    n_papers: number;
+  };
+  mode: string;
+  disclaimer: string;
+}
+
+export function postLibraryReview(
+  fileIds: string[],
+  topic: string,
+  style: ExportStyle,
+): Promise<ReviewResponse> {
+  return request<ReviewResponse>("/api/library/review", {
+    method: "POST",
+    body: JSON.stringify({ file_ids: fileIds, topic, style }),
+  });
+}
+
