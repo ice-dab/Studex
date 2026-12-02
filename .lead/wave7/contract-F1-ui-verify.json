@@ -1,0 +1,7 @@
+[
+  {
+    "artifact": ".lead/wave7/F1-UI-VERIFY.md",
+    "must_contain": "RUN_ID=2ae3ce5b-f0d2-4c8a-9db5-987e78856cd0",
+    "must_pass": ["rerun e2e /workspace", "screenshot mobile+desktop", "no regression"]
+  }
+]

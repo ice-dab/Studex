@@ -1,0 +1,13 @@
+
+===== PHASE B SUMMARY =====
+PASS | pre-cleanup: file project 200 | 200
+PASS | pre-cleanup: file liar 200 | 200
+PASS | pre-cleanup: file liar terattach 200 | 200
+PASS | post-cleanup: file LIAR terhapus (download 404) | 404
+PASS | post-cleanup: file PROJECT tetap ada (200) | 200
+PASS | post-cleanup: file liar yang di-attach ke project tetap ada (200) | 200
+PASS | cleanup deleted >= 1 | YES
+INFO | cleanup response: deleted=1
+PASS | cleanup kedua deleted=0 (idempotent) | 0
+PASS | ask masih jalan dengan file project pasca-cleanup | YES
+PASS=9 FAIL=0

@@ -1,0 +1,53 @@
+
+===== PHASE A SUMMARY =====
+PASS | GET /workspaces auto-create | 200
+PASS | POST /workspaces | 201
+PASS | PATCH /workspaces rename | 200
+PASS | workspaces list 2 entri | 2
+PASS | 401 no-token GET /workspaces | 401
+PASS | 401 no-token POST projects | 401
+PASS | 401 no-token upload | 401
+PASS | 401 no-token ask | 401
+PASS | POST project 1 | 201
+PASS | POST project 2 | 201
+PASS | GET projects list | 200
+PASS | projects count 2 | 2
+PASS | PATCH project rename | 200
+PASS | GET project detail | 200
+PASS | u2 list projects u1 -> 404 | 404
+PASS | u2 project detail -> 404 | 404
+PASS | u2 patch project -> 404 | 404
+PASS | u2 delete project -> 404 | 404
+PASS | u2 upload project u1 -> 404 | 404
+PASS | u2 ask project u1 -> 404 | 404
+PASS | nama duplikat -> 201 (tidak ada unique constraint) | 201
+PASS | nama 250ch -> 422 | 422
+PASS | nama unicode -> 201 | 201
+PASS | nama kosong -> 422 | 422
+FAIL | nama spasi -> 201 (strip->len1?) atau 422 | got 201, want 422
+PASS | upload .md project1 | 201
+PASS | upload .md project2 | 201
+PASS | upload .pdf project1 | 201
+PASS | upload .exe -> 400 | 400
+PASS | fake pdf magic -> 400 | 400
+PASS | upload 26MB -> 413 | 413
+PASS | attach file duplikat -> 409 | 409
+PASS | project detail documents=2 | 2
+PASS | ask project-mode | 200
+PASS | ask lanjut session_id | 200
+PASS | GET project sessions | 200
+PASS | GET session detail | 200
+PASS | session persist results=2 | 2
+PASS | citations lengkap+project_name | OK
+PASS | ask workspace-mode | 200
+INFO | workspace-mode citations projects: Thesis Alpha Renamed,Thesis Beta
+PASS | workspace-mode sitasi menyebut project_name (>=1) | YES
+PASS | ask scope kosong -> 400 | 400
+PASS | session di scope lain -> 404 | 404
+PASS | u2 baca session u1 -> 404 | 404
+PASS | DELETE project | 200
+PASS | project terhapus -> 404 | 404
+PASS | session project terhapus -> 404 | 404
+PASS | file FID1 fisik tetap ada setelah project delete (download 200) | 200
+PASS=47 FAIL=1
+WID=70e1f826d8d2410296304357b77715b7 PID2=31771c33a74b4918bb10fdd292682d7e FID2=3855a80a13e744a3a5450dc08de6957e U1TOK_LEN=64

@@ -221,6 +221,68 @@ class LiteratureMatrix(Base):
     generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
+# ---- Wave 7: workspace -> project hierarchy + persisted ask ----
+
+
+class Workspace(Base):
+    __tablename__ = "workspaces"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+
+class Project(Base):
+    __tablename__ = "projects"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(String(32), ForeignKey("workspaces.id"), index=True)
+    name: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+
+class Document(Base):
+    """Link (not copy): a workspace_file attached to a project. One file may
+    appear in several projects; retrieval dedupes per file_id."""
+
+    __tablename__ = "documents"
+    __table_args__ = (UniqueConstraint("file_id", "project_id", name="uq_documents_file_project"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    file_id: Mapped[str] = mapped_column(String(32), ForeignKey("workspace_files.id"), index=True)
+    project_id: Mapped[str] = mapped_column(String(32), ForeignKey("projects.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class AskSession(Base):
+    """Persisted Q&A thread. scope_type: 'workspace'|'project'; scope_id =
+    workspace or project id (must match the ask endpoint's scope)."""
+
+    __tablename__ = "ask_sessions"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), index=True)
+    scope_type: Mapped[str] = mapped_column(String(16), default="workspace")
+    scope_id: Mapped[str] = mapped_column(String(32), index=True)
+    title: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class AskResult(Base):
+    __tablename__ = "ask_results"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    session_id: Mapped[str] = mapped_column(String(32), ForeignKey("ask_sessions.id"), index=True)
+    question: Mapped[str] = mapped_column(Text, default="")
+    answer: Mapped[str] = mapped_column(Text, default="")
+    mode: Mapped[str] = mapped_column(String(16), default="extractive")
+    citations: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
 def _engine_kwargs(url: str) -> dict:
     if url.startswith("sqlite"):
         # check_same_thread=False: FastAPI may use threads across requests.

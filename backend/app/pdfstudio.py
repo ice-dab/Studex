@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session as OrmSession
 
-from .db import PdfToolJob, SessionLocal, TopicJournal, User, WorkspaceFile
+from .db import Document as DocumentRow, PdfToolJob, SessionLocal, TopicJournal, User, WorkspaceFile
 from .deps import current_user
 from .models import (
     CleanupResponse,
@@ -511,9 +511,11 @@ def cleanup_expired_files(ttl_hours: float | None = None, user_id: str | None = 
     cutoff = datetime.now(timezone.utc) - timedelta(hours=ttl)
     db = _db()
     try:
+        linked = select(DocumentRow.file_id).where(DocumentRow.file_id.isnot(None))
         q = select(WorkspaceFile).where(
             WorkspaceFile.created_at < cutoff,
             WorkspaceFile.source.in_(EPHEMERAL_SOURCES),
+            WorkspaceFile.id.not_in(linked),  # wave7: project files are permanent
         )
         if user_id is not None:
             q = q.where(WorkspaceFile.user_id == user_id)

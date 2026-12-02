@@ -1,0 +1,7 @@
+[
+  {
+    "artifact": ".lead/wave7/F1-VERIFY.md",
+    "must_contain": "RUN_ID=2ae3ce5b-f0d2-4c8a-9db5-987e78856cd0",
+    "must_pass": ["pytest test_wave7", "422 whitespace name", "suite penuh 130 passed"]
+  }
+]

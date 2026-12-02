@@ -1,0 +1,86 @@
+>>> GET /api/workspaces token=yes 
+<<< 200 {"workspaces":[{"id":"70e1f826d8d2410296304357b77715b7","name":"My Workspace","created_at":"2026-12-02T04:04:49.279357","project_count":0}]}
+>>> POST /api/workspaces token=yes {"name":"Side WS"}
+<<< 201 {"id":"bec461560932423189102351ce39ca2c","name":"Side WS","created_at":"2026-12-02T04:04:49.346902","project_count":0}
+>>> PATCH /api/workspaces/bec461560932423189102351ce39ca2c token=yes {"name":"Side WS 2"}
+<<< 200 {"id":"bec461560932423189102351ce39ca2c","name":"Side WS 2","created_at":"2026-12-02T04:04:49.346902","project_count":0}
+>>> GET /api/workspaces token=yes 
+<<< 200 {"workspaces":[{"id":"70e1f826d8d2410296304357b77715b7","name":"My Workspace","created_at":"2026-12-02T04:04:49.279357","project_count":0},{"id":"bec461560932423189102351ce39ca2c","name":"Side WS 2","created_at":"2026-12-02T04:04:49.346902","project_count":0}]}
+>>> GET /api/workspaces token= 
+<<< 401 {"detail":"Missing bearer token"}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects token= {"name":"x"}
+<<< 401 {"detail":"Missing bearer token"}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects//upload token=yes 
+<<< 404 {"detail":"Not Found"}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/ask token= {"question":"q"}
+<<< 401 {"detail":"Missing bearer token"}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects token=yes {"name":"Thesis Alpha"}
+<<< 201 {"id":"3bf4ee8b023c4a1ebc8ecd3274e57a36","name":"Thesis Alpha","created_at":"2026-12-02T04:04:49.591015","document_count":0,"ask_session_count":0}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects token=yes {"name":"Thesis Beta"}
+<<< 201 {"id":"31771c33a74b4918bb10fdd292682d7e","name":"Thesis Beta","created_at":"2026-12-02T04:04:49.657955","document_count":0,"ask_session_count":0}
+>>> GET /api/workspaces/70e1f826d8d2410296304357b77715b7/projects token=yes 
+<<< 200 {"projects":[{"id":"3bf4ee8b023c4a1ebc8ecd3274e57a36","name":"Thesis Alpha","created_at":"2026-12-02T04:04:49.591015","document_count":0,"ask_session_count":0},{"id":"31771c33a74b4918bb10fdd292682d7e","name":"Thesis Beta","created_at":"2026-12-02T04:04:49.657955","document_count":0,"ask_session_count":0}]}
+>>> PATCH /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/3bf4ee8b023c4a1ebc8ecd3274e57a36 token=yes {"name":"Thesis Alpha Renamed"}
+<<< 200 {"id":"3bf4ee8b023c4a1ebc8ecd3274e57a36","name":"Thesis Alpha Renamed","created_at":"2026-12-02T04:04:49.591015","document_count":0,"ask_session_count":0}
+>>> GET /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/3bf4ee8b023c4a1ebc8ecd3274e57a36 token=yes 
+<<< 200 {"project":{"id":"3bf4ee8b023c4a1ebc8ecd3274e57a36","name":"Thesis Alpha Renamed","created_at":"2026-12-02T04:04:49.591015","document_count":0,"ask_session_count":0},"documents":[]}
+>>> GET /api/workspaces/70e1f826d8d2410296304357b77715b7/projects token=yes 
+<<< 404 {"detail":"Workspace not found"}
+>>> GET /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/3bf4ee8b023c4a1ebc8ecd3274e57a36 token=yes 
+<<< 404 {"detail":"Workspace not found"}
+>>> PATCH /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/3bf4ee8b023c4a1ebc8ecd3274e57a36 token=yes {"name":"hacked"}
+<<< 404 {"detail":"Workspace not found"}
+>>> DELETE /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/3bf4ee8b023c4a1ebc8ecd3274e57a36 token=yes 
+<<< 404 {"detail":"Workspace not found"}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/3bf4ee8b023c4a1ebc8ecd3274e57a36/upload (multipart /tmp/w7api3/alpha.md)
+<<< 404 {"detail":"Workspace not found"}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/3bf4ee8b023c4a1ebc8ecd3274e57a36/ask token=yes {"question":"q"}
+<<< 404 {"detail":"Workspace not found"}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects token=yes {"name":"Thesis Alpha Renamed"}
+<<< 201 {"id":"02b7ac1f670541ed9f444ab05bbc2bbf","name":"Thesis Alpha Renamed","created_at":"2026-12-02T04:04:49.989960","document_count":0,"ask_session_count":0}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects token=yes {"name":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}
+<<< 422 {"detail":[{"type":"string_too_long","loc":["body","name"],"msg":"String should have at most 200 characters","input":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","ctx":{"max_length":200}}]}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects token=yes {"name":"プロジェクト Ünïcode 🚀"}
+<<< 201 {"id":"50568d5a90254db4b702e77defd1c9bd","name":"プロジェクト Ünïcode 🚀","created_at":"2026-12-02T04:04:50.045481","document_count":0,"ask_session_count":0}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects token=yes {"name":""}
+<<< 422 {"detail":[{"type":"string_too_short","loc":["body","name"],"msg":"String should have at least 1 character","input":"","ctx":{"min_length":1}}]}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects token=yes {"name":"   "}
+<<< 201 {"id":"4b4007419b914be9b9d4e312c06913e6","name":"","created_at":"2026-12-02T04:04:50.130605","document_count":0,"ask_session_count":0}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/3bf4ee8b023c4a1ebc8ecd3274e57a36/upload (multipart /tmp/w7api3/alpha.md)
+<<< 201 {"file_id":"7a55d489ab274cea9ab2824108f3d1b2","kind":"txt"}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/31771c33a74b4918bb10fdd292682d7e/upload (multipart /tmp/w7api3/beta.md)
+<<< 201 {"file_id":"3855a80a13e744a3a5450dc08de6957e","kind":"txt"}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/3bf4ee8b023c4a1ebc8ecd3274e57a36/upload (multipart /tmp/w7api3/mini.pdf)
+<<< 201 {"file_id":"7bae4c6f068e4869becf893c77f51bf9","kind":"pdf"}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/3bf4ee8b023c4a1ebc8ecd3274e57a36/upload (multipart /tmp/w7api3/bad.exe)
+<<< 400 {"detail":"Unsupported file type: .exe"}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/3bf4ee8b023c4a1ebc8ecd3274e57a36/upload (multipart /tmp/w7api3/fake.pdf)
+<<< 400 {"detail":"Invalid or corrupted PDF"}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/3bf4ee8b023c4a1ebc8ecd3274e57a36/upload (multipart /tmp/w7api3/big.txt)
+<<< 413 {"detail":"File exceeds 25MB limit"}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/3bf4ee8b023c4a1ebc8ecd3274e57a36/documents token=yes {"file_id":"7a55d489ab274cea9ab2824108f3d1b2"}
+<<< 409 {"detail":"File already attached to this project"}
+>>> GET /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/3bf4ee8b023c4a1ebc8ecd3274e57a36 token=yes 
+<<< 200 {"project":{"id":"3bf4ee8b023c4a1ebc8ecd3274e57a36","name":"Thesis Alpha Renamed","created_at":"2026-12-02T04:04:49.591015","document_count":2,"ask_session_count":0},"documents":[{"id":"7a55d489ab274cea9ab2824108f3d1b2","name":"alpha.md","kind":"txt","size_bytes":79,"source":"upload","paper_id":null,"created_at":"2026-12-02T04:04:50.154695"},{"id":"7bae4c6f068e4869becf893c77f51bf9","name":"mini.pdf","kind":"pdf","size_bytes":327,"source":"upload","paper_id":null,"created_at":"2026-12-02T04:04:50.309615"}]}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/3bf4ee8b023c4a1ebc8ecd3274e57a36/ask token=yes {"question":"What is the telescope aperture made of?"}
+<<< 200 {"session_id":"9b326a06680c419886820561e2f7e741","answer":"extractive mode (no AI) — top matching segments from the document:\n[1] (page 1, segment 0) \"The telescope aperture is 3.5 meters wide. The mirror is made of fused silica.\"\n[2] (page 1, segment 1) \"Telescope test\"","mode":"extractive","citations":[{"page":1,"snippet":"The telescope aperture is 3.5 meters wide. The mirror is made of fused silica.","segment_index":0,"file_id":"7a55d489ab274cea9ab2824108f3d1b2","file_name":"alpha.md","project_id":"3bf4ee8b023c4a1ebc8ecd3274e57a36","project_name":"Thesis Alpha Renamed"},{"page":1,"snippet":"Telescope test","segment_index":1,"file_id":"7bae4c6f068e4869becf893c77f51bf9","file_name":"mini.pdf","project_id":"3bf4ee8b023c4a1ebc8ecd3274e57a36","project_name":"Thesis Alpha Renamed"}]}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/3bf4ee8b023c4a1ebc8ecd3274e57a36/ask token=yes {"question":"And the mirror?","session_id":"9b326a06680c419886820561e2f7e741"}
+<<< 200 {"session_id":"9b326a06680c419886820561e2f7e741","answer":"extractive mode (no AI) — top matching segments from the document:\n[1] (page 1, segment 0) \"The telescope aperture is 3.5 meters wide. The mirror is made of fused silica.\"","mode":"extractive","citations":[{"page":1,"snippet":"The telescope aperture is 3.5 meters wide. The mirror is made of fused silica.","segment_index":0,"file_id":"7a55d489ab274cea9ab2824108f3d1b2","file_name":"alpha.md","project_id":"3bf4ee8b023c4a1ebc8ecd3274e57a36","project_name":"Thesis Alpha Renamed"}]}
+>>> GET /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/3bf4ee8b023c4a1ebc8ecd3274e57a36/ask/sessions token=yes 
+<<< 200 {"sessions":[{"id":"9b326a06680c419886820561e2f7e741","title":"What is the telescope aperture made of?","created_at":"2026-12-02T04:04:50.639964","result_count":2}]}
+>>> GET /api/ask/sessions/9b326a06680c419886820561e2f7e741 token=yes 
+<<< 200 {"id":"9b326a06680c419886820561e2f7e741","scope_type":"project","scope_id":"3bf4ee8b023c4a1ebc8ecd3274e57a36","title":"What is the telescope aperture made of?","created_at":"2026-12-02T04:04:50.639964","results":[{"question":"What is the telescope aperture made of?","answer":"extractive mode (no AI) — top matching segments from the document:\n[1] (page 1, segment 0) \"The telescope aperture is 3.5 meters wide. The mirror is made of fused silica.\"\n[2] (page 1, segment 1) \"Telescope test\"","mode":"extractive","citations":[{"page":1,"snippet":"The telescope aperture is 3.5 meters wide. The mirror is made of fused silica.","segment_index":0,"file_id":"7a55d489ab274cea9ab2824108f3d1b2","file_name":"alpha.md","project_id":"3bf4ee8b023c4a1ebc8ecd3274e57a36","project_name":"Thesis Alpha Renamed"},{"page":1,"snippet":"Telescope test","segment_index":1,"file_id":"7bae4c6f068e4869becf893c77f51bf9","file_name":"mini.pdf","project_id":"3bf4ee8b023c4a1ebc8ecd3274e57a36","project_name":"Thesis Alpha Renamed"}],"created_at":"2026-12-02T04:04:50.651987"},{"question":"And the mirror?","answer":"extractive mode (no AI) — top matching segments from the document:\n[1] (page 1, segment 0) \"The telescope aperture is 3.5 meters wide. The mirror is made of fused silica.\"","mode":"extractive","citations":[{"page":1,"snippet":"The telescope aperture is 3.5 meters wide. The mirror is made of fused silica.","segment_index":0,"file_id":"7a55d489ab274cea9ab2824108f3d1b2","file_name":"alpha.md","project_id":"3bf4ee8b023c4a1ebc8ecd3274e57a36","project_name":"Thesis Alpha Renamed"}],"created_at":"2026-12-02T04:04:50.723043"}]}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/ask token=yes {"question":"telescope survey"}
+<<< 200 {"session_id":"aacd2ca8b80f4e0f92fa00a76671710f","answer":"extractive mode (no AI) — top matching segments from the document:\n[1] (page 1, segment 1) \"The survey collected 500 responses from students. Descriptive statistics summarise the survey data.\"\n[2] (page 1, segment 2) \"Telescope test\"\n[3] (page 1, segment 0) \"The telescope aperture is 3.5 meters wide. The mirror is made of fused silica.\"","mode":"extractive","citations":[{"page":1,"snippet":"The survey collected 500 responses from students. Descriptive statistics summarise the survey data.","segment_index":1,"file_id":"3855a80a13e744a3a5450dc08de6957e","file_name":"beta.md","project_id":"31771c33a74b4918bb10fdd292682d7e","project_name":"Thesis Beta"},{"page":1,"snippet":"Telescope test","segment_index":2,"file_id":"7bae4c6f068e4869becf893c77f51bf9","file_name":"mini.pdf","project_id":"3bf4ee8b023c4a1ebc8ecd3274e57a36","project_name":"Thesis Alpha Renamed"},{"page":1,"snippet":"The telescope aperture is 3.5 meters wide. The mirror is made of fused silica.","segment_index":0,"file_id":"7a55d489ab274cea9ab2824108f3d1b2","file_name":"alpha.md","project_id":"3bf4ee8b023c4a1ebc8ecd3274e57a36","project_name":"Thesis Alpha Renamed"}]}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/50568d5a90254db4b702e77defd1c9bd/ask token=yes {"question":"anything"}
+<<< 400 {"detail":"No documents in scope"}
+>>> POST /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/31771c33a74b4918bb10fdd292682d7e/ask token=yes {"question":"x","session_id":"9b326a06680c419886820561e2f7e741"}
+<<< 404 {"detail":"Session not found"}
+>>> GET /api/ask/sessions/9b326a06680c419886820561e2f7e741 token=yes 
+<<< 404 {"detail":"Session not found"}
+>>> DELETE /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/3bf4ee8b023c4a1ebc8ecd3274e57a36 token=yes 
+<<< 200 {"ok":true}
+>>> GET /api/workspaces/70e1f826d8d2410296304357b77715b7/projects/3bf4ee8b023c4a1ebc8ecd3274e57a36 token=yes 
+<<< 404 {"detail":"Project not found"}
+>>> GET /api/ask/sessions/9b326a06680c419886820561e2f7e741 token=yes 
+<<< 404 {"detail":"Session not found"}

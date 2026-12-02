@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { fmt, useLang } from "@/i18n";
 import { ApiError, postProfile } from "@/lib/api";
+import { getWorkspaces } from "@/lib/workspace";
 import { clearSession, useAuth } from "@/lib/auth";
 import type { ProfileInput } from "@/lib/types";
 
@@ -50,6 +51,12 @@ export default function OnboardingPage() {
     setError(null);
     try {
       await postProfile({ ...form, extra_answers: null });
+      // Wave 7: ensure default workspace exists (auto-create is idempotent server-side).
+      try {
+        await getWorkspaces();
+      } catch {
+        /* non-blocking — /workspace retries the call */
+      }
       router.push("/dashboard");
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {

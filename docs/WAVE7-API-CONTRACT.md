@@ -111,6 +111,8 @@ Session milik user lain → 404.
 
 ## 5. Back-compat
 
+Nama workspace/project duplikat dalam satu workspace diperbolehkan (tanpa unique constraint (workspace_id, name)) — by design, tidak ada insiden keamanan (lihat SECURITY-GATE-W7-API.md O-1).
+
 `POST /api/research/ask` (wave5, single file) TIDAK berubah dan tetap jalan. Frontend lama /tools/research tidak tersentuh. GET /api/files, POST /api/files/upload tidak berubah.
 
 ## 6. Contoh respons

@@ -54,9 +54,14 @@ export default function DashboardPage() {
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="font-serif text-2xl font-bold">{t("dash.welcome")}</h1>
-          <Link href="/research/new" className="btn-primary">
-            {t("dash.newResearch")}
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/research/new" className="btn-primary">
+              {t("dash.newResearch")}
+            </Link>
+            <Link href="/workspace" className="btn-secondary">
+              {t("nav.workspace")}
+            </Link>
+          </div>
         </div>
         <section aria-labelledby="recent-heading">
           <div className="mb-2 flex items-center justify-between">
