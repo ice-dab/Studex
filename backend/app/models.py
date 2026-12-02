@@ -26,6 +26,34 @@ class Paper(BaseModel):
     publisher: str | None = None
     credibility: CredibilityResult | None = None
     source: str = ""
+    # W13 F2/F3: discovery + explainable-scoring fields (backward compatible).
+    doc_type: str | None = None  # article|review|conference|preprint|other
+    language: str | None = None
+    oa_url: str | None = None
+    fwci: float | None = None  # OpenAlex field-weighted citation impact
+    has_abstract: bool = False
+    is_doaj: bool = False
+    venue_h_index: int | None = None
+    venue_citedness: float | None = None  # OpenAlex 2yr_mean_citedness
+    expression_of_concern: bool = False
+    # W13 F3: explainable score v2 (new shape, old CredibilityResult retained).
+    score_v2: dict | None = None
+
+
+class ScoreBreakdownComponent(BaseModel):
+    name: str
+    weight: int
+    points: int  # 0-100 component score (pre-weight)
+    reasons: list[str]
+
+
+class CredibilityResultV2(BaseModel):
+    score: int = Field(ge=0, le=100)
+    tier: str  # High|Medium|Low
+    badges: list[str] = []
+    hidden: bool = False
+    breakdown: list[ScoreBreakdownComponent]
+    weights: dict[str, int] = {}
 
 
 class SearchRequest(BaseModel):
