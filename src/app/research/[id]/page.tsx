@@ -6,7 +6,8 @@ import { useCallback, useEffect, useState } from "react";
 import { fmt, useLang } from "@/i18n";
 import { ApiError, getSummary, getTopic } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { useT } from "@/i18n/w12b";
+import { ErrorBlock, PageHead, PageShell, SkeletonRows } from "@/components/v2/PageShell";
 import { ResultsList } from "@/components/ResultsList";
 import { PrismaFlow } from "@/components/PrismaFlow";
 import { CitationChart } from "@/components/CitationChart";
@@ -19,6 +20,7 @@ import type { TopicDetail } from "@/lib/types";
 export default function TopicPage() {
   const { t, lang } = useLang();
   const router = useRouter();
+  const { t: x } = useT();
   const params = useParams<{ id: string }>();
   const id = Array.isArray(params?.id) ? params.id[0] : params?.id ?? "";
 
@@ -66,24 +68,20 @@ export default function TopicPage() {
 
   if (loading) {
     return (
-      <AppShell>
-        <p role="status" className="text-sm text-ink/70">
-          {t("topic.loadingTopic")}
-        </p>
-      </AppShell>
+      <PageShell>
+        <SkeletonRows n={4} label={t("topic.loadingTopic")} />
+      </PageShell>
     );
   }
 
   if (error || !topic) {
     return (
-      <AppShell>
-        <p role="alert" className="rounded border border-bad/40 bg-badsoft px-4 py-3 text-bad">
-          {error}
-        </p>
-        <Link href="/history" className="btn-secondary mt-4 w-fit">
+      <PageShell>
+        <ErrorBlock message={error ?? t("topic.notFound")} />
+        <Link href="/history" className="v2-btn-secondary w-fit">
           {t("hist.title")}
         </Link>
-      </AppShell>
+      </PageShell>
     );
   }
 
@@ -104,7 +102,7 @@ export default function TopicPage() {
             <a
               key={i}
               href={`#journal-${journal.id}`}
-              className="mx-0.5 rounded bg-teal-soft px-1 font-medium text-teal-hover hover:underline"
+              className="v2-link mx-0.5 rounded-[4px] bg-[var(--ok-bg)] px-1"
               title={journal.title}
             >
               {part}
@@ -116,38 +114,35 @@ export default function TopicPage() {
     });
   };
 
+  const actions = topic.draft_id ? (
+    <Link href={`/drafts/${topic.draft_id}`} className="v2-btn">
+      {t("topic.draft")}
+    </Link>
+  ) : (
+    hasRun && (
+      <Link href={`/research/${id}/draft`} className="v2-btn">
+        {t("topic.generateDraft")}
+      </Link>
+    )
+  );
+
   return (
-    <AppShell>
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="font-serif text-2xl font-bold">{topic.topic.title || topic.topic.derived_query}</h1>
-            <p className="mt-1 text-sm text-ink/70">
-              {t("hist.purpose")}:{" "}
-              {topic.topic.purpose
-                ? PURPOSE_LABEL[topic.topic.purpose]?.[lang] ?? topic.topic.purpose
-                : "—"}{" "}
-              · {t("dash.status")}: <StatusPill status={topic.topic.status} />
-            </p>
-          </div>
-          <div className="flex gap-2">
-            {topic.draft_id ? (
-              <Link href={`/drafts/${topic.draft_id}`} className="btn-primary">
-                {t("topic.draft")}
-              </Link>
-            ) : (
-              hasRun && (
-                <Link href={`/research/${id}/draft`} className="btn-primary">
-                  {t("topic.generateDraft")}
-                </Link>
-              )
-            )}
-          </div>
-        </div>
+    <PageShell>
+      <div className="flex flex-col gap-8">
+        <PageHead
+          eyebrow={x("eyebrow.topic")}
+          title={topic.topic.title || topic.topic.derived_query}
+          actions={actions || undefined}
+        />
+        <p className="v2-meta -mt-4 flex flex-wrap items-center gap-2">
+          {t("hist.purpose")}:{" "}
+          {topic.topic.purpose ? PURPOSE_LABEL[topic.topic.purpose]?.[lang] ?? topic.topic.purpose : "—"} ·{" "}
+          {t("dash.status")}: <StatusPill status={topic.topic.status} />
+        </p>
 
         {!hasRun && (
-          <div className="card flex flex-col gap-3 p-6">
-            <p className="text-sm text-ink/70">{t("res.runningHint")}</p>
+          <div className="v2-empty flex flex-col items-start gap-3 p-6">
+            <p className="v2-body">{t("res.runningHint")}</p>
             <RunResearchInline
               topicId={id}
               onDone={() => setReloadKey((k) => k + 1)}
@@ -157,58 +152,58 @@ export default function TopicPage() {
 
         {hasRun && (
           <>
-            <section aria-labelledby="prisma-heading" className="flex flex-col gap-2">
-              <h2 id="prisma-heading" className="font-semibold">
+            <section aria-labelledby="prisma-heading" className="flex flex-col gap-3">
+              <h2 id="prisma-heading" className="v2-h3">
                 {t("topic.prisma")}
               </h2>
               <PrismaFlow stages={stages} />
             </section>
 
             {topic.citation_stats && Object.keys(topic.citation_stats).length > 0 && (
-              <section aria-labelledby="chart-heading" className="flex flex-col gap-2">
-                <h2 id="chart-heading" className="font-semibold">
+              <section aria-labelledby="chart-heading" className="flex flex-col gap-3">
+                <h2 id="chart-heading" className="v2-h3">
                   {t("topic.citations")}
                 </h2>
                 <CitationChart stats={topic.citation_stats} />
               </section>
             )}
 
-            <section aria-labelledby="summary-heading" className="flex flex-col gap-2">
-              <h2 id="summary-heading" className="font-semibold">
+            <section aria-labelledby="summary-heading" className="flex flex-col gap-3">
+              <h2 id="summary-heading" className="v2-h3">
                 {t("topic.summary")}
               </h2>
               {summary ? (
-                <div className="card p-4 text-sm leading-relaxed">{renderSummary(summary)}</div>
+                <div className="v2-card p-5 text-[16px] leading-[1.7]">{renderSummary(summary)}</div>
               ) : (
-                <p className="card p-4 text-sm text-ink/70">{t("topic.summaryPending")}</p>
+                <p className="v2-empty v2-body p-5">{t("topic.summaryPending")}</p>
               )}
             </section>
 
-            <section aria-labelledby="included-heading" className="flex flex-col gap-2">
-              <h2 id="included-heading" className="font-semibold">
+            <section aria-labelledby="included-heading" className="flex flex-col gap-3">
+              <h2 id="included-heading" className="v2-h3">
                 {t("topic.included")}{" "}
-                <span className="text-sm font-normal text-ink/70">({t("topic.ranked")})</span>
+                <span className="v2-meta">({t("topic.ranked")})</span>
               </h2>
               {topic.journals.length === 0 ? (
-                <p className="card p-4 text-sm text-ink/70">{t("topic.noIncluded")}</p>
+                <p className="v2-empty v2-body p-5">{t("topic.noIncluded")}</p>
               ) : (
                 <ResultsList journals={topic.journals} />
               )}
             </section>
 
-            <section aria-labelledby="papers-heading" className="flex flex-col gap-2">
-              <h2 id="papers-heading" className="font-semibold">
+            <section aria-labelledby="papers-heading" className="flex flex-col gap-3">
+              <h2 id="papers-heading" className="v2-h3">
                 {t("topic.papers")}
               </h2>
-              <details className="card p-4">
-                <summary className="cursor-pointer text-sm font-medium text-teal-hover">
+              <details className="v2-card p-4">
+                <summary className="v2-link flex min-h-[44px] cursor-pointer items-center">
                   {fmt(t("topic.papersListed"), { n: topic.journals.length })}
                 </summary>
                 <ol className="mt-4 flex flex-col gap-3">
                   {topic.journals.map((j) => (
-                    <li key={j.id} className="flex flex-col gap-1 border-t border-ink/10 pt-3 first:border-0 first:pt-0">
-                      <span className="font-serif text-sm font-semibold text-ink">{j.title}</span>
-                      <span className="flex flex-wrap items-center gap-2 text-xs text-ink/70">
+                    <li key={j.id} className="flex flex-col gap-1 border-t border-[var(--line-soft)] pt-3 first:border-0 first:pt-0">
+                      <span className="font-[family-name:var(--font-serif-v2)] text-[18px] leading-[1.3]">{j.title}</span>
+                      <span className="v2-meta flex flex-wrap items-center gap-2">
                         {j.source} · {j.prisma_stage}
                         <CredibilityBadge
                           score={j.credibility_rubric?.score ?? null}
@@ -223,6 +218,6 @@ export default function TopicPage() {
           </>
         )}
       </div>
-    </AppShell>
+    </PageShell>
   );
 }
