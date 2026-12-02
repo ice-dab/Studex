@@ -12,6 +12,7 @@ export const COPY = {
     library: ["My library", "Pustaka saya"],
     workspace: ["Workspace", "Ruang kerja"],
     assistant: ["Research assistant", "Pembantu penyelidikan"],
+    transcriber: ["Media transcriber", "Pem transkrip media"],
     history: ["History", "Sejarah"],
   },
   topbar: { search: ["Search papers, DOIs or authors", "Cari kertas, DOI atau penulis"], add: ["Add new research", "Tambah penyelidikan baharu"] },

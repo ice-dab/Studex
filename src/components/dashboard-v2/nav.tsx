@@ -20,26 +20,29 @@ export const NAV: NavItem[] = [
 ];
 
 export interface ResearchOption {
-  key: "new" | "literature" | "library" | "workspace" | "assistant" | "history";
+  key: "new" | "literature" | "library" | "workspace" | "assistant" | "transcriber" | "history";
   href: string | null; // null = internal coming-soon view
 }
 
-/** Urutan PERSIS §5.2: New research, Literature search, My library, Workspace, Research assistant, History. */
+/** Urutan PERSIS §5.2 + transcriber (wave10) setelah assistant. */
 export const RESEARCH_OPTIONS: ResearchOption[] = [
   { key: "new", href: "/research/new" },
-  { key: "literature", href: null },
+  { key: "literature", href: "/search" },
   { key: "library", href: "/library" },
   { key: "workspace", href: "/workspace" },
   { key: "assistant", href: "/tools/research" },
+  { key: "transcriber", href: "/transcriber" },
   { key: "history", href: "/history" },
 ];
 
 /** Route -> key opsi dropdown Research (untuk sliding dot saat pilihan dropdown aktif). */
 export function researchKeyForPath(pathname: string): string | null {
   if (pathname === "/research/new" || pathname.startsWith("/research")) return "new";
+  if (pathname === "/search" || pathname.startsWith("/search/")) return "literature";
   if (pathname === "/library") return "library";
   if (pathname === "/workspace" || pathname.startsWith("/workspace")) return "workspace";
   if (pathname === "/tools/research" || pathname.startsWith("/tools/research")) return "assistant";
+  if (pathname === "/transcriber") return "transcriber";
   if (pathname === "/history" || pathname.startsWith("/history")) return "history";
   return null;
 }

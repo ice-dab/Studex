@@ -15,7 +15,7 @@ import { COPY, pick, type Lang } from "./i18n";
 import { V2Icon } from "./icons";
 import type { DashUser } from "./shared";
 
-export type SidebarView = "dashboard" | "literature" | "rubric";
+export type SidebarView = "dashboard" | "rubric";
 
 // posisi vertikal dot: center item aktif, diukur relatif container nav via
 // getBoundingClientRect (tahan layout-shift; offsetTop salah saat ada scroll
@@ -53,7 +53,6 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
   const activeResearch = researchKeyForPath(pathname ?? "");
   const activeNavKey: string | null | undefined =
     view === "rubric" ? "rubric"
-      : view === "literature" ? "literature"
         : activeResearch ? "research"
           : pathname && !pathname.startsWith("/dashboard")
             ? NAV.find((n) => n.key !== "research" && n.href && (pathname === n.href || pathname.startsWith(`${n.href}/`)))?.key ?? null
@@ -66,9 +65,9 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
     const container = navRef.current;
     if (!container) return;
     let sel: string;
-    if (activeResearch && (activeNavKey === "research" || activeNavKey === "literature")) {
-      sel = `[data-nav-key="${activeResearch === "literature" && view === "literature" ? "literature" : activeResearch}"]`;
-    } else if (activeNavKey === "literature" || activeNavKey === "rubric" || activeNavKey === "dashboard") {
+    if (activeResearch && activeNavKey === "research") {
+      sel = `[data-nav-key="${activeResearch}"]`;
+    } else if (activeNavKey === "rubric" || activeNavKey === "dashboard") {
       sel = `[data-nav-key="${activeNavKey}"]`;
     } else {
       sel = `[data-nav-key="${activeNavKey}"]`;
@@ -118,7 +117,7 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
         {NAV.map((n) => {
           const label = pick(lang, COPY.nav[n.key]);
           if (n.key === "research") {
-            const triggerActive = activeNavKey === "research" || view === "literature" || activeResearch !== null;
+            const triggerActive = activeNavKey === "research" || activeResearch !== null;
             return (
               <div key={n.key} className="relative">
                 <button
@@ -146,7 +145,7 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
                   <ul aria-label={label} className="mb-1 mt-1 flex flex-col">
                     {RESEARCH_OPTIONS.map((opt) => {
                       const oLabel = pick(lang, COPY.research[opt.key]);
-                      const active = (view === "literature" && opt.key === "literature") || activeResearch === opt.key;
+                      const active = activeResearch === opt.key;
                       const inner = (
                         <span
                           data-nav-key={opt.key}
@@ -167,7 +166,7 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
                             <button
                               type="button"
                               aria-current={active ? "true" : undefined}
-                              onClick={() => { onView(opt.key === "literature" ? "literature" : "dashboard"); onNavigate?.(); }}
+                              onClick={() => { onView("dashboard"); onNavigate?.(); }}
                               className="w-full cursor-pointer text-left focus-visible:w9-focus"
                             >
                               {inner}

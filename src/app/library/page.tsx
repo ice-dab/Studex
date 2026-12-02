@@ -81,7 +81,7 @@ export default function LibraryPage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="font-serif text-2xl font-bold">My Library</h1>
           <div className="flex gap-2">
-            <Link href="/studio" className="btn-secondary">
+            <Link href="/tools/pdf" className="btn-secondary">
               file converter
             </Link>
             <Link href="/transcriber" className="btn-secondary">
@@ -118,7 +118,7 @@ export default function LibraryPage() {
               <Link href="/search" className="btn-primary">
                 Search literature
               </Link>
-              <Link href="/studio" className="btn-secondary">
+              <Link href="/tools/pdf" className="btn-secondary">
                 Upload in file converter
               </Link>
             </div>
@@ -154,8 +154,8 @@ export default function LibraryPage() {
                             Download
                           </button>
                           {f.kind === "pdf" && (
-                            <Link href={`/studio?file=${f.id}`} className="btn-secondary">
-                              Open in file converter
+                            <Link href="/workspace" className="btn-secondary">
+                              Open in workspace
                             </Link>
                           )}
                           {f.kind === "media" && (

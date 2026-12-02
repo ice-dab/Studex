@@ -182,3 +182,75 @@ export function getSessionSummaries(wid: string, pid?: string): Promise<{ sessio
 export function getSessionDetail(sid: string): Promise<WsSessionDetail> {
   return request<WsSessionDetail>(`/api/ask/sessions/${sid}`);
 }
+
+// ---- Wave 10: research advisor (rule-based checklist backend) ----
+
+export interface AdvisorCitation {
+  source: string;
+  slide: number;
+}
+
+export interface AdvisorCriterion {
+  criterion: string;
+  present: boolean;
+  score: number; // 0 | 1
+  quote: string | null;
+  document_citation: AdvisorCitation | null;
+  corpus_citations: AdvisorCitation[];
+  guidance: string;
+}
+
+export interface AdvisorResponse {
+  mode: string;
+  criteria: AdvisorCriterion[];
+  total_score: number;
+}
+
+export function evaluateAdvisor(fileId: string): Promise<AdvisorResponse> {
+  return request<AdvisorResponse>("/api/research/advisor", {
+    method: "POST",
+    body: JSON.stringify({ file_id: fileId }),
+  });
+}
+
+// ---- Wave 10: literature search result -> project document ----
+
+export interface PaperSaveInput {
+  title: string;
+  abstract?: string;
+  text?: string;
+  authors?: string[];
+  year?: number | null;
+  venue?: string | null;
+  url?: string | null;
+}
+
+export interface PaperSaveResult {
+  file_id: string;
+  project_id: string;
+  name: string;
+  kind: string;
+  size_bytes: number;
+  source: string;
+  paper: {
+    title: string;
+    authors: string | null;
+    year: number | null;
+    venue: string | null;
+    url: string | null;
+  };
+}
+
+export function savePaperToProject(pid: string, paper: PaperSaveInput): Promise<PaperSaveResult> {
+  return request<PaperSaveResult>(`/api/projects/${pid}/documents/from-paper`, {
+    method: "POST",
+    body: JSON.stringify({
+      title: paper.title,
+      text: paper.text ?? paper.abstract,
+      authors: paper.authors?.join(", ") || undefined,
+      year: paper.year ?? undefined,
+      venue: paper.venue ?? undefined,
+      url: paper.url ?? undefined,
+    }),
+  });
+}

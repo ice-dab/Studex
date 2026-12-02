@@ -10,6 +10,7 @@ import { ApiError } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
 import { AskPanel } from "@/components/AskPanel";
+import { AdvisorPanel } from "@/components/AdvisorPanel";
 import {
   detachProjectFile,
   getProjectDetail,
@@ -274,6 +275,10 @@ export default function ProjectViewPage() {
                 </ul>
               )}
             </section>
+
+            {documents !== null && (
+              <AdvisorPanel documents={documents} onAuthError={handleAuthErr} />
+            )}
 
             {project && (
               <AskPanel

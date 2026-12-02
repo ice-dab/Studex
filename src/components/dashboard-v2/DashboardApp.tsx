@@ -92,9 +92,7 @@ export function DashboardApp() {
                 </>
               ) : view === "rubric" ? (
                 <ComingSoonGeneric eyebrow="Rubric" note="Rubric grading tools are on the roadmap. Until then, use workspaces and research runs from the dashboard." />
-              ) : (
-                <ComingSoonGeneric eyebrow="Literature search" note="Cross-database literature search with credibility signals is on the roadmap. Until then, start a research run or browse recent work in History." />
-              )}
+              ) : null}
             </div>
           </main>
         </div>

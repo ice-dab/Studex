@@ -35,7 +35,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     { href: "/research/new", key: "nav.newResearch" },
     { href: "/search", key: "nav.search" },
     { href: "/library", key: "nav.library" },
-    { href: "/studio", key: "nav.studio" },
+    { href: "/tools/pdf", key: "nav.studio" },
     { href: "/workspace", key: "nav.workspace" },
     { href: "/tools/research", key: "nav.research" },
     { href: "/transcriber", key: "nav.transcriber" },

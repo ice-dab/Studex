@@ -119,7 +119,7 @@ export default function TranscriberPage() {
     setExportError(null);
     try {
       const r = await exportTranscript(transcriptId, format);
-      router.push(`/studio?file=${r.file_id}`);
+      router.push("/library");
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         clearSession();
@@ -278,8 +278,8 @@ export default function TranscriberPage() {
                 </p>
               )}
               <p className="text-sm text-ink/70">
-                Export sends the transcript to your workspace as a docx/txt file and opens it in PDF
-                Studio for further work.
+                Export saves the transcript to your library as a docx/txt file. Open it
+                from your library to download or transcribe it again.
               </p>
               <div className="flex flex-wrap gap-2">
                 <button onClick={() => void doExport("docx")} className="btn-secondary">
@@ -288,8 +288,8 @@ export default function TranscriberPage() {
                 <button onClick={() => void doExport("txt")} className="btn-secondary">
                   Export .txt
                 </button>
-                <button onClick={() => void doExport("docx").then(() => router.push("/studio"))} className="btn-primary">
-                  Send to file converter
+                <button onClick={() => void doExport("docx").then(() => router.push("/library"))} className="btn-primary">
+                  Save to library
                 </button>
               </div>
             </section>
