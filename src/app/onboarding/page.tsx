@@ -33,7 +33,7 @@ export default function OnboardingPage() {
 
   if (!ready || !token) {
     return (
-      <p role="status" className="py-16 text-center">
+      <p role="status" className="py-16 text-center text-[14px] text-[#5C5B53]">
         {t("common.loading")}
       </p>
     );
@@ -69,35 +69,41 @@ export default function OnboardingPage() {
     }
   };
 
+  const radio =
+    "flex min-h-[44px] cursor-pointer items-center gap-3 rounded-[6px] border px-4 py-2 text-[14px] text-[#1A1A18] transition-colors duration-[120ms]";
+
   return (
-    <section className="mx-auto flex w-full max-w-md flex-col gap-6 py-8">
-      <div>
-        <h1 className="font-serif text-2xl font-bold">{t("onb.title")}</h1>
-        <p className="mt-1 text-sm text-ink/70">{t("onb.intro")}</p>
-      </div>
+    <section className="mx-auto flex w-full max-w-md flex-col gap-7 px-5 py-10 min-[600px]:py-16">
+      <header>
+        <p className="v2-eyebrow">{t("v2.eyebrow.onboarding")}</p>
+        <h1 className="v2-h1 mt-2.5 mb-2 text-[32px] min-[900px]:text-[48px]">{t("onb.title")}</h1>
+        <p className="v2-lead">{t("onb.intro")}</p>
+      </header>
+
+      {/* stepper hairline */}
       <div aria-hidden="true" className="flex gap-2">
         {Array.from({ length: steps }, (_, i) => (
-          <div key={i} className={`h-1 flex-1 rounded ${i <= step ? "bg-teal" : "bg-ink/10"}`} />
+          <div key={i} className={`h-[3px] flex-1 rounded-full ${i <= step ? "bg-[#0E6F59]" : "bg-[#E6E4DA]"}`} />
         ))}
       </div>
-      <p className="text-sm font-medium text-ink/70">{fmt(t("onb.step"), { n: step + 1 })}</p>
+      <p className="v2-meta">{fmt(t("onb.step"), { n: step + 1 })}</p>
 
       {step === 0 && (
         <fieldset className="flex flex-col gap-4">
-          <label className="field-label">
+          <label className="v2-label">
             {t("onb.field")}
             <input
-              className="field-input"
+              className="v2-input"
               value={form.field}
               onChange={(e) => set("field", e.target.value)}
               placeholder={t("onb.fieldPlaceholder")}
               autoFocus
             />
           </label>
-          <label className="field-label">
+          <label className="v2-label">
             {t("onb.department")}
             <input
-              className="field-input"
+              className="v2-input"
               value={form.department}
               onChange={(e) => set("department", e.target.value)}
               placeholder={t("onb.departmentPlaceholder")}
@@ -108,13 +114,13 @@ export default function OnboardingPage() {
 
       {step === 1 && (
         <fieldset className="flex flex-col gap-4">
-          <legend className="mb-1 text-sm font-medium">{t("onb.level")}</legend>
+          <legend className="v2-label mb-1">{t("onb.level")}</legend>
           <div role="radiogroup" aria-label={t("onb.level")} className="flex flex-col gap-2">
             {LEVELS.map((lv) => (
               <label
                 key={lv}
-                className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded border px-4 py-2 ${
-                  form.level === lv ? "border-teal bg-teal-soft" : "border-ink/30 bg-white"
+                className={`${radio} ${
+                  form.level === lv ? "border-[#0E6F59] bg-[#EAF4F0]" : "border-[#8F8C7E] bg-[#FFFFFF] hover:bg-[#ECEBE4]"
                 }`}
               >
                 <input
@@ -123,6 +129,7 @@ export default function OnboardingPage() {
                   value={lv}
                   checked={form.level === lv}
                   onChange={() => set("level", lv)}
+                  className="accent-[#0E6F59]"
                 />
                 {lv === "undergraduate"
                   ? t("onb.levelUndergrad")
@@ -132,10 +139,10 @@ export default function OnboardingPage() {
               </label>
             ))}
           </div>
-          <label className="field-label">
+          <label className="v2-label">
             {t("onb.studyYear")}
             <input
-              className="field-input"
+              className="v2-input"
               value={form.study_year}
               onChange={(e) => set("study_year", e.target.value)}
               placeholder={t("onb.studyYearPlaceholder")}
@@ -146,13 +153,15 @@ export default function OnboardingPage() {
 
       {step === 2 && (
         <fieldset className="flex flex-col gap-4">
-          <legend className="mb-1 text-sm font-medium">{t("onb.langSources")}</legend>
+          <legend className="v2-label mb-1">{t("onb.langSources")}</legend>
           <div role="radiogroup" aria-label={t("onb.langSources")} className="flex flex-col gap-2">
             {LANGS.map((l) => (
               <label
                 key={l}
-                className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded border px-4 py-2 ${
-                  form.preferred_language === l ? "border-teal bg-teal-soft" : "border-ink/30 bg-white"
+                className={`${radio} ${
+                  form.preferred_language === l
+                    ? "border-[#0E6F59] bg-[#EAF4F0]"
+                    : "border-[#8F8C7E] bg-[#FFFFFF] hover:bg-[#ECEBE4]"
                 }`}
               >
                 <input
@@ -161,6 +170,7 @@ export default function OnboardingPage() {
                   value={l}
                   checked={form.preferred_language === l}
                   onChange={() => set("preferred_language", l)}
+                  className="accent-[#0E6F59]"
                 />
                 {l === "en" ? t("onb.langEn") : t("onb.langMs")}
               </label>
@@ -170,25 +180,25 @@ export default function OnboardingPage() {
       )}
 
       {error && (
-        <p role="alert" className="rounded border border-bad/40 bg-badsoft px-3 py-2 text-bad">
+        <p role="alert" className="v2-error px-4 py-3 text-[14px]">
           {error}
         </p>
       )}
 
       <div className="flex justify-between">
         {step > 0 ? (
-          <button type="button" className="btn-secondary" onClick={() => setStep((s) => s - 1)}>
+          <button type="button" className="v2-btn-secondary" onClick={() => setStep((s) => s - 1)}>
             {t("onb.back")}
           </button>
         ) : (
           <span />
         )}
         {step < steps - 1 ? (
-          <button type="button" className="btn-primary" disabled={!canNext} onClick={() => setStep((s) => s + 1)}>
+          <button type="button" className="v2-btn" disabled={!canNext} onClick={() => setStep((s) => s + 1)}>
             {t("onb.next")}
           </button>
         ) : (
-          <button type="button" className="btn-primary" disabled={busy} onClick={finish}>
+          <button type="button" className="v2-btn" disabled={busy} onClick={finish}>
             {busy ? t("onb.saving") : t("onb.finish")}
           </button>
         )}
