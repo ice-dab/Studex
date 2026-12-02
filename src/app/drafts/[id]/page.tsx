@@ -3,14 +3,16 @@
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useLang } from "@/i18n";
+import { useT } from "@/i18n/w12b";
 import { ApiError, getDraft, getTopic } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { ErrorBlock, PageHead, PageShell, SkeletonRows } from "@/components/v2/PageShell";
 import { DraftEditor } from "@/components/DraftEditor";
 import type { Draft, TopicJournal } from "@/lib/types";
 
 export default function DraftByIdPage() {
   const { t } = useLang();
+  const x = useT().t;
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const draftId = Array.isArray(params?.id) ? params.id[0] : params?.id ?? "";
@@ -45,32 +47,12 @@ export default function DraftByIdPage() {
     load();
   }, [load]);
 
-  if (loading) {
-    return (
-      <AppShell>
-        <p role="status" className="text-sm text-ink/70">
-          {t("common.loading")}
-        </p>
-      </AppShell>
-    );
-  }
-
-  if (error || !draft) {
-    return (
-      <AppShell>
-        <p role="alert" className="rounded border border-bad/40 bg-badsoft px-4 py-3 text-bad">
-          {error}
-        </p>
-      </AppShell>
-    );
-  }
-
   return (
-    <AppShell>
-      <div className="flex flex-col gap-6">
-        <h1 className="font-serif text-2xl font-bold">{t("draft.title")}</h1>
-        <DraftEditor draft={draft} journals={journals} />
-      </div>
-    </AppShell>
+    <PageShell>
+      <PageHead eyebrow={x("eyebrow.draft")} title={t("draft.title")} />
+      {loading && <SkeletonRows n={4} label={t("common.loading")} />}
+      {!loading && (error || !draft) && <ErrorBlock message={error ?? t("draft.errGeneric")} onRetry={load} retryLabel={x("retry")} />}
+      {!loading && !error && draft && <DraftEditor draft={draft} journals={journals} />}
+    </PageShell>
   );
 }

@@ -4,14 +4,16 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useLang } from "@/i18n";
-import { ApiError, getDraft, getTopic, patchDraft, postDraft } from "@/lib/api";
+import { useT } from "@/i18n/w12b";
+import { ApiError, getDraft, getTopic, postDraft } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { ErrorBlock, PageHead, PageShell, SkeletonRows } from "@/components/v2/PageShell";
 import { DraftEditor } from "@/components/DraftEditor";
 import type { Draft, TopicJournal } from "@/lib/types";
 
 export default function TopicDraftPage() {
   const { t } = useLang();
+  const x = useT().t;
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const id = Array.isArray(params?.id) ? params.id[0] : params?.id ?? "";
@@ -71,60 +73,42 @@ export default function TopicDraftPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <AppShell>
-        <p role="status" className="text-sm text-ink/70">
-          {t("common.loading")}
-        </p>
-      </AppShell>
-    );
-  }
-
-  if (error) {
-    return (
-      <AppShell>
-        <p role="alert" className="rounded border border-bad/40 bg-badsoft px-4 py-3 text-bad">
-          {error}
-        </p>
-        <Link href={`/research/${id}`} className="btn-secondary mt-4 w-fit">
-          {t("paper.back")}
-        </Link>
-      </AppShell>
-    );
-  }
-
   return (
-    <AppShell>
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="font-serif text-2xl font-bold">{t("draft.title")}</h1>
-            <p className="mt-1 text-sm text-ink/70">{topicTitle}</p>
-          </div>
-          {!draft && (
-            <button onClick={generate} disabled={generating} className="btn-primary">
+    <PageShell>
+      <PageHead
+        eyebrow={x("eyebrow.draft")}
+        title={t("draft.title")}
+        lead={topicTitle || undefined}
+        actions={
+          !loading && !draft && !error ? (
+            <button onClick={generate} disabled={generating} className="v2-btn">
               {generating ? t("draft.generating") : t("draft.generate")}
             </button>
-          )}
+          ) : undefined
+        }
+      />
+      {loading && <SkeletonRows n={4} label={t("common.loading")} />}
+      {!loading && error && (
+        <div className="flex flex-col gap-3">
+          <ErrorBlock message={error} onRetry={load} retryLabel={x("retry")} />
+          <Link href={`/research/${id}`} className="v2-backlink">
+            ← {t("paper.back")}
+          </Link>
         </div>
-
-        {generating && (
-          <div role="status" className="card p-4">
-            <p className="text-sm text-ink/70">{t("draft.generating")}</p>
-          </div>
-        )}
-
-        {draft ? (
-          <DraftEditor draft={draft} journals={journals} />
-        ) : (
-          !generating && (
-            <div className="card p-6">
-              <p className="text-sm text-ink/70">{t("topic.generateDraft")}</p>
-            </div>
-          )
-        )}
-      </div>
-    </AppShell>
+      )}
+      {!loading && generating && (
+        <div role="status" aria-busy="true" className="v2-card flex flex-col gap-3 p-5">
+          <span className="v2-skeleton block h-[22px] w-[50%]" />
+          <span className="v2-skeleton block h-[11px] w-[80%]" />
+          <p className="v2-body">{t("draft.generating")}</p>
+        </div>
+      )}
+      {!loading && draft && <DraftEditor draft={draft} journals={journals} />}
+      {!loading && !draft && !generating && !error && (
+        <div className="v2-empty p-6">
+          <p className="v2-body">{t("topic.generateDraft")}</p>
+        </div>
+      )}
+    </PageShell>
   );
 }

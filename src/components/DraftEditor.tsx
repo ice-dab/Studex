@@ -60,7 +60,7 @@ export function DraftEditor({ draft, journals }: { draft: Draft; journals: Topic
               key={i}
               href={`#journal-${j.id}`}
               title={j.title}
-              className="mx-0.5 rounded bg-teal-soft px-1 text-xs font-semibold text-teal-hover hover:underline"
+              className="v2-marker"
             >
               {part}
             </a>
@@ -114,15 +114,15 @@ export function DraftEditor({ draft, journals }: { draft: Draft; journals: Topic
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="text-sm text-ink/70">{t("draft.markers")}</p>
-        <label className="flex items-center gap-2 text-sm">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <p className="v2-body max-w-[560px]">{t("draft.markers")}</p>
+        <label className="v2-label">
           {t("draft.style")}
           <select
             value={style}
             onChange={(e) => switchStyle(e.target.value as "ieee" | "apa")}
             disabled={busy}
-            className="min-h-[44px] rounded border border-ink/30 bg-white px-2"
+            className="v2-input w-auto"
           >
             <option value="ieee">IEEE</option>
             <option value="apa">APA</option>
@@ -131,12 +131,12 @@ export function DraftEditor({ draft, journals }: { draft: Draft; journals: Topic
       </div>
 
       {saved && (
-        <p role="status" className="rounded border border-good/40 bg-goodsoft px-3 py-2 text-sm text-good">
+        <p role="status" className="v2-ok px-4 py-3 text-[14px]">
           {t("draft.saved")}
         </p>
       )}
       {error && (
-        <p role="alert" className="rounded border border-bad/40 bg-badsoft px-3 py-2 text-bad">
+        <p role="alert" className="v2-error px-4 py-3 text-[14px]">
           {error}
         </p>
       )}
@@ -145,25 +145,25 @@ export function DraftEditor({ draft, journals }: { draft: Draft; journals: Topic
         {SECTIONS.map((name) => {
           const hasAnchor = name === "related_work" || name === "discussion" || name === "references";
           return (
-            <section key={name} className="card p-4" aria-labelledby={`sec-${name}`}>
-              <div className="mb-2 flex items-center justify-between gap-4">
-                <h2 id={`sec-${name}`} className="font-serif font-semibold">
+            <section key={name} className="v2-card p-5" aria-labelledby={`sec-${name}`}>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                <h2 id={`sec-${name}`} className="v2-h3">
                   {SECTION_LABELS[name]}
                 </h2>
                 {name !== "references" && (
                   <>
                     {editing === name ? (
                       <span className="flex gap-2">
-                        <button className="btn-secondary" onClick={() => setEditing(null)} disabled={busy}>
+                        <button className="v2-btn-secondary" onClick={() => setEditing(null)} disabled={busy}>
                           {t("draft.cancel")}
                         </button>
-                        <button className="btn-primary" onClick={() => save(name)} disabled={busy}>
+                        <button className="v2-btn" onClick={() => save(name)} disabled={busy}>
                           {busy ? t("draft.saving") : t("draft.save")}
                         </button>
                       </span>
                     ) : (
                       <button
-                        className="btn-secondary"
+                        className="v2-btn-secondary"
                         onClick={() => {
                           setEditing(name);
                           setBuffer(sections[name] ?? "");
@@ -177,13 +177,13 @@ export function DraftEditor({ draft, journals }: { draft: Draft; journals: Topic
               </div>
               {editing === name ? (
                 <textarea
-                  className="field-input min-h-[160px] w-full font-serif"
+                  className="v2-input font-[family-name:var(--font-serif-v2)] text-[16px]"
                   value={buffer}
                   onChange={(e) => setBuffer(e.target.value)}
                   aria-label={SECTION_LABELS[name]}
                 />
               ) : (
-                <div className="text-sm leading-relaxed">
+                <div className="v2-body">
                   {hasAnchor ? (
                     renderAnchors(sections[name] ?? "")
                   ) : (
@@ -196,21 +196,21 @@ export function DraftEditor({ draft, journals }: { draft: Draft; journals: Topic
         })}
       </div>
 
-      <section aria-labelledby="cited-heading" className="flex flex-col gap-2">
-        <h2 id="cited-heading" className="font-semibold">
+      <section aria-labelledby="cited-heading" className="flex flex-col gap-3">
+        <h2 id="cited-heading" className="v2-h2">
           {t("draft.citation")}
         </h2>
         <ol className="flex flex-col gap-2">
           {citations.map((jid, i) => {
             const j = journals.find((x) => x.id === jid);
             return (
-              <li key={jid} id={`journal-${jid}`} className="card p-4">
-                <span className="mr-2 rounded bg-teal-soft px-2 py-1 text-xs font-semibold text-teal-hover">
+              <li key={jid} id={`journal-${jid}`} className="v2-card scroll-mt-24 p-4 target:border-[var(--accent)]">
+                <span className="v2-marker mr-2">
                   [{i + 1}]
                 </span>
-                <span className="font-serif text-sm font-semibold">{j?.title ?? jid}</span>
+                <span className="font-[family-name:var(--font-serif-v2)] text-[17px]">{j?.title ?? jid}</span>
                 {j && (
-                  <p className="mt-1 text-xs text-ink/70">
+                  <p className="v2-meta mt-1.5">
                     {j.authors.slice(0, 4).join(", ")}
                     {j.authors.length > 4 ? " et al." : ""} · {j.year ?? "—"}
                     {j.doi ? ` · DOI: ${j.doi}` : ""}

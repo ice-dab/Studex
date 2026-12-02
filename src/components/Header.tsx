@@ -17,7 +17,9 @@ export function Header() {
   const isDashboardV2 =
     pathname === "/dashboard" ||
     pathname === "/dashboard2" ||
-    ["/settings", "/history", "/library", "/search", "/workspace"].includes(pathname ?? "");
+    ["/settings", "/history", "/library", "/search", "/workspace", "/transcriber"].includes(pathname ?? "") ||
+    // w12b: halaman batch B render PageShell v2 sendiri
+    ["/research", "/drafts", "/tools", "/workspace/"].some((p) => (pathname ?? "").startsWith(p));
 
   // Sliding auth panel takes over the whole viewport; no app chrome.
   const isAuth = pathname === "/login" || pathname === "/signup";
