@@ -8,30 +8,23 @@ import { saveSession } from "@/lib/auth";
 
 export type AuthMode = "sign-in" | "sign-up";
 
-// Inline SVG icons (no CDN, no icon library).
-function IconUser({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
-    </svg>
-  );
+/* Password strength (design.md §9): 1pt each — len≥8, len≥12, mixed case+digit, symbol. */
+function strengthScore(pw: string): number {
+  let s = 0;
+  if (pw.length >= 8) s++;
+  if (pw.length >= 12) s++;
+  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw) && /\d/.test(pw)) s++;
+  if (/[^A-Za-z0-9]/.test(pw)) s++;
+  return s;
 }
+const STRENGTH_KEYS = ["auth.strengthWeak", "auth.strengthFair", "auth.strengthGood", "auth.strengthStrong"];
 
-function IconMail({ className = "h-4 w-4" }: { className?: string }) {
+function IconEye({ off = false }: { off?: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="m3 7 9 6 9-6" />
-    </svg>
-  );
-}
-
-function IconLock({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      <rect x="4" y="10" width="16" height="10" rx="2" />
-      <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+      <circle cx="12" cy="12" r="3" />
+      {off && <path d="m4 4 16 16" />}
     </svg>
   );
 }
@@ -41,7 +34,7 @@ interface AuthPanelProps {
 }
 
 export function AuthPanel({ initialMode }: AuthPanelProps) {
-  const { t } = useLang();
+  const { t, lang, setLang } = useLang();
   const router = useRouter();
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [name, setName] = useState("");
@@ -50,6 +43,15 @@ export function AuthPanel({ initialMode }: AuthPanelProps) {
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Component state (section 9): eye toggles, blur errors, confirm gating, terms.
+  const [showPw, setShowPw] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [terms, setTerms] = useState(false);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [termsError, setTermsError] = useState<string | null>(null);
 
   // Keep local state in sync if the route changes elsewhere (e.g. Header link).
   useEffect(() => setMode(initialMode), [initialMode]);
@@ -65,7 +67,11 @@ export function AuthPanel({ initialMode }: AuthPanelProps) {
     e.preventDefault();
     setError(null);
     if (mode === "sign-up" && password !== confirm) {
-      setError("Passwords do not match.");
+      setError(t("auth.mismatch"));
+      return;
+    }
+    if (mode === "sign-up" && !terms) {
+      setTermsError(t("auth.termsRequired"));
       return;
     }
     setBusy(true);
@@ -88,45 +94,86 @@ export function AuthPanel({ initialMode }: AuthPanelProps) {
   };
 
   const isSignIn = mode === "sign-in";
+  const strength = strengthScore(password);
+  const confirmDisabled = password.length === 0;
+
+  const clearField = (field: "email" | "password" | "confirm" | "terms") => {
+    if (field === "email") setEmailError(null);
+    if (field === "password") setPwError(null);
+    if (field === "confirm") setConfirmError(null);
+    if (field === "terms") setTermsError(null);
+  };
 
   const signInForm = (
-    <form className="auth-form" onSubmit={submit} noValidate={false} key="signin">
-      <h2 className="auth-form-title">{t("auth.loginTitle")}</h2>
-      <label className="auth-field">
-        <span className="sr-only">{t("auth.email")}</span>
-        <IconMail />
-        <input
-          type="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder={t("auth.email")}
-          autoComplete="email"
-        />
-      </label>
-      <label className="auth-field">
-        <span className="sr-only">{t("auth.password")}</span>
-        <IconLock />
-        <input
-          type="password"
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder={t("auth.password")}
-          autoComplete="current-password"
-        />
-      </label>
+    <form className="ax-form" onSubmit={submit} noValidate={false} key="signin">
+      <p className="ax-eyebrow">{t("auth.eyebrowLogin")}</p>
+      <h1 className="ax-headline">{t("auth.headlineLogin")}</h1>
+      <p className="ax-sub">{t("auth.subLogin")}</p>
+
+      <div className="ax-field-row">
+        <label className="ax-label" htmlFor="ax-login-id">{t("auth.emailOrUsername")}</label>
+        <div className={`ax-input-wrap ${emailError ? "ax-input-error" : ""}`}>
+          <input
+            id="ax-login-id"
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            onBlur={() => { if (!email.trim()) setEmailError(t("err.required")); }}
+            placeholder={t("auth.emailPlaceholder")}
+            autoComplete="username"
+            aria-invalid={emailError ? true : undefined}
+            aria-describedby={emailError ? "ax-login-id-error" : undefined}
+            className="ax-input"
+          />
+        </div>
+        {emailError && (
+          <p className="ax-helper-error" id="ax-login-id-error" aria-live="polite">{emailError}</p>
+        )}
+      </div>
+
+      <div className="ax-field-row">
+        <label className="ax-label" htmlFor="ax-login-pw">{t("auth.password")}</label>
+        <div className={`ax-input-wrap ${pwError ? "ax-input-error" : ""}`}>
+          <input
+            id="ax-login-pw"
+            type={showPw ? "text" : "password"}
+            required
+            value={password}
+            onChange={(e) => { setPassword(e.target.value); clearField("password"); }}
+            onBlur={() => { if (!password) setPwError(t("err.required")); }}
+            placeholder={t("auth.password")}
+            autoComplete="current-password"
+            aria-invalid={pwError ? true : undefined}
+            aria-describedby={pwError ? "ax-login-pw-error" : undefined}
+            className="ax-input ax-has-toggle"
+          />
+          <button
+            type="button"
+            className="ax-eye"
+            onClick={() => setShowPw((v) => !v)}
+            aria-label={showPw ? t("auth.hidePassword") : t("auth.showPassword")}
+            aria-pressed={showPw}
+          >
+            <IconEye off={showPw} />
+          </button>
+        </div>
+        {pwError && (
+          <p className="ax-helper-error" id="ax-login-pw-error" aria-live="polite">{pwError}</p>
+        )}
+      </div>
+
       {error && isSignIn && (
-        <p role="alert" className="auth-error">
+        <p role="alert" className="ax-error" aria-live="polite">
           {error}
         </p>
       )}
-      <button type="submit" disabled={busy} className="auth-submit">
-        {busy ? t("auth.submitting") : t("auth.loginTitle")}
+      <button type="submit" disabled={busy} className="ax-submit ax-submit-ink">
+        {busy ? t("auth.submitting") : t("auth.signInAction")}
       </button>
-      <p className="auth-switch">
+      <p className="ax-switch">
         {t("auth.needAccountQ")}{" "}
-        <button type="button" onClick={() => switchMode("sign-up")}>
+        <button type="button" className="ax-link" onClick={() => switchMode("sign-up")}>
           {t("nav.signup")}
         </button>
       </p>
@@ -134,70 +181,156 @@ export function AuthPanel({ initialMode }: AuthPanelProps) {
   );
 
   const signUpForm = (
-    <form className="auth-form" onSubmit={submit} key="signup">
-      <h2 className="auth-form-title">{t("auth.signupTitle")}</h2>
-      <label className="auth-field">
-        <span className="sr-only">{t("auth.name")}</span>
-        <IconUser />
-        <input
-          type="text"
-          required
-          minLength={2}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder={t("auth.name")}
-          autoComplete="name"
-        />
-      </label>
-      <label className="auth-field">
-        <span className="sr-only">{t("auth.email")}</span>
-        <IconMail />
-        <input
-          type="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder={t("auth.email")}
-          autoComplete="email"
-        />
-      </label>
-      <label className="auth-field">
-        <span className="sr-only">{t("auth.password")}</span>
-        <IconLock />
-        <input
-          type="password"
-          required
-          minLength={8}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder={t("auth.password")}
-          autoComplete="new-password"
-        />
-      </label>
-      <label className="auth-field">
-        <span className="sr-only">Confirm password</span>
-        <IconLock />
-        <input
-          type="password"
-          required
-          minLength={8}
-          value={confirm}
-          onChange={(e) => setConfirm(e.target.value)}
-          placeholder="Confirm password"
-          autoComplete="new-password"
-        />
-      </label>
+    <form className="ax-form" onSubmit={submit} key="signup">
+      <p className="ax-eyebrow">{t("auth.eyebrowSignup")}</p>
+      <h1 className="ax-headline">{t("auth.headlineSignup")}</h1>
+      <p className="ax-sub">{t("auth.subSignup")}</p>
+
+      <div className="ax-field-row">
+        <label className="ax-label" htmlFor="ax-signup-name">{t("auth.name")}</label>
+        <div className="ax-input-wrap">
+          <input
+            id="ax-signup-name"
+            type="text"
+            required
+            minLength={2}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={t("auth.namePlaceholder")}
+            autoComplete="name"
+            className="ax-input"
+          />
+        </div>
+      </div>
+
+      <div className="ax-field-row">
+        <label className="ax-label" htmlFor="ax-signup-email">{t("auth.email")}</label>
+        <div className={`ax-input-wrap ${emailError ? "ax-input-error" : ""}`}>
+          <input
+            id="ax-signup-email"
+            type="email"
+            required
+            value={email}
+            onChange={(e) => { setEmail(e.target.value); clearField("email"); }}
+            onBlur={() => { if (!email.trim()) setEmailError(t("err.required")); }}
+            placeholder={t("auth.emailPlaceholder")}
+            autoComplete="email"
+            aria-invalid={emailError ? true : undefined}
+            aria-describedby={emailError ? "ax-signup-email-error" : undefined}
+            className="ax-input"
+          />
+        </div>
+        {emailError && (
+          <p className="ax-helper-error" id="ax-signup-email-error" aria-live="polite">{emailError}</p>
+        )}
+      </div>
+
+      <div className="ax-field-row">
+        <label className="ax-label" htmlFor="ax-signup-pw">{t("auth.password")}</label>
+        <div className={`ax-input-wrap ${pwError ? "ax-input-error" : ""}`}>
+          <input
+            id="ax-signup-pw"
+            type={showPw ? "text" : "password"}
+            required
+            minLength={8}
+            value={password}
+            onChange={(e) => { setPassword(e.target.value); clearField("password"); setConfirmError(null); }}
+            onBlur={() => { if (!password) setPwError(t("err.required")); }}
+            placeholder={t("auth.password")}
+            autoComplete="new-password"
+            aria-invalid={pwError ? true : undefined}
+            aria-describedby={pwError ? "ax-signup-pw-error" : undefined}
+            className="ax-input ax-has-toggle"
+          />
+          <button
+            type="button"
+            className="ax-eye"
+            onClick={() => setShowPw((v) => !v)}
+            aria-label={showPw ? t("auth.hidePassword") : t("auth.showPassword")}
+            aria-pressed={showPw}
+          >
+            <IconEye off={showPw} />
+          </button>
+        </div>
+        {pwError && (
+          <p className="ax-helper-error" id="ax-signup-pw-error" aria-live="polite">{pwError}</p>
+        )}
+        {password && (
+          <div className="ax-strength">
+            <div className="ax-strength-track" aria-hidden="true">
+              {[0, 1, 2, 3].map((i) => (
+                <span key={i} className={`ax-strength-seg ${i < strength ? "ax-strength-on" : ""}`} />
+              ))}
+            </div>
+            <p className="ax-strength-label">
+              {t("auth.strength")} / {t(STRENGTH_KEYS[strength - 1] ?? "auth.strengthWeak")} · {t("auth.strengthHint")}
+            </p>
+          </div>
+        )}
+      </div>
+
+      <div className="ax-field-row">
+        <label className="ax-label" htmlFor="ax-signup-confirm">{t("auth.confirmLabel")}</label>
+        <div className={`ax-input-wrap ${confirmError ? "ax-input-error" : ""}`}>
+          <input
+            id="ax-signup-confirm"
+            type={showConfirm ? "text" : "password"}
+            required
+            minLength={8}
+            disabled={confirmDisabled}
+            value={confirm}
+            onChange={(e) => { setConfirm(e.target.value); clearField("confirm"); }}
+            onBlur={() => { if (confirm && confirm !== password) setConfirmError(t("auth.mismatch")); }}
+            placeholder={t("auth.confirmPlaceholder")}
+            autoComplete="new-password"
+            aria-invalid={confirmError ? true : undefined}
+            aria-describedby={confirmError ? "ax-signup-confirm-error" : undefined}
+            className="ax-input ax-has-toggle"
+          />
+          <button
+            type="button"
+            className="ax-eye"
+            onClick={() => setShowConfirm((v) => !v)}
+            aria-label={showConfirm ? t("auth.hidePassword") : t("auth.showPassword")}
+            aria-pressed={showConfirm}
+          >
+            <IconEye off={showConfirm} />
+          </button>
+        </div>
+        {confirmError && (
+          <p className="ax-helper-error" id="ax-signup-confirm-error" aria-live="polite">{confirmError}</p>
+        )}
+      </div>
+
+      <div className={`ax-field-row ${termsError ? "ax-terms-error" : ""}`}>
+        <label className="ax-terms">
+          <input
+            type="checkbox"
+            checked={terms}
+            onChange={(e) => { setTerms(e.target.checked); clearField("terms"); }}
+            aria-invalid={termsError ? true : undefined}
+            aria-describedby={termsError ? "ax-terms-error" : undefined}
+          />
+          <span>
+            {t("auth.termsPrefix")} <a href="/terms" className="ax-link">{t("auth.termsName")}</a>
+          </span>
+        </label>
+        {termsError && (
+          <p className="ax-helper-error" id="ax-terms-error" aria-live="polite">{termsError}</p>
+        )}
+      </div>
+
       {error && !isSignIn && (
-        <p role="alert" className="auth-error">
+        <p role="alert" className="ax-error" aria-live="polite">
           {error}
         </p>
       )}
-      <button type="submit" disabled={busy} className="auth-submit">
-        {busy ? t("auth.signupSubmitting") : t("nav.signup")}
+      <button type="submit" disabled={busy} className="ax-submit ax-submit-green">
+        {busy ? t("auth.signupSubmitting") : t("auth.createAccount")}
       </button>
-      <p className="auth-switch">
+      <p className="ax-switch">
         {t("auth.haveAccountQ")}{" "}
-        <button type="button" onClick={() => switchMode("sign-in")}>
+        <button type="button" className="ax-link" onClick={() => switchMode("sign-in")}>
           {t("nav.login")}
         </button>
       </p>
@@ -205,33 +338,26 @@ export function AuthPanel({ initialMode }: AuthPanelProps) {
   );
 
   return (
-    <div className="auth-shell">
-    <div className={`auth-container ${isSignIn ? "sign-in-mode" : "sign-up-mode"}`}>
-      <div className="auth-forms">
-        <div className="auth-form-col auth-signin-col">{signInForm}</div>
-        <div className="auth-form-col auth-signup-col">{signUpForm}</div>
+    <div className="ax-panel">
+      <div className="ax-lang" role="group" aria-label={t("auth.langToggle")}>
+        <button
+          type="button"
+          className={`ax-lang-btn ${lang === "en" ? "ax-lang-on" : ""}`}
+          aria-pressed={lang === "en"}
+          onClick={() => setLang("en")}
+        >
+          EN
+        </button>
+        <button
+          type="button"
+          className={`ax-lang-btn ${lang === "ms" ? "ax-lang-on" : ""}`}
+          aria-pressed={lang === "ms"}
+          onClick={() => setLang("ms")}
+        >
+          BM
+        </button>
       </div>
-      <div className="auth-overlay">
-        <div className="auth-panel auth-panel-left">
-          <h1 className="auth-welcome">Join with us</h1>
-          <p className="auth-tagline">
-            Create an account to start credible research with Studex.
-          </p>
-          <button type="button" className="auth-overlay-btn" onClick={() => switchMode("sign-in")}>
-            {t("nav.login")}
-          </button>
-        </div>
-        <div className="auth-panel auth-panel-right">
-          <h1 className="auth-welcome">Welcome back</h1>
-          <p className="auth-tagline">
-            Enter your details to continue your research.
-          </p>
-          <button type="button" className="auth-overlay-btn" onClick={() => switchMode("sign-up")}>
-            {t("nav.signup")}
-          </button>
-        </div>
-      </div>
-    </div>
+      {isSignIn ? signInForm : signUpForm}
     </div>
   );
 }
