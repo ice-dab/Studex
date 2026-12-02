@@ -167,3 +167,19 @@ export function postLibraryReview(
   });
 }
 
+
+// ---- F7d: POST /api/library/references/check ----
+
+export interface RefCheckResult {
+  doi: string;
+  exists: boolean;
+  status: "verified" | "missing" | "error";
+  title: string | null;
+}
+
+export function postReferencesCheck(dois: string[]): Promise<{ results: RefCheckResult[] }> {
+  return request<{ results: RefCheckResult[] }>("/api/library/references/check", {
+    method: "POST",
+    body: JSON.stringify({ dois }),
+  });
+}

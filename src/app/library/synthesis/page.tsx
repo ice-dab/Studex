@@ -13,8 +13,9 @@ import {
   postLibraryCompare,
   postLibraryExport,
   postLibraryReview,
+  postReferencesCheck,
 } from "@/lib/research-ai";
-import type { CompareResponse, ReviewResponse } from "@/lib/research-ai";
+import type { CompareResponse, RefCheckResult, ReviewResponse } from "@/lib/research-ai";
 import { clearSession } from "@/lib/auth";
 import { PageHead, PageShell, SkeletonRows } from "@/components/v2/PageShell";
 
@@ -39,6 +40,8 @@ function downloadBlob(content: string, filename: string) {
 type Phase = "idle" | "loading" | "ok" | "error";
 type CmpStyle = "apa7" | "ieee" | "harvard";
 
+const DOI_RE = /10\.\d{4,9}\/[^\s"<>]+/i;
+const BADGE_TONE = { verified: "ok", missing: "bad", error: "warn" } as const;
 
 export default function SynthesisPage() {
   const { t } = useLang();
@@ -55,6 +58,10 @@ export default function SynthesisPage() {
   const [cmpStyle, setCmpStyle] = useState<CmpStyle>("apa7");
   const [cmpPhase, setCmpPhase] = useState<Phase>("idle");
   const [cmp, setCmp] = useState<CompareResponse | null>(null);
+  // F7d DOI check
+  const [doiPhase, setDoiPhase] = useState<Phase>("idle");
+  const [doiRes, setDoiRes] = useState<RefCheckResult[] | null>(null);
+  const [doiNone, setDoiNone] = useState(0);
 
   const load = useCallback(() => {
     setLoadError(null);
@@ -122,6 +129,32 @@ export default function SynthesisPage() {
         return;
       }
       setCmpPhase("error");
+    }
+  };
+
+  const checkDois = async () => {
+    if (selected.size < 1 || doiPhase === "loading") return;
+    setDoiPhase("loading");
+    setDoiRes(null);
+    try {
+      // DOI diambil dari referensi apa7 backend (paper_url tidak diekspos di /files)
+      const ex = await postLibraryExport(Array.from(selected), "apa7");
+      const all = ex.references.map((r) => DOI_RE.exec(r)?.[0].replace(/[.,;]+$/, "").toLowerCase());
+      const dois = Array.from(new Set(all.filter((d): d is string => !!d))).slice(0, 50);
+      setDoiNone(all.length - all.filter(Boolean).length);
+      if (dois.length === 0) {
+        setDoiRes([]);
+      } else {
+        setDoiRes((await postReferencesCheck(dois)).results);
+      }
+      setDoiPhase("ok");
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        clearSession();
+        window.location.href = "/login";
+        return;
+      }
+      setDoiPhase("error");
     }
   };
 
@@ -339,6 +372,53 @@ export default function SynthesisPage() {
                   </tbody>
                 </table>
               </div>
+            )}
+          </section>
+
+          <section aria-labelledby="w14-f7-doi" className="v2-card flex flex-col gap-4 p-5">
+            <h2 id="w14-f7-doi" className="v2-eyebrow">
+              {t("w14.f7d.eyebrow")}
+            </h2>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                className="v2-btn-secondary"
+                disabled={selected.size < 1 || doiPhase === "loading"}
+                onClick={() => void checkDois()}
+              >
+                {doiPhase === "loading" ? t("w14.f7d.loading") : t("w14.f7d.btn")}
+              </button>
+              {selected.size < 1 && <span className="v2-meta">{t("w14.f7.needOne")}</span>}
+            </div>
+            {doiPhase === "loading" && (
+              <div role="status" aria-busy="true">
+                <span className="v2-skeleton block h-[16px] w-[70%]" />
+                <span className="sr-only">{t("w14.f7d.loading")}</span>
+              </div>
+            )}
+            {doiPhase === "error" && (
+              <div role="alert" className="v2-error px-4 py-3">
+                <p className="text-[14px]">{t("w14.f7d.err")}</p>
+              </div>
+            )}
+            {doiPhase === "ok" && doiRes && doiRes.length === 0 && (
+              <p className="v2-meta">{t("w14.f7d.empty")}</p>
+            )}
+            {doiPhase === "ok" && doiRes && doiRes.length > 0 && (
+              <ul className="v2-rows overflow-hidden rounded border border-[#E5E3DA]">
+                {doiRes.map((d) => (
+                  <li key={d.doi} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+                    <span className={`v2-badge v2-badge-${BADGE_TONE[d.status] ?? "warn"}`}>
+                      {t(`w14.f7d.${d.status}`)}
+                    </span>
+                    <span className="min-w-0 break-all font-mono text-[13px] text-[#1A1A18]">{d.doi}</span>
+                    {d.title && <span className="v2-meta min-w-0 basis-full">{d.title}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {doiPhase === "ok" && doiNone > 0 && (
+              <p className="v2-meta">{fmt(t("w14.f7d.noDoi"), { n: doiNone })}</p>
             )}
           </section>
 
