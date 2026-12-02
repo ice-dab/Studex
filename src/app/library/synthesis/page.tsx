@@ -10,10 +10,11 @@ import { fmt, useLang } from "@/i18n";
 import { ApiError, getFiles } from "@/lib/api";
 import type { WorkspaceFile } from "@/lib/api";
 import {
+  postLibraryCompare,
   postLibraryExport,
   postLibraryReview,
 } from "@/lib/research-ai";
-import type { ReviewResponse } from "@/lib/research-ai";
+import type { CompareResponse, ReviewResponse } from "@/lib/research-ai";
 import { clearSession } from "@/lib/auth";
 import { PageHead, PageShell, SkeletonRows } from "@/components/v2/PageShell";
 
@@ -36,6 +37,8 @@ function downloadBlob(content: string, filename: string) {
 }
 
 type Phase = "idle" | "loading" | "ok" | "error";
+type CmpStyle = "apa7" | "ieee" | "harvard";
+
 
 export default function SynthesisPage() {
   const { t } = useLang();
@@ -47,6 +50,11 @@ export default function SynthesisPage() {
   const [result, setResult] = useState<ReviewResponse | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  // F7b compare
+  const [cmpStyle, setCmpStyle] = useState<CmpStyle>("apa7");
+  const [cmpPhase, setCmpPhase] = useState<Phase>("idle");
+  const [cmp, setCmp] = useState<CompareResponse | null>(null);
 
   const load = useCallback(() => {
     setLoadError(null);
@@ -97,6 +105,23 @@ export default function SynthesisPage() {
       }
       setRunError(t("w14.f7.err"));
       setPhase("error");
+    }
+  };
+
+  const compare = async () => {
+    if (selected.size < 2 || cmpPhase === "loading") return;
+    setCmpPhase("loading");
+    setCmp(null);
+    try {
+      setCmp(await postLibraryCompare(Array.from(selected), cmpStyle));
+      setCmpPhase("ok");
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        clearSession();
+        window.location.href = "/login";
+        return;
+      }
+      setCmpPhase("error");
     }
   };
 
@@ -236,6 +261,85 @@ export default function SynthesisPage() {
             </div>
             {notice && <p className="v2-meta">{notice}</p>}
             {selected.size < 1 && <p className="v2-meta">{t("w14.f7.needOne")}</p>}
+          </section>
+
+          <section aria-labelledby="w14-f7-cmp" className="v2-card flex flex-col gap-4 p-5">
+            <h2 id="w14-f7-cmp" className="v2-eyebrow">
+              {t("w14.f7b.eyebrow")}
+            </h2>
+            <div className="flex flex-wrap items-center gap-3">
+              <label htmlFor="w14-cmp-style" className="v2-label">
+                {t("w14.f7b.style")}
+              </label>
+              <select
+                id="w14-cmp-style"
+                className="v2-input w-auto"
+                value={cmpStyle}
+                onChange={(e) => setCmpStyle(e.target.value as CmpStyle)}
+              >
+                <option value="apa7">APA 7</option>
+                <option value="ieee">IEEE</option>
+                <option value="harvard">Harvard</option>
+              </select>
+              <button
+                type="button"
+                className="v2-btn"
+                disabled={selected.size < 2 || cmpPhase === "loading"}
+                onClick={() => void compare()}
+              >
+                {cmpPhase === "loading" ? t("w14.f7b.loading") : t("w14.f7b.btn")}
+              </button>
+              {selected.size < 2 && <span className="v2-meta">{t("w14.f7b.needTwo")}</span>}
+            </div>
+            {cmpPhase === "loading" && (
+              <div role="status" aria-busy="true" className="flex flex-col gap-2">
+                <span className="v2-skeleton block h-[16px] w-[85%]" />
+                <span className="v2-skeleton block h-[16px] w-[60%]" />
+                <span className="sr-only">{t("w14.f7b.loading")}</span>
+              </div>
+            )}
+            {cmpPhase === "error" && (
+              <div role="alert" className="v2-error px-4 py-3">
+                <p className="text-[14px]">{t("w14.f7b.err")}</p>
+              </div>
+            )}
+            {cmpPhase === "ok" && cmp && cmp.rows.length === 0 && (
+              <p className="v2-meta">{t("w14.f7b.empty")}</p>
+            )}
+            {cmpPhase === "ok" && cmp && cmp.rows.length > 0 && (
+              <div
+                className="max-w-full overflow-x-auto rounded border border-[#E5E3DA]"
+                tabIndex={0}
+                role="region"
+                aria-label={t("w14.f7b.eyebrow")}
+              >
+                <table className="w-full min-w-[960px] border-collapse text-left text-[13px] leading-[1.5] text-[#3F3E38]">
+                  <thead>
+                    <tr>
+                      {cmp.columns.map((c) => (
+                        <th key={c} scope="col" className="v2-eyebrow whitespace-nowrap border-b border-[#E5E3DA] px-3 py-2">
+                          {t(`w14.f7b.col.${c}`)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cmp.rows.map((r) => (
+                      <tr key={r.paper_id ?? r.n} className="align-top">
+                        {cmp.columns.map((c) => {
+                          const v = (r as unknown as Record<string, unknown>)[c];
+                          return (
+                            <td key={c} className="border-b border-[#E5E3DA] px-3 py-3">
+                              {v === null || v === undefined || v === "" ? "—" : String(v)}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
 
           {phase === "loading" && (
