@@ -7,7 +7,7 @@ import { fmt, useLang } from "@/i18n";
 import { ApiError, getSummary, getTopic } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
-import { JournalBadge } from "@/components/JournalBadge";
+import { ResultsList } from "@/components/ResultsList";
 import { PrismaFlow } from "@/components/PrismaFlow";
 import { CitationChart } from "@/components/CitationChart";
 import { RunResearchInline } from "@/components/RunResearchInline";
@@ -88,9 +88,6 @@ export default function TopicPage() {
   }
 
   const hasRun = topic.prisma.length > 0;
-  const included = [...topic.journals.filter((j) => j.prisma_stage === "included")].sort(
-    (a, b) => (b.credibility_rubric?.score ?? 0) - (a.credibility_rubric?.score ?? 0),
-  );
   const journalById = new Map(topic.journals.map((j) => [j.id, j]));
   const stages = topic.prisma;
 
@@ -192,32 +189,10 @@ export default function TopicPage() {
                 {t("topic.included")}{" "}
                 <span className="text-sm font-normal text-ink/70">({t("topic.ranked")})</span>
               </h2>
-              {included.length === 0 ? (
+              {topic.journals.length === 0 ? (
                 <p className="card p-4 text-sm text-ink/70">{t("topic.noIncluded")}</p>
               ) : (
-                <ol className="flex flex-col gap-2">
-                  {included.map((j) => (
-                    <li key={j.id} id={`journal-${j.id}`} className="card flex flex-col gap-2 p-4">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <h3 className="font-serif text-base font-semibold">
-                          {j.source_url ? (
-                            <a href={j.source_url} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                              {j.title}
-                            </a>
-                          ) : (
-                            j.title
-                          )}
-                        </h3>
-                        <JournalBadge journal={j} />
-                      </div>
-                      <p className="text-sm text-ink/70">
-                        {j.authors.slice(0, 4).join(", ")}
-                        {j.authors.length > 4 ? " et al." : ""} · {j.year ?? "—"} ·{" "}
-                        {j.citation_count} {t("paper.citations")}
-                      </p>
-                    </li>
-                  ))}
-                </ol>
+                <ResultsList journals={topic.journals} />
               )}
             </section>
 

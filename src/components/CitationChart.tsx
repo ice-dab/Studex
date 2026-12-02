@@ -17,7 +17,7 @@ export function CitationChart({ stats }: { stats: Record<string, number> }) {
   return (
     <figure className="card p-4">
       <figcaption className="mb-4 font-semibold">{t("topic.chartTitle")}</figcaption>
-      <div role="img" aria-label={`${t("topic.chartTitle")}: ${entries.map((e) => `${e.year} ${e.count}`).join(", ")}`}>
+      <div className="overflow-x-auto" role="img" aria-label={`${t("topic.chartTitle")}: ${entries.map((e) => `${e.year} ${e.count}`).join(", ")}`}>
         <ul className="flex items-end gap-2" style={{ height: "160px" }}>
           {entries.map((e) => (
             <li key={e.year} className="flex h-full min-w-[28px] flex-1 flex-col justify-end">
