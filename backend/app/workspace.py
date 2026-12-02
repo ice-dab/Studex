@@ -19,9 +19,9 @@ from .db import WorkspaceFile
 
 MAX_FILE_BYTES = 25 * 1024 * 1024
 
-ALLOWED_EXTS = {"pdf", "docx", "txt", "md", "png", "jpg", "jpeg", "mp3", "wav", "m4a", "mp4"}
+ALLOWED_EXTS = {"pdf", "docx", "txt", "md", "png", "jpg", "jpeg", "mp3", "wav", "m4a", "mp4", "pptx"}
 EXT_TO_KIND = {
-    "pdf": "pdf", "docx": "docx", "txt": "txt", "md": "txt",
+    "pdf": "pdf", "docx": "docx", "txt": "txt", "md": "txt", "pptx": "pptx",
     "png": "image", "jpg": "image", "jpeg": "image",
     "mp3": "media", "wav": "media", "m4a": "media", "mp4": "media",
 }

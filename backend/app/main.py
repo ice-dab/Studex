@@ -81,12 +81,14 @@ from .chatpdf import router as chatpdf_router  # noqa: E402
 from .media import router as media_router  # noqa: E402
 from .matrix import router as matrix_router  # noqa: E402
 from .research_assistant import router as research_router  # noqa: E402
+from .advisor import router as advisor_router  # noqa: E402
 
 app.include_router(pdfstudio_router)
 app.include_router(chatpdf_router)
 app.include_router(media_router)
 app.include_router(matrix_router)
 app.include_router(research_router)
+app.include_router(advisor_router)
 
 app.add_middleware(
     CORSMiddleware,

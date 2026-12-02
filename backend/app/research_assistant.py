@@ -122,6 +122,32 @@ def doc_chunks(row) -> list[Chunk]:
         except Exception:
             raise HTTPException(status_code=400, detail="Invalid or corrupted docx file")
         return paragraph_chunks("\n\n".join(p.text for p in d.paragraphs)) or _single_placeholder()
+    if row.kind == "pptx":
+        from pptx import Presentation
+
+        try:
+            prs = Presentation(path)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid or corrupted pptx file")
+        chunks: list[Chunk] = []
+        idx = 0
+        for i, slide in enumerate(prs.slides, 1):
+            # wave6: per-slide segment with 'Slide N' marker so citations
+            # point at the slide; all text-frame runs joined per slide.
+            texts: list[str] = [f"Slide {i}"]
+            for shape in slide.shapes:
+                if shape.has_text_frame and getattr(shape, "has_text_frame", False):
+                    t = shape.text_frame.text.strip()  # type: ignore[union-attr]
+                    if t:
+                        texts.append(t)
+            text = "\n".join(texts)
+            if len(texts) > 1:
+                for c in paragraph_chunks(text, page=i, start_index=idx):
+                    chunks.append(c)
+                idx = len(chunks)
+        if not chunks:
+            raise HTTPException(status_code=400, detail="pptx has no extractable text")
+        return chunks
     raise HTTPException(status_code=400, detail="File kind not supported for research ask")
 
 
@@ -287,7 +313,7 @@ def ask(req: AskRequest, user: User = Depends(current_user)) -> AskResponse:
         kind, path = row.kind, row.storage_path
     finally:
         db.close()
-    if kind not in ("pdf", "txt", "docx"):
+    if kind not in ("pdf", "txt", "docx", "pptx"):
         raise HTTPException(status_code=400, detail="File kind not supported for research ask")
 
     class _Row:

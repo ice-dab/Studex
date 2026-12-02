@@ -437,3 +437,31 @@ class AskResponse(BaseModel):
     answer: str
     mode: str  # "ilmu" | "extractive"
     citations: list[AskResultCitation]
+
+
+# ---- Wave 6: rule-based research advisor ----
+
+
+class AdvisorRequest(BaseModel):
+    file_id: str = Field(min_length=1, max_length=64)
+
+
+class AdvisorCitation(BaseModel):
+    source: str  # corpus chapter filename stem, or "document"
+    slide: int
+
+
+class AdvisorResultCriterion(BaseModel):
+    criterion: str
+    present: bool
+    score: int  # 0 | 1
+    quote: str | None = None  # evidence from the user's document
+    document_citation: AdvisorCitation | None = None
+    corpus_citations: list[AdvisorCitation] = []
+    guidance: str
+
+
+class AdvisorResponse(BaseModel):
+    mode: str  # always "rule-based advisor"
+    criteria: list[AdvisorResultCriterion]
+    total_score: int
