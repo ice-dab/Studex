@@ -13,7 +13,11 @@ export function Header() {
   // Landing (/, /landing) renders its own marketing header; hide the app chrome there.
   const isLanding = pathname === "/" || pathname === "/landing";
   // dashboard-v2 renders its own full-bleed shell (sidebar + topbar); no app chrome.
-  const isDashboardV2 = pathname === "/dashboard" || pathname === "/dashboard2";
+  // w12a: halaman batch A (PageShell v2) juga render shell sendiri.
+  const isDashboardV2 =
+    pathname === "/dashboard" ||
+    pathname === "/dashboard2" ||
+    ["/settings", "/history", "/library", "/search", "/workspace"].includes(pathname ?? "");
 
   // Sliding auth panel takes over the whole viewport; no app chrome.
   const isAuth = pathname === "/login" || pathname === "/signup";
