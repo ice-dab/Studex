@@ -115,6 +115,13 @@ class TopicJournal(Base):
     publisher: Mapped[str | None] = mapped_column(Text, nullable=True)
     credibility_rubric: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     prisma_stage: Mapped[str] = mapped_column(String(32), default="identified")
+    # W13 F3: explainable score v2 persistence (nullable, backward compatible)
+    score_breakdown: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    score_tier: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # W13 F2: discovery fields (nullable, no default — old rows stay valid)
+    doc_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    language: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    oa_url: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     topic: Mapped[ResearchTopic] = relationship(back_populates="journals")
 
@@ -330,6 +337,12 @@ _COLUMN_ADDITIONS = [
     ("workspaces", "description", "TEXT"),
     ("workspaces", "output_language", "VARCHAR(8)"),
     ("workspaces", "citation_style", "VARCHAR(16)"),
+    # W13: score v2 + discovery fields on topic_journals (nullable, no default)
+    ("topic_journals", "score_breakdown", "JSON"),
+    ("topic_journals", "score_tier", "VARCHAR(16)"),
+    ("topic_journals", "doc_type", "VARCHAR(32)"),
+    ("topic_journals", "language", "VARCHAR(16)"),
+    ("topic_journals", "oa_url", "TEXT"),
 ]
 
 

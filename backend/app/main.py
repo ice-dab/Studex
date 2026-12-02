@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session as OrmSession
 
 from .auth import authenticate, create_session, create_user, hash_password
 from .credibility import score_paper
+from .scoring import score_paper_v2
 from .db import (
     CitationStat,
     PaperDraft,
@@ -61,7 +62,7 @@ from .models import (
     TopicOut,
 )
 from .research import ilmu_chat, papers_per_year, prisma_pipeline, prisma_counts, summarize
-from .sources import compose_query, dedup, guided_fetch
+from .sources import citation_chain_expansion, compose_query, dedup, guided_fetch, unpaywall_enrich
 
 load_dotenv()  # backend/.env for local dev; real env vars win
 
@@ -183,8 +184,18 @@ def search(req: SearchRequest, user: User = Depends(current_user)) -> SearchResp
 
 
 @app.post("/api/credibility")
-def credibility(paper: CredibilityRequest, user: User = Depends(current_user)) -> CredibilityResult:
-    return score_paper(paper)
+def credibility(paper: CredibilityRequest, user: User = Depends(current_user)) -> dict:
+    """W13: old rubric retained; adds score_v2 (breakdown + tier + custom weights).
+
+    Custom weights/recency_preference only affect score_v2 in THIS response —
+    nothing is persisted here.
+    """
+    result = score_paper(paper)
+    v2 = score_paper_v2(paper, weights=paper.weights, recency_preference=paper.recency_preference)
+    # merge: return old CredibilityResult fields + score_v2 dict
+    out = result.model_dump()
+    out["score_v2"] = v2.model_dump()
+    return out
 
 
 @app.get("/api/export")
@@ -341,6 +352,12 @@ def _journal_out(j: TopicJournal) -> dict:
         "doi": j.doi, "source": j.source, "source_url": j.source_url,
         "journal": j.journal, "credibility_rubric": j.credibility_rubric,
         "prisma_stage": j.prisma_stage,
+        # W13 F3: explainable score persistence
+        "score_breakdown": j.score_breakdown, "score_tier": j.score_tier,
+        # W13 F2: discovery fields
+        "doc_type": j.doc_type, "language": j.language, "oa_url": j.oa_url,
+        # W13 F3: hidden flag for retracted (frontend toggle)
+        "hidden": bool(j.is_retracted),
     }
 
 
@@ -427,7 +444,7 @@ async def research_run(topic_id: str, user: User = Depends(current_user)) -> dic
             "department": p.department, "level": p.level,
         }
 
-        fetched = await guided_fetch(profile, limit=20)
+        fetched = await guided_fetch(profile, limit=100)
         papers = fetched["papers"]
         rubric = {p2.id: score_paper(p2) for p2 in papers}
         rows = prisma_pipeline(papers, profile, rubric)
@@ -435,6 +452,18 @@ async def research_run(topic_id: str, user: User = Depends(current_user)) -> dic
         # dedup info: guided_fetch already dedups; count = merged - unique
         # guided_fetch returns unique set; duplicates count comes from its dedup step
         stages["duplicates_removed"]["count"] = fetched.get("duplicates_removed", stages["duplicates_removed"]["count"])
+
+        # W13 F2: citation-chain depth-1 from top-3 seeds (by citation count)
+        seeds = sorted(papers, key=lambda p: p.citation_count or 0, reverse=True)[:3]
+        chain = await citation_chain_expansion(seeds, max_extra=30)
+        if chain:
+            papers = papers + chain
+            rubric.update({p2.id: score_paper(p2) for p2 in chain if p2.id not in rubric})
+            rows = prisma_pipeline(papers, profile, rubric)
+            stages = prisma_counts(rows, fetched.get("duplicates_removed", 0))
+            stages["duplicates_removed"]["count"] = fetched.get("duplicates_removed", stages["duplicates_removed"]["count"])
+        # W13 F2: Unpaywall OA enrichment (best-effort, silent skip)
+        await unpaywall_enrich(papers)
 
         # reset prior run data
         db.execute(delete(TopicJournal).where(TopicJournal.topic_id == topic.id))
@@ -444,6 +473,7 @@ async def research_run(topic_id: str, user: User = Depends(current_user)) -> dic
         journal_rows: list[TopicJournal] = []
         for paper, stage, reasons in rows:
             c = rubric.get(paper.id)
+            v2 = score_paper_v2(paper)
             j = TopicJournal(
                 topic_id=topic.id,
                 title=paper.title, authors=paper.authors, year=paper.year,
@@ -452,6 +482,8 @@ async def research_run(topic_id: str, user: User = Depends(current_user)) -> dic
                 journal=paper.journal, publisher=paper.publisher,
                 credibility_rubric=c.model_dump() if c else None,
                 prisma_stage=stage,
+                score_breakdown=v2.model_dump(), score_tier=v2.tier,
+                doc_type=paper.doc_type, language=paper.language, oa_url=paper.oa_url,
             )
             db.add(j)
             journal_rows.append(j)

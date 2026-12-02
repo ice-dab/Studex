@@ -66,7 +66,30 @@ class SearchResponse(BaseModel):
 
 
 class CredibilityRequest(Paper):
-    pass
+    # W13 F3: optional user weight sliders + recency preference (validated).
+    weights: dict[str, int] | None = None
+    recency_preference: str = "neutral"
+
+    @field_validator("weights")
+    @classmethod
+    def _weights(cls, v: dict | None) -> dict | None:
+        if v is None:
+            return v
+        from .scoring import normalize_weights
+
+        try:
+            normalize_weights(v)
+        except ValueError as e:
+            raise ValueError(str(e))
+        return v
+
+    @field_validator("recency_preference")
+    @classmethod
+    def _recency(cls, v: str) -> str:
+        v = (v or "neutral").strip().lower()
+        if v not in ("recent", "older", "neutral"):
+            raise ValueError("recency_preference must be recent, older or neutral")
+        return v
 
 
 class HealthResponse(BaseModel):
@@ -168,6 +191,14 @@ class JournalOut(BaseModel):
     journal: str | None
     credibility_rubric: dict | None
     prisma_stage: str
+    # W13 F3: explainable score persistence
+    score_breakdown: dict | None = None
+    score_tier: str | None = None
+    hidden: bool = False
+    # W13 F2: discovery fields
+    doc_type: str | None = None
+    language: str | None = None
+    oa_url: str | None = None
 
 
 class PrismaOut(BaseModel):
