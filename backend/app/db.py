@@ -19,6 +19,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     create_engine,
+    inspect as sa_inspect,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
@@ -230,6 +231,7 @@ class Workspace(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), index=True)
     name: Mapped[str] = mapped_column(Text, default="")
+    type: Mapped[str | None] = mapped_column(Text, nullable=True)  # W9-B1 eyebrow kartu: "Thesis"|"Coursework"|...
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
 
@@ -240,6 +242,9 @@ class Project(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     workspace_id: Mapped[str] = mapped_column(String(32), ForeignKey("workspaces.id"), index=True)
     name: Mapped[str] = mapped_column(Text, default="")
+    purpose: Mapped[str | None] = mapped_column(Text, nullable=True)  # W9-B1 satu baris kenapa proyek ada
+    status: Mapped[str | None] = mapped_column(String(32), nullable=True)  # W9-B1 verified|completed|in_review|needs_check|draft
+    last_opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # W9-B1 sort Recent research
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
 
@@ -298,6 +303,36 @@ engine = create_engine(DATABASE_URL, **_engine_kwargs(DATABASE_URL))
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 
+# W9-B1: create_all tidak membuat kolom untuk tabel yang sudah ada (deploy
+# SQLite/Postgres lama) — tambahkan kolom baru via ALTER idempoten.
+_COLUMN_ADDITIONS = [
+    ("workspaces", "type", "TEXT"),
+    ("projects", "purpose", "TEXT"),
+    ("projects", "status", "VARCHAR(32)"),
+    ("projects", "last_opened_at", "TIMESTAMP"),
+]
+
+
+def _ensure_columns() -> None:
+    insp = sa_inspect(engine)
+    for table, column, ddl_type in _COLUMN_ADDITIONS:
+        if table not in insp.get_table_names():
+            continue
+        existing = {c["name"] for c in insp.get_columns(table)}
+        if column in existing:
+            continue
+        # SQLite tidak bisa ADD COLUMN dengan non-constant default — kolom baru
+        # nullable tanpa default (aman juga untuk Postgres).
+        with engine.begin() as conn:
+            conn.exec_driver_sql(f'ALTER TABLE {table} ADD COLUMN {column} {ddl_type}')
+
+
 def init_db() -> None:
-    """create_all on startup — no migrations framework (per lead decision)."""
+    """create_all on startup — no migrations framework (per lead decision).
+
+    W9-B1: lalu ALTER TABLE ADD COLUMN idempoten untuk kolom wave9
+    (workspaces.type, projects.purpose/status/last_opened_at) — create_all
+    tidak menyentuh tabel yang sudah ada.
+    """
     Base.metadata.create_all(engine)
+    _ensure_columns()

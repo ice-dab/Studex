@@ -24,6 +24,7 @@ from .db import (
     User,
     Workspace,
     WorkspaceFile,
+    _utcnow,
 )
 from .deps import current_user
 from .research_assistant import ask_question, doc_chunks
@@ -60,6 +61,63 @@ class AskScopedRequest(BaseModel):
     session_id: str | None = Field(default=None, max_length=64)
 
 
+# ---- W9-B1: dashboard metadata (opsional pada PATCH) ----
+
+PROJECT_STATUSES = ("verified", "completed", "in_review", "needs_check", "draft")
+
+
+class WorkspacePatchRequest(BaseModel):
+    """PATCH /api/workspaces/{wid}: name opsional (wave7) + type opsional (W9-B1)."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    type: str | None = Field(default=None, max_length=64)
+
+    @field_validator("name")
+    @classmethod
+    def _name_not_blank(cls, v: str | None) -> str | None:
+        if v is not None:
+            v = v.strip()
+            if not v:
+                raise ValueError("name must contain non-whitespace characters")
+        return v
+
+    @field_validator("type")
+    @classmethod
+    def _type_trim(cls, v: str | None) -> str | None:
+        v = (v or "").strip()
+        return v or None
+
+
+class ProjectPatchRequest(BaseModel):
+    """PATCH .../projects/{pid}: name opsional (wave7) + purpose/status opsional (W9-B1)."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    purpose: str | None = Field(default=None, max_length=200)
+    status: str | None = Field(default=None, max_length=32)
+
+    @field_validator("name")
+    @classmethod
+    def _name_not_blank(cls, v: str | None) -> str | None:
+        if v is not None:
+            v = v.strip()
+            if not v:
+                raise ValueError("name must contain non-whitespace characters")
+        return v
+
+    @field_validator("purpose")
+    @classmethod
+    def _purpose_trim(cls, v: str | None) -> str | None:
+        v = (v or "").strip()
+        return v or None
+
+    @field_validator("status")
+    @classmethod
+    def _status_enum(cls, v: str | None) -> str | None:
+        if v is not None and v not in PROJECT_STATUSES:
+            raise ValueError(f"status must be one of {list(PROJECT_STATUSES)}")
+        return v
+
+
 # ---- ownership helpers ----
 
 
@@ -79,14 +137,18 @@ def _owned_project(db: OrmSession, user: User, wid: str, pid: str) -> Project:
 
 
 def _ws_out(ws: Workspace, project_count: int) -> dict[str, Any]:
-    return {"id": ws.id, "name": ws.name,
+    return {"id": ws.id, "name": ws.name, "type": ws.type,
+            "project_count": project_count,
             "created_at": ws.created_at.isoformat() if ws.created_at else None,
-            "project_count": project_count}
+            "updated_at": ws.updated_at.isoformat() if ws.updated_at else None}
 
 
 def _proj_out(p: Project, document_count: int, session_count: int) -> dict[str, Any]:
     return {"id": p.id, "name": p.name,
+            "purpose": p.purpose, "status": p.status,
+            "last_opened_at": p.last_opened_at.isoformat() if p.last_opened_at else None,
             "created_at": p.created_at.isoformat() if p.created_at else None,
+            "updated_at": p.updated_at.isoformat() if p.updated_at else None,
             "document_count": document_count, "ask_session_count": session_count}
 
 
@@ -138,11 +200,14 @@ def create_workspace(req: NameRequest, user: User = Depends(current_user)) -> di
 
 
 @router.patch("/workspaces/{wid}")
-def rename_workspace(wid: str, req: NameRequest, user: User = Depends(current_user)) -> dict:
+def patch_workspace(wid: str, req: WorkspacePatchRequest, user: User = Depends(current_user)) -> dict:
     db = _db()
     try:
         ws = _owned_workspace(db, user, wid)
-        ws.name = req.name.strip()[:200]
+        if req.name is not None:
+            ws.name = req.name.strip()[:200]
+        if "type" in req.model_fields_set:  # blank sudah None via validator
+            ws.type = req.type[:64] if req.type is not None else None
         db.commit()
         count = db.scalar(select(func.count()).select_from(Project)
                           .where(Project.workspace_id == wid)) or 0
@@ -185,11 +250,16 @@ def create_project(wid: str, req: NameRequest, user: User = Depends(current_user
 
 
 @router.patch("/workspaces/{wid}/projects/{pid}")
-def rename_project(wid: str, pid: str, req: NameRequest, user: User = Depends(current_user)) -> dict:
+def patch_project(wid: str, pid: str, req: ProjectPatchRequest, user: User = Depends(current_user)) -> dict:
     db = _db()
     try:
         p = _owned_project(db, user, wid, pid)
-        p.name = req.name.strip()[:200]
+        if req.name is not None:
+            p.name = req.name.strip()[:200]
+        if "purpose" in req.model_fields_set:  # blank sudah None via validator
+            p.purpose = req.purpose[:200] if req.purpose is not None else None
+        if "status" in req.model_fields_set:
+            p.status = req.status
         db.commit()
         docs, sess = _proj_counts(db, pid)
         return _proj_out(p, docs, sess)
@@ -222,6 +292,10 @@ def project_detail(wid: str, pid: str, user: User = Depends(current_user)) -> di
     db = _db()
     try:
         p = _owned_project(db, user, wid, pid)
+        # W9-B1: touch last_opened_at saat pemilik membuka proyek (Recent research)
+        p.last_opened_at = _utcnow()
+        db.commit()
+        db.refresh(p)
         docs, sess = _proj_counts(db, pid)
         rows = db.execute(
             select(WorkspaceFile, Document.created_at)
@@ -304,6 +378,62 @@ def detach_document(wid: str, pid: str, file_id: str, user: User = Depends(curre
                 db.delete(row)
         db.commit()
         return {"ok": True, "purged": purge}
+    finally:
+        db.close()
+
+
+# ---- W9-B1: dashboard data (docs/DASHBOARD-SPEC.md §10) ----
+
+
+@router.get("/dashboard")
+def dashboard(user: User = Depends(current_user)) -> dict:
+    """Data untuk layar dashboard utama. Kontrak bentuk JSON TERKUNCI untuk
+    frontend wave9 — perubahan bentuk wajib koordinasi ulang ke lead.
+
+    - workspaces: SEMUA milik user, sort updated_at DESC (frontend slice 3/2).
+    - recent_projects: semua proyek milik user lintas workspace, sort
+      last_opened_at DESC NULLS LAST, 5 teratas. Jika BELUM ada satu pun
+      proyek dengan last_opened_at (pengguna baru), fallback sort
+      updated_at DESC supaya daftar tidak selalu kosong.
+    """
+    db = _db()
+    try:
+        workspaces = db.scalars(select(Workspace).where(Workspace.user_id == user.id)
+                                .order_by(Workspace.updated_at.desc())).all()
+        counts = {
+            wid: db.scalar(select(func.count()).select_from(Project)
+                           .where(Project.workspace_id == wid)) or 0
+            for wid in (w.id for w in workspaces)
+        }
+        ws_out = [_ws_out(w, counts[w.id]) for w in workspaces]
+
+        has_opened = db.scalar(select(func.count()).select_from(Project)
+                               .join(Workspace, Workspace.id == Project.workspace_id)
+                               .where(Workspace.user_id == user.id,
+                                      Project.last_opened_at.isnot(None))) or 0
+        # NULLS LAST: NULL ditaruh di bawah saat DESC (SQLite default NULLS first).
+        order = (Project.last_opened_at.desc().nulls_last() if has_opened
+                 else Project.updated_at.desc())
+        rows = db.execute(
+            select(Project, Workspace.name)
+            .join(Workspace, Workspace.id == Project.workspace_id)
+            .where(Workspace.user_id == user.id)
+            .order_by(order)
+            .limit(5)
+        ).all()
+        rp_out = [
+            {"id": p.id, "workspace_id": p.workspace_id, "workspace_name": ws_name,
+             "name": p.name, "purpose": p.purpose, "status": p.status,
+             "created_at": p.created_at.isoformat() if p.created_at else None,
+             "updated_at": p.updated_at.isoformat() if p.updated_at else None,
+             "last_opened_at": p.last_opened_at.isoformat() if p.last_opened_at else None}
+            for p, ws_name in rows
+        ]
+        return {
+            "user": {"user_id": user.id, "email": user.email, "name": user.name},
+            "workspaces": ws_out,
+            "recent_projects": rp_out,
+        }
     finally:
         db.close()
 
