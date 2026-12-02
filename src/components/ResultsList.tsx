@@ -14,9 +14,9 @@ import { ApiError, getProjects, getWorkspaces, savePaperToProject } from "@/lib/
 import type { WsProject } from "@/lib/workspace";
 
 const TIER_STYLE: Record<Tier, string> = {
-  High: "border-good/40 bg-goodsoft text-good",
-  Medium: "border-warn/40 bg-warnsoft text-warn",
-  Low: "border-bad/40 bg-badsoft text-bad",
+  High: "v2-badge-ok",
+  Medium: "v2-badge-warn",
+  Low: "v2-badge-bad",
 };
 
 const COMPONENT_KEY: Record<string, string> = {
@@ -43,23 +43,23 @@ function paperText(j: TopicJournal): string {
 function WhyScore({ j }: { j: TopicJournal }) {
   const { t } = useLang();
   const sb = j.score_breakdown;
-  if (!sb) return <p className="text-sm text-ink/70">{t("res.whyNone")}</p>;
+  if (!sb) return <p className="v2-body">{t("res.whyNone")}</p>;
   return (
     <div className="flex flex-col gap-3 text-sm">
-      {isRetracted(j) && <p className="font-semibold text-bad">{t("res.whyRetracted")}</p>}
+      {isRetracted(j) && <p className="font-semibold text-[var(--bad-fg)]">{t("res.whyRetracted")}</p>}
       <ul className="flex flex-col gap-3">
         {sb.breakdown.map((c) => (
           <li key={c.name} className="flex flex-col gap-1">
             <div className="flex items-baseline justify-between gap-2">
               <span className="font-medium">{COMPONENT_KEY[c.name] ? t(COMPONENT_KEY[c.name]) : c.name}</span>
-              <span className="font-mono text-xs text-ink/70">
+              <span className="v2-meta">
                 {Math.round((c.points * c.weight) / 100)} / {c.weight}
               </span>
             </div>
-            <div className="h-1 w-full bg-ink/10" role="presentation">
-              <div className="h-1 bg-teal" style={{ width: `${Math.max(0, Math.min(100, c.points))}%` }} />
+            <div className="h-1 w-full bg-[var(--line-soft)]" role="presentation">
+              <div className="h-1 bg-[var(--accent)]" style={{ width: `${Math.max(0, Math.min(100, c.points))}%` }} />
             </div>
-            <ul className="list-disc pl-5 text-xs text-ink/70">
+            <ul className="v2-meta list-disc pl-5">
               {c.reasons.map((r, i) => <li key={i}>{r}</li>)}
             </ul>
           </li>
@@ -178,27 +178,27 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
   const allOnPage = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
   const selIds = Array.from(selected).filter((id) => byId.has(id));
 
-  const sel = "field-input !min-h-[40px] !py-1 text-sm";
+  const sel = "v2-input";
 
   return (
     <div className="flex flex-col gap-4">
       {/* Filters */}
       <form
-        className="grid grid-cols-2 gap-3 border border-ink/10 bg-white p-4 md:grid-cols-4 xl:grid-cols-7"
+        className="v2-card grid grid-cols-2 gap-3 p-4 md:grid-cols-4 xl:grid-cols-7"
         aria-label={t("res.filters")}
         onSubmit={(e) => e.preventDefault()}
       >
-        <label className="field-label">
+        <label className="v2-label">
           {t("res.yearFrom")}
           <input type="number" inputMode="numeric" className={sel} value={filters.yearMin ?? ""}
             onChange={(e) => setF({ yearMin: e.target.value ? Number(e.target.value) : null })} />
         </label>
-        <label className="field-label">
+        <label className="v2-label">
           {t("res.yearTo")}
           <input type="number" inputMode="numeric" className={sel} value={filters.yearMax ?? ""}
             onChange={(e) => setF({ yearMax: e.target.value ? Number(e.target.value) : null })} />
         </label>
-        <label className="field-label">
+        <label className="v2-label">
           {t("res.tier")}
           <select className={sel} value={filters.tier} onChange={(e) => setF({ tier: e.target.value as Filters["tier"] })}>
             <option value="">{t("res.all")}</option>
@@ -207,14 +207,14 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
             <option value="Low">{t("res.tier.Low")}</option>
           </select>
         </label>
-        <label className="field-label">
+        <label className="v2-label">
           {t("res.docType")}
           <select className={sel} value={filters.docType} onChange={(e) => setF({ docType: e.target.value })}>
             <option value="">{t("res.all")}</option>
             {docTypes.map((d) => <option key={d} value={d}>{d}</option>)}
           </select>
         </label>
-        <label className="field-label">
+        <label className="v2-label">
           {t("res.language")}
           <select className={sel} value={filters.language} onChange={(e) => setF({ language: e.target.value })}>
             <option value="">{t("res.all")}</option>
@@ -236,11 +236,11 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
       </form>
 
       {/* Toolbar: count, page size, bulk */}
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-        <p role="status" aria-live="polite" className="text-ink/70">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p role="status" aria-live="polite" className="v2-meta">
           {fmt(t("res.count"), { n: filtered.length, total: pool.length })} · {t("res.sortedBy")}
         </p>
-        <label className="flex items-center gap-2">
+        <label className="v2-label !flex-row !items-center">
           {t("res.pageSize")}
           <select className={sel} value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(1); }}>
             {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
@@ -248,7 +248,7 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
         </label>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 border border-ink/10 bg-white px-4 py-2 text-sm">
+      <div className="v2-card flex flex-wrap items-center gap-3 px-4 py-2 text-[14px]">
         <label className="flex min-h-[40px] items-center gap-2">
           <input
             type="checkbox"
@@ -263,16 +263,16 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
           />
           {t("res.selectPage")}
         </label>
-        <span className="text-ink/70">{fmt(t("res.selected"), { n: selIds.length })}</span>
-        <button type="button" className="btn-secondary !min-h-[40px]" disabled={selIds.length === 0}
+        <span className="v2-meta">{fmt(t("res.selected"), { n: selIds.length })}</span>
+        <button type="button" className="v2-btn-secondary" disabled={selIds.length === 0}
           onClick={() => { setNotice(null); setPickTarget(selIds); }}>
           {t("res.bulkAdd")}
         </button>
-        <button type="button" className="btn-secondary !min-h-[40px]" disabled={selIds.length === 0}
+        <button type="button" className="v2-btn-secondary" disabled={selIds.length === 0}
           onClick={() => copy(selIds.map((id) => citeApa(byId.get(id)!)).join("\n\n"), fmt(t("res.copied"), { n: selIds.length }))}>
           {t("res.bulkCite")}
         </button>
-        <button type="button" className="btn-secondary !min-h-[40px]" disabled={selIds.length === 0}
+        <button type="button" className="v2-btn-secondary" disabled={selIds.length === 0}
           onClick={() => setSelected(new Set())}>
           {t("res.clear")}
         </button>
@@ -281,32 +281,32 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
       {notice && (
         <p
           role={notice.tone === "bad" ? "alert" : "status"}
-          className={`border px-4 py-3 text-sm ${notice.tone === "bad" ? "border-bad/40 bg-badsoft text-bad" : "border-teal/40 bg-teal-soft text-teal-hover"}`}
+          className={`px-4 py-3 text-[14px] ${notice.tone === "bad" ? "v2-error" : "v2-ok"}`}
         >
           {notice.text}
         </p>
       )}
 
       {pickTarget && (
-        <div role="group" aria-label={t("res.pickProject")} className="border border-ink/20 bg-white p-4 text-sm">
+        <div role="group" aria-label={t("res.pickProject")} className="v2-card p-4 text-[14px]">
           <div className="mb-2 flex items-center justify-between">
-            <h3 className="font-semibold">{fmt(t("res.pickProjectN"), { n: pickTarget.length })}</h3>
-            <button type="button" className="text-ink/70 underline" onClick={() => setPickTarget(null)}>{t("res.cancel")}</button>
+            <h3 className="v2-h3 !text-[18px]">{fmt(t("res.pickProjectN"), { n: pickTarget.length })}</h3>
+            <button type="button" className="v2-link min-h-[44px]" onClick={() => setPickTarget(null)}>{t("res.cancel")}</button>
           </div>
           {projects === null ? (
             <p role="status">{t("common.loading")}</p>
           ) : projects.length === 0 ? (
-            <p className="text-ink/70">
+            <p className="v2-body">
               {t("res.noProjects")}{" "}
-              <Link href="/workspace" className="font-medium text-teal-hover hover:underline">{t("res.createInWorkspace")}</Link>
+              <Link href="/workspace" className="v2-link">{t("res.createInWorkspace")}</Link>
             </p>
           ) : (
             <ul className="flex flex-col gap-1">
               {projects.map((p) => (
                 <li key={p.id}>
                   <button type="button" disabled={saving} onClick={() => void saveTo(p)}
-                    className="min-h-[44px] w-full px-2 py-1.5 text-left hover:bg-teal-soft disabled:opacity-50">
-                    {p.name} <span className="text-xs text-ink/60">({p.wname})</span>
+                    className="min-h-[44px] w-full rounded-[6px] px-2 py-1.5 text-left transition-colors hover:bg-[var(--hover)] disabled:opacity-50">
+                    {p.name} <span className="v2-meta">({p.wname})</span>
                   </button>
                 </li>
               ))}
@@ -318,7 +318,7 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
 
       {/* Cards */}
       {paged.items.length === 0 ? (
-        <p className="border border-ink/10 bg-white p-4 text-sm text-ink/70">{t("res.empty")}</p>
+        <p className="v2-empty p-6 v2-body">{t("res.empty")}</p>
       ) : (
         <ol className="flex flex-col gap-3">
           {paged.items.map((j) => {
@@ -328,55 +328,55 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
             const panelId = `why-${j.id}`;
             return (
               <li key={j.id} id={`journal-${j.id}`}
-                className={`flex gap-3 border bg-white p-4 ${retracted ? "border-bad/40" : "border-ink/10"}`}>
-                <input type="checkbox" className="mt-1.5 h-4 w-4 shrink-0" checked={selected.has(j.id)}
+                className={`v2-card flex gap-3 p-5 ${retracted ? "!border-[var(--bad-border)]" : ""}`}>
+                <input type="checkbox" className="v2-check mt-1" checked={selected.has(j.id)}
                   onChange={() => toggle(j.id)} aria-label={fmt(t("res.select"), { title: j.title })} />
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <h3 className={`min-w-0 break-words font-serif text-base font-semibold ${retracted ? "line-through decoration-bad/60" : ""}`}>
+                    <h3 className={`min-w-0 break-words font-[family-name:var(--font-serif-v2)] text-[20px] font-normal leading-[1.25] ${retracted ? "line-through decoration-[var(--bad-fg)]" : ""}`}>
                       {j.source_url ? (
-                        <a href={j.source_url} target="_blank" rel="noopener noreferrer" className="hover:underline">{j.title}</a>
+                        <a href={j.source_url} target="_blank" rel="noopener noreferrer" className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">{j.title}</a>
                       ) : j.title}
                     </h3>
                     <div className="flex flex-wrap items-center gap-2">
                       {retracted && (
-                        <span className="rounded bg-bad px-2 py-1 text-xs font-bold text-white">{t("paper.retracted")}</span>
+                        <span className="v2-badge v2-badge-bad">{t("paper.retracted")}</span>
                       )}
-                      <span className={`inline-flex items-center rounded border px-2 py-1 text-xs font-semibold ${TIER_STYLE[tier]}`}>
-                        {t(`res.tier.${tier}`)} · <span className="ml-1 font-mono">{scoreOf(j)}</span>
+                      <span className={`v2-badge ${TIER_STYLE[tier]}`}>
+                        {t(`res.tier.${tier}`)} · {scoreOf(j)}
                       </span>
                     </div>
                   </div>
-                  <p className="text-sm text-ink/70">
+                  <p className="v2-meta">
                     {j.authors.slice(0, 4).join(", ")}{j.authors.length > 4 ? " et al." : ""}
                     {j.journal ? ` · ${j.journal}` : ""} · {j.year ?? "—"} · {j.citation_count} {t("paper.citations")}
                     {j.doc_type ? ` · ${j.doc_type}` : ""}
                   </p>
-                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <div className="flex flex-wrap items-center gap-2 text-[14px]">
                     {oa ? (
                       <a href={oa} target="_blank" rel="noopener noreferrer"
-                        className="inline-flex min-h-[40px] items-center border border-teal/40 px-3 font-medium text-teal-hover hover:bg-teal-soft">
+                        className="v2-btn-secondary !border-[var(--accent)] !text-[var(--accent)]">
                         {t("res.oaPdf")}
                       </a>
                     ) : (
-                      <span className="text-xs text-ink/60">{t("res.noOa")}</span>
+                      <span className="v2-meta">{t("res.noOa")}</span>
                     )}
-                    <button type="button" className="btn-secondary !min-h-[40px]"
+                    <button type="button" className="v2-btn-secondary"
                       onClick={() => { setNotice(null); setPickTarget([j.id]); }}>
                       {t("res.addLibrary")}
                     </button>
-                    <button type="button" className="btn-secondary !min-h-[40px]"
+                    <button type="button" className="v2-btn-secondary"
                       onClick={() => copy(citeApa(j), t("res.copied1"))}>
                       {t("res.cite")}
                     </button>
-                    <button type="button" className="min-h-[40px] px-2 font-medium text-teal-hover underline"
+                    <button type="button" className="v2-link min-h-[44px] px-2 underline"
                       aria-expanded={open === j.id} aria-controls={panelId}
                       onClick={() => setOpen(open === j.id ? null : j.id)}>
                       {t("res.why")}
                     </button>
                   </div>
                   {open === j.id && (
-                    <div id={panelId} role="region" aria-label={t("res.why")} className="border-t border-ink/10 pt-3">
+                    <div id={panelId} role="region" aria-label={t("res.why")} className="border-t border-[var(--line-soft)] pt-3">
                       <WhyScore j={j} />
                     </div>
                   )}
@@ -389,12 +389,12 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
 
       {/* Pagination */}
       {paged.pages > 1 && (
-        <nav aria-label={t("res.pagination")} className="flex items-center justify-between gap-3 text-sm">
-          <button type="button" className="btn-secondary" disabled={paged.page <= 1} onClick={() => setPage(paged.page - 1)}>
+        <nav aria-label={t("res.pagination")} className="flex items-center justify-between gap-3 text-[14px]">
+          <button type="button" className="v2-btn-secondary" disabled={paged.page <= 1} onClick={() => setPage(paged.page - 1)}>
             {t("res.prev")}
           </button>
-          <span>{fmt(t("res.pageOf"), { p: paged.page, n: paged.pages })}</span>
-          <button type="button" className="btn-secondary" disabled={paged.page >= paged.pages} onClick={() => setPage(paged.page + 1)}>
+          <span className="v2-meta">{fmt(t("res.pageOf"), { p: paged.page, n: paged.pages })}</span>
+          <button type="button" className="v2-btn-secondary" disabled={paged.page >= paged.pages} onClick={() => setPage(paged.page + 1)}>
             {t("res.next")}
           </button>
         </nav>

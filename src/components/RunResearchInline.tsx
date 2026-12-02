@@ -28,7 +28,7 @@ export function RunResearchInline({ topicId, onDone }: { topicId: string; onDone
   };
 
   return (
-    <button onClick={run} disabled={busy} className="btn-primary w-fit">
+    <button onClick={run} disabled={busy} aria-busy={busy} className="v2-btn w-fit">
       {busy ? t("res.running") : t("res.start")}
     </button>
   );
