@@ -122,6 +122,8 @@ class TopicJournal(Base):
     doc_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
     language: Mapped[str | None] = mapped_column(String(16), nullable=True)
     oa_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # W14 F5: abstract text (sources fetch it; never scraped from paywalls)
+    abstract: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     topic: Mapped[ResearchTopic] = relationship(back_populates="journals")
 
@@ -305,6 +307,33 @@ class AskResult(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
+class PaperAICache(Base):
+    """W14 F5: cached per-paper AI analysis (library = a workspace_file row
+    with source='search_saved'). key = paper_file_id; refreshed only on
+    demand. payload JSON always carries mode ('ilmu'|'extractive')."""
+
+    __tablename__ = "paper_ai_cache"
+
+    paper_file_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(32), ForeignKey("workspaces.id"), index=True)
+    mode: Mapped[str] = mapped_column(String(16), default="extractive")
+    result: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class DOIRefCheck(Base):
+    """W14 F7: reference existence check (Crossref), cached per DOI+style."""
+
+    __tablename__ = "doi_ref_checks"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    doi: Mapped[str] = mapped_column(String(512), index=True, nullable=False)
+    exists: Mapped[bool] = mapped_column(Boolean, default=False)
+    title: Mapped[str | None] = mapped_column(Text, nullable=True)  # real title from Crossref
+    status: Mapped[str] = mapped_column(String(16), default="unknown")  # verified|missing|error
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
 def _engine_kwargs(url: str) -> dict:
     if url.startswith("sqlite"):
         # check_same_thread=False: FastAPI may use threads across requests.
@@ -343,6 +372,8 @@ _COLUMN_ADDITIONS = [
     ("topic_journals", "doc_type", "VARCHAR(32)"),
     ("topic_journals", "language", "VARCHAR(16)"),
     ("topic_journals", "oa_url", "TEXT"),
+    # W14 F5: abstract persisted for per-paper AI (nullable, no default)
+    ("topic_journals", "abstract", "TEXT"),
 ]
 
 

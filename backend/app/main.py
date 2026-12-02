@@ -84,6 +84,8 @@ from .matrix import router as matrix_router  # noqa: E402
 from .research_assistant import router as research_router  # noqa: E402
 from .advisor import router as advisor_router  # noqa: E402
 from .projects import router as projects_router  # noqa: E402
+from .paper_ai import router as paper_ai_router  # noqa: E402
+from .synthesis import router as synthesis_router  # noqa: E402
 
 app.include_router(pdfstudio_router)
 app.include_router(chatpdf_router)
@@ -92,6 +94,8 @@ app.include_router(matrix_router)
 app.include_router(research_router)
 app.include_router(advisor_router)
 app.include_router(projects_router)
+app.include_router(paper_ai_router)
+app.include_router(synthesis_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -356,6 +360,8 @@ def _journal_out(j: TopicJournal) -> dict:
         "score_breakdown": j.score_breakdown, "score_tier": j.score_tier,
         # W13 F2: discovery fields
         "doc_type": j.doc_type, "language": j.language, "oa_url": j.oa_url,
+        # W14 F5: abstract for per-paper AI
+        "abstract": j.abstract,
         # W13 F3: hidden flag for retracted (frontend toggle)
         "hidden": bool(j.is_retracted),
     }
@@ -484,6 +490,7 @@ async def research_run(topic_id: str, user: User = Depends(current_user)) -> dic
                 prisma_stage=stage,
                 score_breakdown=v2.model_dump(), score_tier=v2.tier,
                 doc_type=paper.doc_type, language=paper.language, oa_url=paper.oa_url,
+                abstract=paper.abstract,
             )
             db.add(j)
             journal_rows.append(j)

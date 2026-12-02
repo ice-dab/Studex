@@ -38,6 +38,8 @@ class Paper(BaseModel):
     expression_of_concern: bool = False
     # W13 F3: explainable score v2 (new shape, old CredibilityResult retained).
     score_v2: dict | None = None
+    # W14 F5: abstract text (metadata from the source API; never paywall scrape)
+    abstract: str | None = None
 
 
 class ScoreBreakdownComponent(BaseModel):

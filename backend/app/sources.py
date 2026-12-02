@@ -124,6 +124,7 @@ async def _fetch_semantic_scholar(query: str, limit: int) -> list[Paper]:
             doc_type=doc_type,
             has_abstract=bool(abstract),
             oa_url=oa_pdf or None,
+            abstract=abstract or None,
         ))
     return out
 
@@ -155,6 +156,27 @@ _OA_TYPE_MAP = {
 
 def _oa_abstract_present(inv: dict | None) -> bool:
     return bool(inv) and len(inv) > 20
+
+
+def _oa_abstract(inv: dict | None) -> str | None:
+    """W14 F5: rebuild abstract text from OpenAlex abstract_inverted_index."""
+    if not inv or len(inv) <= 20:
+        return None
+    try:
+        pos: list[tuple[int, str]] = []
+        for word, idxs in inv.items():
+            for i in idxs:
+                pos.append((int(i), word))
+        pos.sort()
+        return " ".join(w for _, w in pos) or None
+    except Exception:  # noqa: BLE001 — malformed index, degrade to None
+        return None
+
+
+def _clean_jats(abstract: str) -> str:
+    """W14 F5: Crossref abstracts carry JATS XML tags — strip them."""
+    text = re.sub(r"<[^>]+>", " ", abstract or "")
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def _oa_doc_type(t: str | None) -> str | None:
@@ -204,6 +226,7 @@ async def _fetch_openalex(query: str, limit: int) -> list[Paper]:
                     language=(it.get("language") or None),
                     fwci=it.get("fwci"),
                     has_abstract=_oa_abstract_present(it.get("abstract_inverted_index")),
+                    abstract=_oa_abstract(it.get("abstract_inverted_index")),
                     oa_url=oa_info.get("oa_url"),
                     is_doaj=bool(source.get("is_in_doaj")),
                     venue_h_index=source.get("h_index") if isinstance(source.get("h_index"), int) else None,
@@ -257,6 +280,7 @@ async def _fetch_crossref(query: str, limit: int) -> list[Paper]:
             publisher=it.get("publisher") or None,
             doc_type=doc_type,
             has_abstract=bool((it.get("abstract") or "").strip()),
+            abstract=_clean_jats(it.get("abstract") or "") or None,
             language=it.get("language") or None,
         ))
     return out
@@ -342,7 +366,7 @@ def dedup(papers: list[Paper]) -> tuple[list[Paper], int]:
     removed = 0
 
     def _richness(p: Paper) -> int:
-        return sum(1 for f in (p.doi, p.journal, p.publisher, p.doc_type, p.oa_url, p.fwci) if f) \
+        return sum(1 for f in (p.doi, p.journal, p.publisher, p.doc_type, p.oa_url, p.fwci, p.abstract) if f) \
             + (1 if p.has_abstract else 0) + (1 if p.authors else 0)
 
     for p in papers:
@@ -462,6 +486,7 @@ async def citation_chain_expansion(seeds: list[Paper], max_extra: int = 30) -> l
                     language=it.get("language") or None,
                     fwci=it.get("fwci"),
                     has_abstract=_oa_abstract_present(it.get("abstract_inverted_index")),
+                    abstract=_oa_abstract(it.get("abstract_inverted_index")),
                     oa_url=oa_info.get("oa_url"),
                     is_doaj=bool(source.get("is_in_doaj")),
                     venue_h_index=source.get("h_index") if isinstance(source.get("h_index"), int) else None,
