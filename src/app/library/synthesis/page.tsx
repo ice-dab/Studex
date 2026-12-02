@@ -40,7 +40,7 @@ function downloadBlob(content: string, filename: string) {
 type Phase = "idle" | "loading" | "ok" | "error";
 type CmpStyle = "apa7" | "ieee" | "harvard";
 
-const DOI_RE = /10\.\d{4,9}\/[^\s"<>]+/i;
+const DOI_RE = /10\.\d+\/[^\s"<>]+/i;
 const BADGE_TONE = { verified: "ok", missing: "bad", error: "warn" } as const;
 
 export default function SynthesisPage() {
