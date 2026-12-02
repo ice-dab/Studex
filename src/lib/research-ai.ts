@@ -65,3 +65,37 @@ export function postPaperAi(
     body: "{}",
   });
 }
+
+// ---- F6: POST /api/research/advisor/grounded ----
+
+export interface GroundedCitation {
+  n: number;
+  file_id: string;
+  title: string;
+  authors: string | null;
+  year: number | null;
+  venue: string | null;
+  doi: string | null;
+  doi_status: "verified" | "unverified" | null;
+  url: string | null;
+}
+
+export interface GroundedResponse {
+  answer: string;
+  mode: string;
+  citations: GroundedCitation[];
+  offer_search: boolean;
+  language: "en" | "ms";
+  disclaimer: string;
+}
+
+export function postGroundedAdvisor(
+  question: string,
+  language: "en" | "ms",
+): Promise<GroundedResponse> {
+  return request<GroundedResponse>("/api/research/advisor/grounded", {
+    method: "POST",
+    body: JSON.stringify({ question, language }),
+  });
+}
+
