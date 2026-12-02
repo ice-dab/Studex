@@ -1,0 +1,30 @@
+[PASS] 0 setup: signup QA user A via API (backend 8210 live) — qa_f4_8bdd35fd@test.local http=201
+[PASS] 0 setup: signup QA user B via API — qa_f4b_46a02001@test.local http=201
+[PASS] 7 API: upload .exe ditolak (bukan crash) — http=400 detail=Unsupported file type: .exe
+[PASS] 0 setup: upload md + pdf 4 halaman milik A — md_file=cb99b9d1fde84219a452ddea5f139649 pdf_file=3b0c428a3b4443f2819e599fbf625394
+[PASS] 3-API md: ask -> answer + mode + >=1 sitasi — http=200 mode=extractive n_cit=3
+[PASS] 5-API md: grounding — snippet dari konten sumber — snippet='## Siklus Calvin dan fiksasi karbon Pada tahap kedua, enzim rubisco mengikat CO2 ke RuBP dalam siklus Calvin di stroma d'
+[PASS] 5-API md: snippet verbatim dari file sumber — verbatim prefix-80
+[PASS] 6-API pdf: ask -> sitasi page dalam rentang 1..4 — http=200 pages=[4, 1, 2] mode=extractive
+[PASS] 6-API pdf: grounding — snippet = konten halaman 4 — snippet='Page 4: Fotosintesis pada tumbuhan C4 dan CAM Tumbuhan jagung menggunakan jalur C4 yang memisahkan fiksasi CO2 secara sp'
+[PASS] 7-API file milik user lain: 403/404 jelas — http=404 body=b'{"detail":"File not found"}'
+[PASS] 7-API token sampah -> 401 — http=401
+[PASS] 0 setup: dev server QA 3113 (distDir terpisah) ready — http://localhost:3113/login
+[PASS] 2 guard: /tools/research tanpa token -> /login — http://localhost:3113/login
+[PASS] 1 login UI QA user — token_len=64 url=http://localhost:3113/dashboard
+[PASS] 1 nav: /tools/research reachable (heading terlihat) — http://localhost:3113/tools/research
+[PASS] 1 nav authenticated utuh (link /tools/research di AppShell) — anchor ada
+[PASS] 3 E2E md: jawaban + badge mode + >=1 sitasi — badge='extractive mode (no AI)' n_cit=3
+[PASS] 3 E2E md: badge mode valid — extractive mode (no AI)
+[PASS] 5 E2E md: grounding jawaban dari konten sumber — answer='extractive mode (no AI) — top matching segments from the document:\n[1] (page 1, segment 1) "## Siklus Calvin dan fiksasi karbon Pada tahap kedua, enzim rubisco '
+[PASS] 4 E2E klik sitasi -> snippet ter-highlight (mark/expand) — mark='## Siklus Calvin dan fiksasi karbon Pada tahap kedua, enzim rubisco mengikat CO2 ke RuBP dalam siklu' region='Citation 1 snippet'
+[PASS] 6 E2E pdf: sitasi page dalam rentang halaman nyata (1..4) — pages=[4, 1, 2]
+[PASS] 7 E2E file milik user lain: 403/404 (pesan jelas, bukan crash) — http=404 body='{"detail":"File not found"}'
+[PASS] 7 E2E .exe ditolak client-side (error jelas) — Unsupported file type .exe. Allowed: pdf, md, txt, docx.
+[PASS] 7 E2E token sampah -> 401 -> /login — url=http://localhost:3113/login
+[PASS] 4 mobile 390: answer + klik sitasi highlight — /Users/khalisalfaruq/Documents/project_tunedintech.com/Studex/.lead/wave5/shots/f4qa-mobile-390.png
+[PASS] 9 regression /tools/pdf: 1 konversi upload->convert — http://localhost:3113/tools/pdf
+[PASS] verifikasi artefak screenshot (desktop+mobile+citation+error) — /Users/khalisalfaruq/Documents/project_tunedintech.com/Studex/.lead/wave5/shots
+
+SUMMARY: 27/27 PASS
+SHOTS: /Users/khalisalfaruq/Documents/project_tunedintech.com/Studex/.lead/wave5/shots
