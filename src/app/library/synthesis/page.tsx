@@ -258,7 +258,7 @@ export default function SynthesisPage() {
                 </h2>
                 <div className="v2-card px-5 py-4">
                   <p className="whitespace-pre-wrap text-[14px] leading-[1.65] text-[#3F3E38]">
-                    {result.review}
+                    {result.review.replace(/\s*AI-assisted draft - review before use\s*/gi, "\n")}
                   </p>
                   <p className="v2-meta mt-4">{t("w14.f6.aiLabel")}</p>
                 </div>
