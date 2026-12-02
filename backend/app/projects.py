@@ -24,6 +24,7 @@ from .db import (
     User,
     Workspace,
     WorkspaceFile,
+    WorkspacePaper,
     _utcnow,
 )
 from .deps import current_user
@@ -497,6 +498,7 @@ def detach_document(wid: str, pid: str, file_id: str, user: User = Depends(curre
         db.delete(link)
         if purge:
             db.execute(delete(Document).where(Document.file_id == file_id))
+            db.execute(delete(WorkspacePaper).where(WorkspacePaper.file_id == file_id))  # W15: no dangling link
             row = db.get(WorkspaceFile, file_id)
             if row is not None:
                 if row.user_id != user.id:  # paranoia: never purge another user's file

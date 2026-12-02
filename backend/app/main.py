@@ -86,6 +86,7 @@ from .advisor import router as advisor_router  # noqa: E402
 from .projects import router as projects_router  # noqa: E402
 from .paper_ai import router as paper_ai_router  # noqa: E402
 from .synthesis import router as synthesis_router  # noqa: E402
+from .library import router as library_router  # noqa: E402
 
 app.include_router(pdfstudio_router)
 app.include_router(chatpdf_router)
@@ -96,6 +97,7 @@ app.include_router(advisor_router)
 app.include_router(projects_router)
 app.include_router(paper_ai_router)
 app.include_router(synthesis_router)
+app.include_router(library_router)
 
 app.add_middleware(
     CORSMiddleware,

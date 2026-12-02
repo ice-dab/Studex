@@ -134,6 +134,9 @@ diadaptasi ke stack nyata Studex: FastAPI+SQLite+SQLAlchemy+BM25. Tidak ada rewr
   user-level (semua search_saved); spec ideal punya workspace_papers
   terpisah. Upgrade: tabel link workspace_files<->workspaces bila UI
   butuh library per-workspace.
+  **W15 (backend selesai):** tabel `workspace_papers` + POST/GET/DELETE
+  `/api/workspaces/{id}/papers` + `?workspace_id=` di GET `/api/files`
+  (alias `/api/library`). Tanpa filter = perilaku lama. FE belum dipakai.
 - **RAG embeddings (pgvector)** — masih BM25 (keputusan W13 tetap).
 - **Streaming responses advisor** — sync endpoint; SSE ditunda (W13 gap 13).
 - **Advisor threads persist** — /advisor/grounded stateless; AskSession

@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session as OrmSession
 
-from .db import Document as DocumentRow, PdfToolJob, SessionLocal, TopicJournal, User, WorkspaceFile
+from .db import Document as DocumentRow, PdfToolJob, SessionLocal, TopicJournal, User, WorkspaceFile, WorkspacePaper
 from .deps import current_user
 from .models import (
     CleanupResponse,
@@ -99,13 +99,20 @@ def _open_owned_pdf(user: User, file_id: str) -> tuple[WorkspaceFile, "fitz.Docu
 
 
 @router.get("/files", response_model=FilesListResponse)
-def list_files(user: User = Depends(current_user)) -> FilesListResponse:
+@router.get("/library", response_model=FilesListResponse)  # W15 alias: Library page = GET /api/files
+def list_files(user: User = Depends(current_user),
+               workspace_id: str | None = Query(default=None, min_length=1, max_length=64),
+               ) -> FilesListResponse:
+    """No workspace_id: all user files (unchanged). With workspace_id: only
+    files linked via workspace_papers to that owned workspace (else 404)."""
     db = _db()
     try:
-        rows = db.scalars(
-            select(WorkspaceFile).where(WorkspaceFile.user_id == user.id)
-            .order_by(WorkspaceFile.created_at.desc())
-        ).all()
+        q = select(WorkspaceFile).where(WorkspaceFile.user_id == user.id)
+        if workspace_id is not None:
+            from .library import owned_ws, workspace_file_ids
+            owned_ws(db, user.id, workspace_id)
+            q = q.where(WorkspaceFile.id.in_(workspace_file_ids(user.id, workspace_id)))
+        rows = db.scalars(q.order_by(WorkspaceFile.created_at.desc())).all()
         return FilesListResponse(files=[
             FileOut(id=r.id, name=r.name, kind=r.kind, size_bytes=r.size_bytes,
                     source=r.source, paper_id=r.paper_id,
@@ -516,6 +523,7 @@ def cleanup_expired_files(ttl_hours: float | None = None, user_id: str | None = 
             WorkspaceFile.created_at < cutoff,
             WorkspaceFile.source.in_(EPHEMERAL_SOURCES),
             WorkspaceFile.id.not_in(linked),  # wave7: project files are permanent
+            WorkspaceFile.id.not_in(select(WorkspacePaper.file_id)),  # W15: workspace papers too
         )
         if user_id is not None:
             q = q.where(WorkspaceFile.user_id == user_id)

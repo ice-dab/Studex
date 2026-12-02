@@ -281,6 +281,20 @@ class Document(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
+class WorkspacePaper(Base):
+    """W15: link (not copy) a user's Library file to one workspace. Library
+    stays user-level; this only scopes the view. Additive table (create_all)."""
+
+    __tablename__ = "workspace_papers"
+    __table_args__ = (UniqueConstraint("workspace_id", "file_id", name="uq_workspace_papers_ws_file"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(String(32), ForeignKey("workspaces.id"), index=True)
+    file_id: Mapped[str] = mapped_column(String(32), ForeignKey("workspace_files.id"), index=True)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
 class AskSession(Base):
     """Persisted Q&A thread. scope_type: 'workspace'|'project'; scope_id =
     workspace or project id (must match the ask endpoint's scope)."""
