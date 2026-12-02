@@ -182,6 +182,34 @@ def test_md_to_pdf_bad_source_kind(client):
     assert r.status_code == 400  # pdf input with pdf target still invalid
 
 
+# ---- md upload + round-trip (hotfix) ----
+
+
+def test_md_upload_then_pdf_roundtrip(client):
+    h = signup(client)
+    r = client.post(
+        "/api/files/upload",
+        files={"file": ("note.md", MD_SAMPLE.encode(), "application/octet-stream")},
+        headers=h,
+    )
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["kind"] == "txt"  # md stored as kind txt for existing txt logic
+    fid = body["file_id"]
+    # ext .md preserved on disk / listing
+    files = client.get("/api/files", headers=h).json()["files"]
+    row = next(f for f in files if f["id"] == fid)
+    assert row["name"].endswith(".md")
+    r = client.post("/api/pdf/convert", json={"file_id": fid, "target": "pdf"}, headers=h)
+    assert r.status_code == 200, r.text
+    out = client.get(r.json()["download_url"], headers=h)
+    assert out.content[:5] == b"%PDF-"
+    doc = fitz.open(stream=out.content, filetype="pdf")
+    text = " ".join(p.get_text() for p in doc)
+    doc.close()
+    assert "Title Here" in text and "zanzibar" in text and "bullet one" in text
+
+
 # ---- cleanup ----
 
 
