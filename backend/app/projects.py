@@ -12,6 +12,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
 
 from .db import (
@@ -248,12 +249,15 @@ def attach_document(wid: str, pid: str, req: AttachRequest, user: User = Depends
     try:
         _owned_project(db, user, wid, pid)
         f = owned_file(db, user.id, req.file_id)  # 404 if not owned
-        dup = db.scalar(select(Document).where(
-            Document.file_id == req.file_id, Document.project_id == pid))
-        if dup is not None:
-            raise HTTPException(status_code=409, detail="File already attached to this project")
+        # W7-02: do NOT trust a pre-check SELECT under concurrency — the
+        # UNIQUE uq_documents_file_project is the source of truth. Insert
+        # directly and translate the IntegrityError into 409 (was: 500 race).
         db.add(Document(file_id=req.file_id, project_id=pid))
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(status_code=409, detail="File already attached to this project")
         return {"file_id": req.file_id, "project_id": pid}
     finally:
         db.close()
