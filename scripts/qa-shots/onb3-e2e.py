@@ -3,7 +3,7 @@ from playwright.sync_api import sync_playwright
 
 CHROME = ("/Users/khalisalfaruq/Library/Caches/ms-playwright/chromium-1234/chrome-mac-arm64/"
           "Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing")
-UI = "http://localhost:3112"
+UI = "http://localhost:3113"
 EMAIL = f"qa_onb3_{uuid.uuid4().hex[:8]}@test.local"
 PW = "Passw0rd!123"
 BACKEND = "http://127.0.0.1:8210"
@@ -45,10 +45,12 @@ with sync_playwright() as p:
 
     # ===== 1. signup UI =====
     page.goto(f"{UI}/signup")
+    page.wait_for_selector(".ax-form")
     page.fill("#ax-signup-name", "QA Onb3")
     page.fill("#ax-signup-email", EMAIL)
-    page.fill("#ax-signup-pw", PW)
-    page.wait_for_function("() => document.getElementById('ax-signup-pw').value.length > 0")
+    page.wait_for_timeout(300)  # hindari race hydration dev-server: onChange harus terpicu
+    page.type("#ax-signup-pw", PW, delay=20)
+    page.wait_for_function("() => !document.getElementById('ax-signup-confirm').disabled")
     page.fill("#ax-signup-confirm", PW)
     page.check(".ax-terms input[type=checkbox]")
     page.click("button.ax-submit-green")
@@ -62,7 +64,7 @@ with sync_playwright() as p:
     next_btn = page.get_by_role("button", name="Next")
     ok("step 0: Next disabled saat field kosong", next_btn.is_disabled(), "canNext=false")
     page.get_by_placeholder("e.g. Computer Science").fill("Computer Science")
-    page.get_by_placeholder("e.g. Faculty of Science").fill("Faculty of Science")
+    page.get_by_placeholder("e.g. Faculty of Engineering").fill("Faculty of Science")
     page.screenshot(path=".lead/wave5/shots/onb3-step0.png")
     next_btn.click()
 
