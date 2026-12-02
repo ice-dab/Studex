@@ -1,7 +1,6 @@
-import { DashboardApp } from "@/components/dashboard-v2/DashboardApp";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Studex — Dashboard v2" };
-
+// Wave 8: dashboard v2 moved to /dashboard; /dashboard2 is a legacy alias.
 export default function Dashboard2Page() {
-  return <DashboardApp />;
+  redirect("/dashboard");
 }

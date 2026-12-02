@@ -16,3 +16,4 @@ build/
 *.egg-info/
 *.tsbuildinfo
 backend/workspace/
+.next-wave8/

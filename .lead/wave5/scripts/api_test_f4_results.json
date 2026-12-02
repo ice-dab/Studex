@@ -1,0 +1,215 @@
+[
+  {
+    "case": "setup accounts",
+    "method": "POST",
+    "endpoint": "/api/auth/signup x2",
+    "status": 201,
+    "body": {
+      "emailA": "qa-2c4af692-a@apitest.local",
+      "emailB": "qa-2c4af692-b@apitest.local"
+    },
+    "latency_s": 0.0,
+    "note": "both accounts created"
+  },
+  {
+    "case": "P1 upload md",
+    "method": "POST",
+    "endpoint": "/api/files/upload",
+    "status": 201,
+    "body": {
+      "file_id": "5a97a48b96d8407bab420b1050e3faf0",
+      "kind": "txt"
+    },
+    "latency_s": 0.0,
+    "note": "user A"
+  },
+  {
+    "case": "P1 ask happy path",
+    "method": "POST",
+    "endpoint": "/api/research/ask",
+    "status": 200,
+    "body": "{'answer': 'extractive mode (no AI) \u2014 top matching segments from the document:\\n[1] (page 1, segment 1) \"## Section 1 QUINOXb marker content for section 1. ZEBRAb methodology paragraph 1 discusses sampling bias and confounders with quantitative effect sizes across 1 cohorts.\"\\n[2] (page 1, segment 2) \"## Section 2 QUINOXc marker content for section 2. ZEBRAc methodology paragraph 2 discusses sampling bias and confounders with quantitative effect sizes across 2 cohorts.\"\\n[3] (page 1, segment 3) \"## Section 3 QUINOXd marker content for section 3. ZEBRAd methodology paragraph 3 discusses sampling bias and confounders with quantitative effect sizes across 3 cohorts.\"', 'mode': 'extractive', 'citations': [{'page': 1, 'snippet': '## Section 1 QUINOXb marker content for section 1. ZEBRAb methodology paragraph 1 discusses sampling bias and confounders with quantitative effect sizes across 1 coh",
+    "latency_s": 0.0,
+    "note": "schema_ok=True mode=extractive n_cit=3"
+  },
+  {
+    "case": "P1 download",
+    "method": "GET",
+    "endpoint": "/api/files/download/{id}",
+    "status": 200,
+    "body": {
+      "bytes": 8824,
+      "ctype": "text/markdown; charset=utf-8"
+    },
+    "latency_s": 0.0,
+    "note": "round-trip"
+  },
+  {
+    "case": "P2 unauth 401",
+    "method": "POST",
+    "endpoint": "/api/research/ask (no token)",
+    "status": 401,
+    "body": {
+      "detail": "Missing bearer token"
+    },
+    "latency_s": 0.0,
+    "note": "no Authorization"
+  },
+  {
+    "case": "P2 file_id sampah",
+    "method": "POST",
+    "endpoint": "/api/research/ask",
+    "status": 404,
+    "body": {
+      "detail": "File not found"
+    },
+    "latency_s": 0.0,
+    "note": "expect 404"
+  },
+  {
+    "case": "P2/P3 file B dari akun A",
+    "method": "POST",
+    "endpoint": "/api/research/ask",
+    "status": 404,
+    "body": {
+      "detail": "File not found"
+    },
+    "latency_s": 0.0,
+    "note": "expect 404; leak_secret=False"
+  },
+  {
+    "case": "P2 question kosong",
+    "method": "POST",
+    "endpoint": "/api/research/ask",
+    "status": 422,
+    "body": {
+      "detail": [
+        {
+          "type": "string_too_short",
+          "loc": [
+            "body",
+            "question"
+          ],
+          "msg": "String should have at least 1 character",
+          "input": "",
+          "ctx": {
+            "min_length": 1
+          }
+        }
+      ]
+    },
+    "latency_s": 0.0,
+    "note": "expect 4xx"
+  },
+  {
+    "case": "P2 question 10k chars",
+    "method": "POST",
+    "endpoint": "/api/research/ask",
+    "status": 422,
+    "body": "{'detail': [{'type': 'string_too_long', 'loc': ['body', 'question'], 'msg': 'String should have at most 2000 characters', 'input': 'qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
+    "latency_s": 0.0,
+    "note": "expect 4xx"
+  },
+  {
+    "case": "P2 upload .exe ditolak",
+    "method": "POST",
+    "endpoint": "/api/files/upload",
+    "status": 400,
+    "body": {
+      "detail": "Unsupported file type: .exe"
+    },
+    "latency_s": 0.0,
+    "note": "expect 400"
+  },
+  {
+    "case": "P2 ask kind image",
+    "method": "POST",
+    "endpoint": "/api/research/ask",
+    "status": 400,
+    "body": {
+      "detail": "File kind not supported for research ask"
+    },
+    "latency_s": 0.0,
+    "note": "expect 400 (kind not supported)"
+  },
+  {
+    "case": "P2 ask file terhapus (uuid valid, tidak ada)",
+    "method": "POST",
+    "endpoint": "/api/research/ask",
+    "status": 404,
+    "body": {
+      "detail": "File not found"
+    },
+    "latency_s": 0.0,
+    "note": "expect 404"
+  },
+  {
+    "case": "P2 cleanup ttl=0 clamp",
+    "method": "POST",
+    "endpoint": "/api/files/cleanup",
+    "status": 200,
+    "body": {
+      "deleted": 0,
+      "ttl_hours": 24.0
+    },
+    "latency_s": 0.0,
+    "note": "audit T1: expect no fresh deletion"
+  },
+  {
+    "case": "P4 ask doc besar",
+    "method": "POST",
+    "endpoint": "/api/research/ask",
+    "status": 200,
+    "body": {
+      "answer_len": 1648,
+      "mode": "extractive",
+      "n_cit": 3,
+      "doc_bytes": 195707
+    },
+    "latency_s": 0.0,
+    "note": "upload=0.00s ask=0.03s (<30s)"
+  },
+  {
+    "case": "P6 20 ask beruntun",
+    "method": "POST",
+    "endpoint": "/api/research/ask x20",
+    "status": 200,
+    "body": {
+      "codes": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ]
+    },
+    "latency_s": 0.0,
+    "note": "total=0.7s avg=0.03s"
+  },
+  {
+    "case": "P5 GET ask (method check)",
+    "method": "GET",
+    "endpoint": "/api/research/ask",
+    "status": 405,
+    "body": {
+      "detail": "Method Not Allowed"
+    },
+    "latency_s": 0.0,
+    "note": "405 expected"
+  }
+]

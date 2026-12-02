@@ -13,7 +13,7 @@ export function Header() {
   // Landing (/, /landing) renders its own marketing header; hide the app chrome there.
   const isLanding = pathname === "/" || pathname === "/landing";
   // dashboard-v2 renders its own full-bleed shell (sidebar + topbar); no app chrome.
-  const isDashboardV2 = pathname === "/dashboard2";
+  const isDashboardV2 = pathname === "/dashboard" || pathname === "/dashboard2";
 
   // Sliding auth panel takes over the whole viewport; no app chrome.
   const isAuth = pathname === "/login" || pathname === "/signup";

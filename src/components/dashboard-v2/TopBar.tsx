@@ -7,7 +7,7 @@
 
 import { V2Icon } from "./icons";
 
-export function TopBar({ lang, onLang, onMenu }: { lang: "en" | "bm"; onLang: () => void; onMenu: () => void }) {
+export function TopBar({ lang, onLang, onMenu, userInitial = "··" }: { lang: "en" | "bm"; onLang: () => void; onMenu: () => void; userInitial?: string }) {
   return (
     <header className="flex min-h-[56px] items-center gap-2 border-b border-[#E2E0D8] bg-[#F8F7F2] px-5 py-2 sm:px-7 lg:pl-[66px] lg:pr-16">
       <button
@@ -45,7 +45,7 @@ export function TopBar({ lang, onLang, onMenu }: { lang: "en" | "bm"; onLang: ()
           <span className="mx-0.5 text-[#8E8D86]">/</span>
           <span className={lang === "bm" ? "font-semibold text-[#0A6847]" : "text-[#8E8D86]"}>BM</span>
         </button>
-        <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0A6847] font-mono text-[10px] font-medium text-[#F8F7F2]">AM</span>
+        <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0A6847] font-mono text-[10px] font-medium text-[#F8F7F2]">{userInitial}</span>
       </div>
     </header>
   );

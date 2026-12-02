@@ -1,0 +1,28 @@
+[PASS] 0 backend QA wave8 (8214, sqlite terpisah) ready — http://127.0.0.1:8214/api/health
+[PASS] 0 signup user throwaway via API — qa_w8_6f72c2e5@test.local http=201
+[PASS] 0 POST /api/profile (user card nyata) — http=200
+[PASS] 0 POST /api/research/start (recent nyata) — http=201 topic=a7213f144d4f41a59d2f23dd7064449f
+[PASS] 0 dev server QA 3116 (distDir terpisah) ready — http://localhost:3116/login
+[PASS] 1 login UI user throwaway — url=http://localhost:3116/dashboard
+[PASS] 2 /dashboard merender DashboardApp v2 — url=http://localhost:3116/dashboard
+[PASS] 2b auth: token invalid -> redirect /login — http://localhost:3116/login
+[PASS] 3 /dashboard2 -> redirect /dashboard — http://localhost:3116/dashboard
+[PASS] 4 Recent research nyata (getHistory recent) — title='W8 Fotosintesis 86f8' link_count=3
+[PASS] 4b kartu recent: status pill tampil — Recent research heading
+[PASS] 5 user card sidebar: research_topic nyata — Fotosintesis dan Klorofil
+[PASS] 5b user card: level/field nyata — undergraduate · Biologi
+[PASS] 6 nav 'Dashboard' — aktif (aria-current) + link /dashboard
+[PASS] 6 nav 'New Research' -> /research/new — landed=/research/new
+[PASS] 6 nav 'Literature Search' (coming-soon in-content) — state coming soon tampil
+[PASS] 6 nav 'My Library' -> /library — landed=/library
+[PASS] 6 nav 'PDF Studio' -> /tools/pdf — landed=/tools/pdf
+[PASS] 6 nav 'Workspace' -> /workspace — landed=/workspace
+[PASS] 6 nav 'Research Assistant' -> /tools/research — landed=/tools/research
+[PASS] 6 nav 'Media Transcriber' -> /transcriber — landed=/transcriber
+[PASS] 6 nav 'History' -> /history — landed=/history
+[PASS] 6 nav 'Settings' -> /settings — landed=/settings
+[PASS] 7 item Dashboard aktif default — aria-current count=1
+[PASS] 8 screenshot 1280 — /Users/khalisalfaruq/Documents/project_tunedintech.com/Studex/.lead/wave8/dash-1280.png
+[PASS] 8b screenshot 390 + drawer — dash-390.png, dash-390-drawer.png
+
+PASS 26 / 26
