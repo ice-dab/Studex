@@ -175,6 +175,12 @@ class WorkspaceFile(Base):
     storage_path: Mapped[str] = mapped_column(Text, default="")
     source: Mapped[str] = mapped_column(String(32), default="upload")
     paper_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # Wave 10: paper source metadata (konvergensi literature -> workspace).
+    paper_title: Mapped[str | None] = mapped_column(Text, nullable=True)
+    paper_authors: Mapped[str | None] = mapped_column(Text, nullable=True)
+    paper_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    paper_venue: Mapped[str | None] = mapped_column(Text, nullable=True)
+    paper_url: Mapped[str | None] = mapped_column(Text, nullable=True)  # metadata only, NEVER fetched (R16)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
@@ -310,6 +316,12 @@ _COLUMN_ADDITIONS = [
     ("projects", "purpose", "TEXT"),
     ("projects", "status", "VARCHAR(32)"),
     ("projects", "last_opened_at", "TIMESTAMP"),
+    # Wave 10: paper source metadata on workspace_files (nullable, no default)
+    ("workspace_files", "paper_title", "TEXT"),
+    ("workspace_files", "paper_authors", "TEXT"),
+    ("workspace_files", "paper_year", "INTEGER"),
+    ("workspace_files", "paper_venue", "TEXT"),
+    ("workspace_files", "paper_url", "TEXT"),
 ]
 
 

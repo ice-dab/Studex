@@ -353,6 +353,79 @@ def project_upload(wid: str, pid: str, file: UploadFile = File(...),
         db.close()
 
 
+# ---- Wave 10: konvergensi literature -> workspace (audit gap G2, cheap cut) ----
+
+PAPER_TEXT_MAX_CHARS = 200_000
+
+
+class PaperDocumentRequest(BaseModel):
+    """Paper dari literature screening disimpan jadi dokumen project.
+
+    konten = text atau abstract (satu wajib non-kosong). url hanya metadata
+    string — TIDAK pernah di-fetch (hindari jalur SSRF baru R16).
+    """
+
+    title: str = Field(min_length=1, max_length=500)
+    abstract: str | None = None  # cap di cek manual (413, bukan 422)
+    text: str | None = None
+    authors: str | None = Field(default=None, max_length=2000)
+    year: int | None = Field(default=None, ge=1500, le=2100)
+    venue: str | None = Field(default=None, max_length=500)
+    url: str | None = Field(default=None, max_length=2000)
+
+
+def _paper_out(row: WorkspaceFile, pid: str) -> dict[str, Any]:
+    return {
+        "file_id": row.id, "project_id": pid, "name": row.name, "kind": row.kind,
+        "size_bytes": row.size_bytes, "source": row.source,
+        "paper": {
+            "title": row.paper_title, "authors": row.paper_authors,
+            "year": row.paper_year, "venue": row.paper_venue, "url": row.paper_url,
+        },
+    }
+
+
+@router.post("/projects/{pid}/documents/from-paper", status_code=201)
+def add_document_from_paper(pid: str, req: PaperDocumentRequest,
+                            user: User = Depends(current_user)) -> dict:
+    # ownership chain project -> workspace -> user (404 konsisten endpoint lain)
+    db = _db()
+    try:
+        p = db.get(Project, pid)
+        if p is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        _owned_project(db, user, p.workspace_id, pid)
+        text = (req.text or "").strip() or (req.abstract or "").strip()
+        if not text:
+            raise HTTPException(status_code=422, detail="text or abstract must be a non-empty string")
+        if len(text) > PAPER_TEXT_MAX_CHARS:
+            raise HTTPException(status_code=413, detail=f"text exceeds {PAPER_TEXT_MAX_CHARS} character limit")
+        row, _ = save_file_handle(
+            user.id, _UploadBytes(text.encode("utf-8"), req.title[:80] + ".txt"),
+            "txt", name=req.title, source="search_saved", db=None)
+        row.paper_title = req.title
+        row.paper_authors = req.authors or None
+        row.paper_year = req.year
+        row.paper_venue = req.venue or None
+        row.paper_url = req.url or None
+        db.add(row)
+        db.add(Document(file_id=row.id, project_id=pid))
+        db.commit()
+        db.refresh(row)
+        return _paper_out(row, pid)
+    finally:
+        db.close()
+
+
+class _UploadBytes:
+    """Duck-type UploadFile: .file = BytesIO, .filename optional."""
+
+    def __init__(self, data: bytes, filename: str = ""):
+        import io
+        self.file = io.BytesIO(data)
+        self.filename = filename
+
+
 @router.delete("/workspaces/{wid}/projects/{pid}/documents/{file_id}")
 def detach_document(wid: str, pid: str, file_id: str, user: User = Depends(current_user),
                     purge: bool = Query(default=False)) -> dict:
