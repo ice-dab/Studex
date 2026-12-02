@@ -41,12 +41,9 @@ export default function OnboardingPage() {
   const set = <K extends keyof ProfileInput>(k: K, v: ProfileInput[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
 
-  const steps = 4;
+  const steps = 3;
   const canNext =
-    (step === 0 && form.field.trim() !== "") ||
-    (step === 1 && form.research_topic.trim() !== "") ||
-    step === 2 ||
-    step === 3;
+    (step === 0 && form.field.trim() !== "") || step === 1 || step === 2;
 
   const finish = async () => {
     setBusy(true);
@@ -103,19 +100,6 @@ export default function OnboardingPage() {
       )}
 
       {step === 1 && (
-        <label className="field-label">
-          {t("onb.topic")}
-          <textarea
-            className="field-input min-h-[88px]"
-            value={form.research_topic}
-            onChange={(e) => set("research_topic", e.target.value)}
-            placeholder={t("onb.topicPlaceholder")}
-            autoFocus
-          />
-        </label>
-      )}
-
-      {step === 2 && (
         <fieldset className="flex flex-col gap-4">
           <legend className="mb-1 text-sm font-medium">{t("onb.level")}</legend>
           <div role="radiogroup" aria-label={t("onb.level")} className="flex flex-col gap-2">
@@ -153,7 +137,7 @@ export default function OnboardingPage() {
         </fieldset>
       )}
 
-      {step === 3 && (
+      {step === 2 && (
         <fieldset className="flex flex-col gap-4">
           <legend className="mb-1 text-sm font-medium">{t("onb.langSources")}</legend>
           <div role="radiogroup" aria-label={t("onb.langSources")} className="flex flex-col gap-2">
