@@ -65,6 +65,58 @@ class AskScopedRequest(BaseModel):
 
 PROJECT_STATUSES = ("verified", "completed", "in_review", "needs_check", "draft")
 
+# W11: enum modal "New workspace" (docs/MODAL-NEW-WORKSPACE-SPEC.md)
+WS_TYPES = ("research_paper", "assignment", "journal", "essay")
+WS_OUTPUT_LANGUAGES = ("en", "ms")
+WS_CITATION_STYLES = ("apa7", "mla9", "chicago", "harvard", "ieee", "vancouver", "other")
+WS_DEFAULTS = {"type": "research_paper", "output_language": "en",
+               "citation_style": "apa7"}
+
+
+class WorkspaceCreateRequest(BaseModel):
+    """POST /api/workspaces: name wajib non-blank; type wajib di kontrak baru
+    tapi request lama {"name"} tetap 201 via default (backward compat)."""
+
+    name: str = Field(min_length=1, max_length=200)
+    type: str = Field(default=WS_DEFAULTS["type"], max_length=32)
+    description: str = Field(default="", max_length=400)
+    output_language: str = Field(default=WS_DEFAULTS["output_language"], max_length=8)
+    citation_style: str = Field(default=WS_DEFAULTS["citation_style"], max_length=16)
+
+    @field_validator("name")
+    @classmethod
+    def _name_not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("name must contain non-whitespace characters")
+        return v
+
+    @field_validator("description")
+    @classmethod
+    def _description_trim(cls, v: str) -> str:
+        return v.strip()
+
+    @field_validator("type")
+    @classmethod
+    def _type_enum(cls, v: str) -> str:
+        if v not in WS_TYPES:
+            raise ValueError(f"type must be one of {list(WS_TYPES)}")
+        return v
+
+    @field_validator("output_language")
+    @classmethod
+    def _output_language_enum(cls, v: str) -> str:
+        if v not in WS_OUTPUT_LANGUAGES:
+            raise ValueError(f"output_language must be one of {list(WS_OUTPUT_LANGUAGES)}")
+        return v
+
+    @field_validator("citation_style")
+    @classmethod
+    def _citation_style_enum(cls, v: str) -> str:
+        if v not in WS_CITATION_STYLES:
+            raise ValueError(f"citation_style must be one of {list(WS_CITATION_STYLES)}")
+        return v
+
 
 class WorkspacePatchRequest(BaseModel):
     """PATCH /api/workspaces/{wid}: name opsional (wave7) + type opsional (W9-B1)."""
@@ -139,6 +191,9 @@ def _owned_project(db: OrmSession, user: User, wid: str, pid: str) -> Project:
 def _ws_out(ws: Workspace, project_count: int) -> dict[str, Any]:
     return {"id": ws.id, "name": ws.name, "type": ws.type,
             "project_count": project_count,
+            "description": ws.description or "",
+            "output_language": ws.output_language or WS_DEFAULTS["output_language"],
+            "citation_style": ws.citation_style or WS_DEFAULTS["citation_style"],
             "created_at": ws.created_at.isoformat() if ws.created_at else None,
             "updated_at": ws.updated_at.isoformat() if ws.updated_at else None}
 
@@ -187,10 +242,13 @@ def list_workspaces(user: User = Depends(current_user)) -> dict:
 
 
 @router.post("/workspaces", status_code=201)
-def create_workspace(req: NameRequest, user: User = Depends(current_user)) -> dict:
+def create_workspace(req: WorkspaceCreateRequest, user: User = Depends(current_user)) -> dict:
     db = _db()
     try:
-        ws = Workspace(user_id=user.id, name=req.name.strip()[:200])
+        ws = Workspace(user_id=user.id, name=req.name.strip()[:200],
+                       type=req.type, description=req.description,
+                       output_language=req.output_language,
+                       citation_style=req.citation_style)
         db.add(ws)
         db.commit()
         db.refresh(ws)

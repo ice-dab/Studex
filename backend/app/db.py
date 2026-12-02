@@ -238,6 +238,10 @@ class Workspace(Base):
     user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), index=True)
     name: Mapped[str] = mapped_column(Text, default="")
     type: Mapped[str | None] = mapped_column(Text, nullable=True)  # W9-B1 eyebrow kartu: "Thesis"|"Coursework"|...
+    # W11: field modal "New workspace" (docs/MODAL-NEW-WORKSPACE-SPEC.md)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    output_language: Mapped[str | None] = mapped_column(String(8), nullable=True)  # en|ms
+    citation_style: Mapped[str | None] = mapped_column(String(16), nullable=True)  # apa7|mla9|...
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
 
@@ -322,6 +326,10 @@ _COLUMN_ADDITIONS = [
     ("workspace_files", "paper_year", "INTEGER"),
     ("workspace_files", "paper_venue", "TEXT"),
     ("workspace_files", "paper_url", "TEXT"),
+    # W11: field modal "New workspace" (nullable, no default)
+    ("workspaces", "description", "TEXT"),
+    ("workspaces", "output_language", "VARCHAR(8)"),
+    ("workspaces", "citation_style", "VARCHAR(16)"),
 ]
 
 
