@@ -6,12 +6,13 @@ import { useCallback, useEffect, useState } from "react";
 import { fmt, useLang } from "@/i18n";
 import { ApiError, getHistory } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { ErrorBlock, PageHead, PageShell, SkeletonRows } from "@/components/v2/PageShell";
 import { StatusPill } from "@/components/StatusPill";
 import { PURPOSE_LABEL } from "@/lib/types";
 import type { HistoryItem } from "@/lib/types";
 
 const SIZES = [25, 50, 100] as const;
+const TH = "v2-eyebrow px-4 py-3 text-left font-normal";
 
 export default function HistoryPage() {
   const { t, lang } = useLang();
@@ -63,76 +64,59 @@ export default function HistoryPage() {
   const dateFmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : "—");
 
   return (
-    <AppShell>
-      <div className="flex flex-col gap-6">
-        <h1 className="font-serif text-2xl font-bold">{t("hist.title")}</h1>
+    <PageShell>
+      <PageHead
+        eyebrow={t("v2.eyebrow.history")}
+        title={t("hist.title")}
+        lead={items && items.length > 0 ? fmt(t("hist.total"), { n: total }) : undefined}
+      />
 
-        {items === null && !error && (
-          <div role="status" aria-busy="true" className="flex flex-col gap-2">
-            {Array.from({ length: 5 }, (_, i) => (
-              <div key={i} className="h-16 rounded border border-ink/10 bg-ink/5" />
-            ))}
-            <span className="sr-only">{t("common.loading")}</span>
-          </div>
-        )}
+      {items === null && !error && <SkeletonRows n={5} label={t("common.loading")} />}
 
-        {error && (
-          <p role="alert" className="rounded border border-bad/40 bg-badsoft px-4 py-3 text-bad">
-            {t("err.generic")}
-          </p>
-        )}
+      {error && <ErrorBlock message={t("err.generic")} onRetry={() => load(page, size)} retryLabel={t("v2.retry")} />}
 
-        {items && items.length === 0 && (
-          <div className="card p-6">
-            <p className="text-sm text-ink/70">{t("hist.empty")}</p>
-            <Link href="/research/new" className="btn-primary mt-4 w-fit">
-              {t("dash.newResearch")}
-            </Link>
-          </div>
-        )}
+      {items && items.length === 0 && (
+        <div className="v2-empty flex flex-col items-start gap-4 p-6">
+          <p className="text-[14px] text-[#3F3E38]">{t("hist.empty")}</p>
+          <Link href="/research/new" className="v2-btn">
+            {t("dash.newResearch")}
+          </Link>
+        </div>
+      )}
 
-        {items && items.length > 0 && (
-          <>
-            <p className="text-sm text-ink/70">{fmt(t("hist.total"), { n: total })}</p>
-            <table className="card w-full overflow-x-auto text-sm">
+      {items && items.length > 0 && (
+        <>
+          <div className="v2-card overflow-x-auto">
+            <table className="w-full min-w-[640px] text-[14px]">
               <caption className="sr-only">{t("hist.title")}</caption>
-              <thead className="border-b border-ink/10">
+              <thead className="border-b border-[#E6E4DA]">
                 <tr>
-                  <th scope="col" className="px-4 py-3">
-                    {t("onb.topic")}
-                  </th>
-                  <th scope="col" className="px-4 py-3">
-                    {t("hist.purpose")}
-                  </th>
-                  <th scope="col" className="px-4 py-3">
-                    {t("dash.status")}
-                  </th>
-                  <th scope="col" className="px-4 py-3">
-                    {t("dash.created")}
-                  </th>
-                  <th scope="col" className="px-4 py-3">
+                  <th scope="col" className={TH}>{t("onb.topic")}</th>
+                  <th scope="col" className={TH}>{t("hist.purpose")}</th>
+                  <th scope="col" className={TH}>{t("dash.status")}</th>
+                  <th scope="col" className={TH}>{t("dash.created")}</th>
+                  <th scope="col" className={TH}>
                     <span className="sr-only">{t("hist.open")}</span>
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="v2-rows">
                 {items.map((item) => (
-                  <tr key={item.id} className="border-b border-ink/10 last:border-0">
-                    <td className="px-4 py-3 font-serif font-semibold">
-                      <Link href={`/research/${item.id}`} className="hover:underline">
+                  <tr key={item.id} className="border-t border-[#E6E4DA] transition-colors duration-[120ms] hover:bg-[#F6F5F0]">
+                    <td className="max-w-[360px] px-4 py-3 font-serif text-[18px] leading-tight">
+                      <Link href={`/research/${item.id}`} className="v2-focus text-[#1A1A18] hover:underline">
                         {item.title || item.derived_query}
                       </Link>
                     </td>
-                    <td className="px-4 py-3">{item.purpose ? PURPOSE_LABEL[item.purpose]?.[lang] ?? item.purpose : "—"}</td>
+                    <td className="px-4 py-3 text-[#3F3E38]">
+                      {item.purpose ? PURPOSE_LABEL[item.purpose]?.[lang] ?? item.purpose : "—"}
+                    </td>
                     <td className="px-4 py-3">
                       <StatusPill status={item.status} />
                     </td>
-                    <td className="px-4 py-3">{dateFmt(item.created_at)}</td>
+                    <td className="v2-meta px-4 py-3">{dateFmt(item.created_at)}</td>
                     <td className="px-4 py-3">
-                      <Link
-                        href={`/research/${item.id}`}
-                        className="inline-flex min-h-[44px] items-center font-medium text-teal-hover hover:underline"
-                      >
+                      <Link href={`/research/${item.id}`} className="v2-link inline-flex min-h-[44px] items-center">
                         {t("hist.open")}
                       </Link>
                     </td>
@@ -140,37 +124,35 @@ export default function HistoryPage() {
                 ))}
               </tbody>
             </table>
+          </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <label className="flex items-center gap-2 text-sm">
-                {t("hist.pageSize")}
-                <select
-                  value={size}
-                  onChange={(e) => changeSize(Number(e.target.value))}
-                  className="min-h-[44px] rounded border border-ink/30 bg-white px-2"
-                >
-                  {SIZES.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <nav aria-label="Pagination" className="flex items-center gap-3">
-                <span className="text-sm text-ink/70">
-                  {fmt(t("hist.pageOf"), { page, pages })}
-                </span>
-                <button className="btn-secondary" disabled={page <= 1} onClick={() => load(page - 1, size)}>
-                  {t("hist.prev")}
-                </button>
-                <button className="btn-secondary" disabled={page >= pages} onClick={() => load(page + 1, size)}>
-                  {t("hist.next")}
-                </button>
-              </nav>
-            </div>
-          </>
-        )}
-      </div>
-    </AppShell>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <label className="v2-label !flex-row items-center gap-3">
+              {t("hist.pageSize")}
+              <select
+                value={size}
+                onChange={(e) => changeSize(Number(e.target.value))}
+                className="v2-input !w-auto"
+              >
+                {SIZES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <nav aria-label="Pagination" className="flex flex-wrap items-center gap-3">
+              <span className="v2-meta">{fmt(t("hist.pageOf"), { page, pages })}</span>
+              <button className="v2-btn-secondary" disabled={page <= 1} onClick={() => load(page - 1, size)}>
+                {t("hist.prev")}
+              </button>
+              <button className="v2-btn-secondary" disabled={page >= pages} onClick={() => load(page + 1, size)}>
+                {t("hist.next")}
+              </button>
+            </nav>
+          </div>
+        </>
+      )}
+    </PageShell>
   );
 }
