@@ -119,7 +119,9 @@
   padding: 32px 24px 48px;
 }
 
-/* Desktop (§6): two-column 1fr 1fr, min 900px, brand column mirrored. */
+/* Desktop (§6): two-column 1fr 1fr, min 900px. Rev2 flip:
+   login = form LEFT + brand RIGHT; signup = brand LEFT + form RIGHT.
+   Brand divider on the edge facing the form (login: left edge, signup: right edge). */
 @media (min-width: 761px) {
   .ax-shell {
     grid-template-columns: 1fr 1fr;
@@ -129,17 +131,18 @@
     flex-direction: column;
     padding: 40px 56px;
     border-bottom: 0;
-    border-right: 1px solid var(--hairline);
-  }
-  .ax-signup .ax-brand {
     border-right: 0;
     border-left: 1px solid var(--hairline);
+  }
+  .ax-login .ax-brand {
+    border-left: 0;
+    border-right: 1px solid var(--hairline);
     order: 1;
     grid-column: 2;
   }
-  .ax-login .ax-brand { order: 0; grid-column: 1; }
-  .ax-login .ax-form-col { order: 1; grid-column: 2; }
-  .ax-signup .ax-form-col { order: 0; grid-column: 1; }
+  .ax-login .ax-form-col { order: 0; grid-column: 1; }
+  .ax-signup .ax-brand { order: 0; grid-column: 1; }
+  .ax-signup .ax-form-col { order: 1; grid-column: 2; }
   .ax-stage { display: flex; }
   .ax-brand-footer { display: block; }
   .ax-form-col { padding: 48px 32px; }
@@ -183,18 +186,25 @@
   align-items: center;
   justify-content: center;
 }
+/* Rev2 §7 orbit fix: complete unclipped ellipses.
+   viewBox "-230 -230 460 460" >= 2x longest radius; overflow visible.
+   Rotation happens on inner SVG groups, NEVER the SVG element. */
 .ax-orbits {
   position: absolute;
   width: 460px;
   height: 460px;
+  overflow: visible;
 }
-.ax-orbit-a { transform: rotate(-24deg); }
-.ax-orbit-b { transform: rotate(32deg); }
-.ax-login .ax-orbits { animation: ax-spin 90s linear infinite; }
-.ax-signup .ax-orbits { animation: ax-spin 90s linear infinite reverse; }
+.ax-orbit-tilt { transform: rotate(-24deg); }
+.ax-orbit-tilt-b { transform: rotate(32deg); }
+/* Continuous slow rotation 90s; login clockwise, signup reversed (§10.3). */
+@media (prefers-reduced-motion: no-preference) {
+  .ax-login .ax-orbit-spin { animation: ax-spin 90s linear infinite; }
+  .ax-signup .ax-orbit-spin { animation: ax-spin 90s linear infinite reverse; }
+}
 @keyframes ax-spin {
   from { transform: rotate(0deg); }
-  to   { transform: rotate(360deg); }
+  to { transform: rotate(360deg); }
 }
 
 .ax-card {
@@ -204,8 +214,8 @@
   border: 1px solid var(--ink);
   padding: 24px;
 }
-.ax-login .ax-card { transform: rotate(-4deg); }
-.ax-signup .ax-card { transform: rotate(4deg); }
+.ax-card-login { transform: rotate(-4deg); }
+.ax-card-signup { transform: rotate(4deg); }
 .ax-card-eyebrow {
   font-family: var(--font-jetbrains), ui-monospace, monospace;
   font-size: 11px;
