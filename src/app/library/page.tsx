@@ -8,6 +8,7 @@ import { ApiError, getFiles } from "@/lib/api";
 import type { WorkspaceFile } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { ErrorBlock, PageHead, PageShell, SkeletonRows } from "@/components/v2/PageShell";
+import { PaperAiPanel } from "@/components/w14/PaperAiPanel";
 
 const KIND_ORDER: WorkspaceFile["kind"][] = ["pdf", "docx", "txt", "image", "media"];
 const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
@@ -81,6 +82,9 @@ export default function LibraryPage() {
             <Link href="/transcriber" className="v2-btn-secondary">
               {t("lib.transcriber")}
             </Link>
+            <Link href="/library/synthesis" className="v2-btn">
+              {t("w14.f7.title")}
+            </Link>
           </>
         }
       />
@@ -125,7 +129,8 @@ export default function LibraryPage() {
                           {t(`lib.src.${f.source}`)} · {fmtSize(f.size_bytes)} · {fmtDate(f.created_at)}
                         </p>
                       </div>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {f.source === "search_saved" && <PaperAiPanel fileId={f.id} />}
                         <button onClick={() => void download(f)} className="v2-btn-secondary">
                           {t("lib.download")}
                         </button>
