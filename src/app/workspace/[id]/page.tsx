@@ -8,7 +8,8 @@ import { useCallback, useEffect, useState } from "react";
 import { fmt, useLang } from "@/i18n";
 import { ApiError } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { useT } from "@/i18n/w12b";
+import { ErrorBlock, PageHead, PageShell, SkeletonRows } from "@/components/v2/PageShell";
 import { AskPanel } from "@/components/AskPanel";
 import { getProjects, type WsProject } from "@/lib/workspace";
 import { WorkspaceEmptyState } from "@/components/dashboard-v2/WorkspaceEmptyState";
@@ -16,6 +17,7 @@ import { WorkspaceEmptyState } from "@/components/dashboard-v2/WorkspaceEmptySta
 export default function WorkspaceViewPage() {
   const { t } = useLang();
   const router = useRouter();
+  const { t: x } = useT();
   const params = useParams<{ id: string }>();
   const wid = params?.id ?? "";
   const [projects, setProjects] = useState<WsProject[] | null>(null);
@@ -54,35 +56,22 @@ export default function WorkspaceViewPage() {
   }, [wid, handleAuthErr]);
 
   return (
-    <AppShell>
-      <div className="flex flex-col gap-6">
-        <div>
-          <Link href="/workspace" className="text-sm font-medium text-teal-hover hover:underline">
-            ← {t("workspace.backToWorkspaces")}
-          </Link>
-          <h1 className="mt-1 font-serif text-2xl font-bold">{t("workspace.title")}</h1>
-        </div>
+    <PageShell>
+      <div className="flex flex-col gap-8">
+        <Link href="/workspace" className="v2-backlink">
+          ← {t("workspace.backToWorkspaces")}
+        </Link>
+        <PageHead eyebrow={x("eyebrow.ws")} title={t("workspace.title")} />
 
-        {projects === null && !error && (
-          <div role="status" aria-busy="true" className="flex flex-col gap-2">
-            {Array.from({ length: 3 }, (_, i) => (
-              <div key={i} className="h-16 rounded border border-ink/10 bg-ink/5" />
-            ))}
-            <span className="sr-only">{t("common.loading")}</span>
-          </div>
-        )}
+        {projects === null && !error && <SkeletonRows n={3} label={t("common.loading")} />}
 
-        {error && (
-          <p role="alert" className="rounded border border-bad/40 bg-badsoft px-4 py-3 text-bad">
-            {t("workspace.errLoad")}
-          </p>
-        )}
+        {error && <ErrorBlock message={t("workspace.errLoad")} />}
 
         {projects !== null && (
           <div className="flex flex-col gap-8 lg:flex-row lg:gap-8">
             <div className="min-w-0 flex-1 flex flex-col gap-8">
               <section aria-labelledby="wv-projects-heading" className="flex flex-col gap-3">
-                <h2 id="wv-projects-heading" className="font-semibold">
+                <h2 id="wv-projects-heading" className="v2-h3">
                   {t("workspace.projects")}
                 </h2>
                 {projects.length === 0 && (
@@ -97,10 +86,10 @@ export default function WorkspaceViewPage() {
                     <li key={p.id}>
                       <Link
                         href={`/workspace/${wid}/project/${p.id}`}
-                        className="card flex flex-col gap-1 p-4 hover:border-teal/40"
+                        className="v2-card flex flex-col gap-1 p-5"
                       >
-                        <span className="font-serif text-base font-semibold text-ink">{p.name}</span>
-                        <span className="text-sm text-ink/70">
+                        <span className="font-[family-name:var(--font-serif-v2)] text-[20px] leading-[1.25]">{p.name}</span>
+                        <span className="v2-meta">
                           {fmt(t("workspace.docCount"), { n: p.document_count })} ·{" "}
                           {fmt(t("workspace.sessionCount"), { n: p.ask_session_count })}
                         </span>
@@ -108,7 +97,7 @@ export default function WorkspaceViewPage() {
                     </li>
                   ))}
                 </ul>
-                <Link href="/workspace" className="btn-secondary w-fit">
+                <Link href="/workspace" className="v2-btn-secondary w-fit">
                   {t("workspace.newProject")}
                 </Link>
               </section>
@@ -118,6 +107,6 @@ export default function WorkspaceViewPage() {
           </div>
         )}
       </div>
-    </AppShell>
+    </PageShell>
   );
 }
