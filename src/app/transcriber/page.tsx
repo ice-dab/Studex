@@ -289,7 +289,7 @@ export default function TranscriberPage() {
                   Export .txt
                 </button>
                 <button onClick={() => void doExport("docx").then(() => router.push("/studio"))} className="btn-primary">
-                  Send to PDF Studio
+                  Send to file converter
                 </button>
               </div>
             </section>

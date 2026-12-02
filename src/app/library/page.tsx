@@ -82,7 +82,7 @@ export default function LibraryPage() {
           <h1 className="font-serif text-2xl font-bold">My Library</h1>
           <div className="flex gap-2">
             <Link href="/studio" className="btn-secondary">
-              PDF Studio
+              file converter
             </Link>
             <Link href="/transcriber" className="btn-secondary">
               Media Transcriber
@@ -111,7 +111,7 @@ export default function LibraryPage() {
         {files && files.length === 0 && (
           <div className="card p-6">
             <p className="text-sm text-ink/70">
-              Your library is empty. Save a paper from search results, upload a file in PDF Studio, or
+              Your library is empty. Save a paper from search results, upload a file in file converter, or
               transcribe a recording to get started.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
@@ -119,7 +119,7 @@ export default function LibraryPage() {
                 Search literature
               </Link>
               <Link href="/studio" className="btn-secondary">
-                Upload in PDF Studio
+                Upload in file converter
               </Link>
             </div>
           </div>
@@ -155,7 +155,7 @@ export default function LibraryPage() {
                           </button>
                           {f.kind === "pdf" && (
                             <Link href={`/studio?file=${f.id}`} className="btn-secondary">
-                              Open in PDF Studio
+                              Open in file converter
                             </Link>
                           )}
                           {f.kind === "media" && (
