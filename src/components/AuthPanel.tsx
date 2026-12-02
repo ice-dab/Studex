@@ -56,6 +56,16 @@ export function AuthPanel({ initialMode }: AuthPanelProps) {
   // Keep local state in sync if the route changes elsewhere (e.g. Header link).
   useEffect(() => setMode(initialMode), [initialMode]);
 
+  // §10.4 settle: focus the new form's headline after a mode switch.
+  useEffect(() => {
+    if (mode === "sign-up") {
+      document.getElementById("ax-signup-name")?.focus();
+    } else {
+      document.getElementById("ax-login-id")?.focus();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
+
   const switchMode = (next: AuthMode) => {
     if (busy) return;
     setError(null);
@@ -289,10 +299,12 @@ export function AuthPanel({ initialMode }: AuthPanelProps) {
           />
           <button
             type="button"
-            className="ax-eye"
+            className={`ax-eye ${confirmDisabled ? "ax-eye-disabled" : ""}`}
+            disabled={confirmDisabled}
             onClick={() => setShowConfirm((v) => !v)}
             aria-label={showConfirm ? t("auth.hidePassword") : t("auth.showPassword")}
             aria-pressed={showConfirm}
+            tabIndex={confirmDisabled ? -1 : 0}
           >
             <IconEye off={showConfirm} />
           </button>
