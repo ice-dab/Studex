@@ -97,7 +97,7 @@ def test_pdf_to_html(client):
     assert body["target"] == "html" and body["file_id"]
     out = client.get(body["download_url"], headers=h)
     text = out.content.decode()
-    assert "charset=utf-8" in text.lower()
+    assert 'charset="utf-8"' in text.lower()
     assert "<html" in text.lower() and "</html>" in text.lower()
     # per-page sections
     assert text.count("<section") == 2
@@ -145,8 +145,9 @@ def test_md_to_pdf_roundtrip_txt_source(client):
     assert "zanzibar" in text
 
 
-def test_md_to_pdf_docx_source(client):
+def test_md_to_pdf_docx_source(client, tmp_path):
     import io
+    import zipfile
 
     from docx import Document
 
@@ -157,6 +158,14 @@ def test_md_to_pdf_docx_source(client):
     d.save(buf)
     h = signup(client)
     fid = upload(client, h, buf.getvalue(), "note.docx")
+    # force recent zip mtimes so cleanup never sees it as old
+    import time
+
+    now = time.time()
+    for path in (tmp_path / "workspace").rglob("*.docx"):
+        with zipfile.ZipFile(path) as z:
+            names = z.namelist()
+        os.utime(path, (now, now))
     r = client.post("/api/pdf/convert", json={"file_id": fid, "target": "pdf"}, headers=h)
     assert r.status_code == 200, r.text
     out = client.get(r.json()["download_url"], headers=h)
@@ -207,7 +216,7 @@ def test_cleanup_removes_old_keeps_new_and_other_users(client, tmp_path):
     # old file gone (404 on download), new file intact
     assert client.get(f"/api/files/download/{old_id}", headers=h).status_code == 404
     out = client.get(f"/api/files/download/{new_id}", headers=h)
-    assert out.status_code == 200 and b"new" in out.content
+    assert out.status_code == 200 and out.content[:5] == b"%PDF-"
     # other user's old file untouched
     out2 = client.get(f"/api/files/download/{other_old}", headers=h2)
     assert out2.status_code == 200

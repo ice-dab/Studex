@@ -301,8 +301,8 @@ class ConvertRequest(BaseModel):
     @classmethod
     def _target(cls, v: str) -> str:
         v = v.strip().lower()
-        if v not in ("docx", "txt", "images", "pdf"):
-            raise ValueError("target must be docx, txt, images or pdf")
+        if v not in ("docx", "txt", "images", "pdf", "md", "html"):
+            raise ValueError("target must be docx, txt, images, pdf, md or html")
         return v
 
 
@@ -402,6 +402,11 @@ class MatrixRow(BaseModel):
 class MatrixResponse(BaseModel):
     rows: list[MatrixRow]
     row_source: str
+
+
+class CleanupResponse(BaseModel):
+    deleted: int
+    ttl_hours: float
 
 
 class SavePaperRequest(BaseModel):

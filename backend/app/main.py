@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 import os
 import re
+import threading
 from typing import Any
 from urllib.parse import urlparse
 
@@ -88,9 +89,32 @@ app.add_middleware(
 )
 
 
+# ---- F1: ephemeral cleanup scheduler (best-effort background thread) ----
+
+_cleanup_stop = threading.Event()
+
+
+def _cleanup_loop() -> None:
+    from .pdfstudio import cleanup_expired_files
+
+    while not _cleanup_stop.wait(3600):  # every hour
+        try:
+            cleanup_expired_files()
+        except Exception:
+            pass  # best-effort: never crash the thread
+
+
 @app.on_event("startup")
 def _startup() -> None:
     init_db()
+    if os.environ.get("STUDX_CLEANUP_DISABLED") != "1":
+        _cleanup_stop.clear()
+        threading.Thread(target=_cleanup_loop, daemon=True, name="studex-cleanup").start()
+
+
+@app.on_event("shutdown")
+def _shutdown() -> None:
+    _cleanup_stop.set()
 
 
 # ---- Auth dependency ----

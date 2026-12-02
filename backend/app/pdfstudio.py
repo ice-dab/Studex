@@ -6,13 +6,16 @@ workspace file (source=generated) plus a PdfToolJob audit row.
 """
 from __future__ import annotations
 
+import html
+import os
 import re
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import fitz
 import httpx
 from docx import Document
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session as OrmSession
@@ -20,6 +23,7 @@ from sqlalchemy.orm import Session as OrmSession
 from .db import PdfToolJob, SessionLocal, TopicJournal, User, WorkspaceFile
 from .deps import current_user
 from .models import (
+    CleanupResponse,
     CompressRequest,
     CompressResponse,
     ConvertRequest,
@@ -284,20 +288,22 @@ def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> Conv
         db.close()
 
     if req.target == "pdf":
-        # images -> PDF (M-B): single PDF from one or more workspace image files
-        # input must be an image; sibling images in the same workspace are NOT
-        # auto-merged — the caller uploads/converts one image per file, this
-        # endpoint handles one image file -> one PDF. ponytail: multi-image
-        # merge = upload images then call this per image + /api/pdf/merge.
-        if src.kind != "image":
-            raise HTTPException(status_code=400, detail="images->PDF requires an image input file")
-        img = fitz.open(src.storage_path)
-        pdf = fitz.open()
-        page = pdf.new_page(width=img[0].rect.width, height=img[0].rect.height)
-        page.insert_image(page.rect, stream=open(src.storage_path, "rb").read())
-        img.close()
-        data = pdf.tobytes(deflate=True)
-        pdf.close()
+        # md/txt/docx -> PDF (F1 round-trip); images -> PDF (M-B)
+        if src.kind == "image":
+            img = fitz.open(src.storage_path)
+            pdf = fitz.open()
+            page = pdf.new_page(width=img[0].rect.width, height=img[0].rect.height)
+            page.insert_image(page.rect, stream=open(src.storage_path, "rb").read())
+            img.close()
+            data = pdf.tobytes(deflate=True)
+            pdf.close()
+        elif src.kind in ("txt", "docx"):
+            data = _markdown_to_pdf(_read_text(src))
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="pdf target requires an image or txt/docx (markdown) input file",
+            )
         out_row = _save(user, data, "pdf", "converted.pdf")
         _job(user, "convert", [req.file_id], out_row.id, {"target": "pdf"})
         return ConvertResponse(target="pdf", file_id=out_row.id,
@@ -312,6 +318,37 @@ def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> Conv
             out_row = _save(user, text.encode(), "txt", "converted.txt")
             _job(user, "convert", [req.file_id], out_row.id, {"target": "txt"})
             return ConvertResponse(target="txt", file_id=out_row.id,
+                                   download_url=ws.download_url(out_row.id))
+
+        if req.target == "md":
+            parts: list[str] = []
+            for i, page in enumerate(doc, 1):
+                parts.append(f"## Page {i}\n")
+                parts.append(page.get_text())
+            text = "\n\n---\n\n".join(parts)
+            out_row = _save(user, text.encode(), "txt", "converted.md", kind="txt")
+            _job(user, "convert", [req.file_id], out_row.id, {"target": "md"})
+            return ConvertResponse(target="md", file_id=out_row.id,
+                                   download_url=ws.download_url(out_row.id))
+
+        if req.target == "html":
+            sections = []
+            for i, page in enumerate(doc, 1):
+                lines = "".join(
+                    f"<p>{html.escape(line)}</p>\n"
+                    for line in page.get_text().splitlines() if line.strip()
+                )
+                sections.append(f"<section>\n<h2>Page {i}</h2>\n{lines}</section>\n")
+            page_html = (
+                "<!DOCTYPE html>\n"
+                '<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+                f"<title>{html.escape(src.name or 'document')}</title>\n</head>\n<body>\n"
+                + "\n".join(sections) +
+                "\n</body>\n</html>\n"
+            )
+            out_row = _save(user, page_html.encode(), "txt", "converted.html", kind="txt")
+            _job(user, "convert", [req.file_id], out_row.id, {"target": "html"})
+            return ConvertResponse(target="html", file_id=out_row.id,
                                    download_url=ws.download_url(out_row.id))
 
         if req.target == "docx":
@@ -341,3 +378,115 @@ def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> Conv
     finally:
         doc.close()
     raise HTTPException(status_code=400, detail="Bad target")
+
+
+# ---- F1: markdown -> pdf + ephemeral cleanup ----
+
+
+def _read_text(src: WorkspaceFile) -> str:
+    """Read text from a workspace txt or docx file."""
+    if src.kind == "txt":
+        return open(src.storage_path, "rb").read().decode("utf-8", errors="replace")
+    d = Document(src.storage_path)
+    return "\n".join(p.text for p in d.paragraphs)
+
+
+MD_LINE_RE = re.compile(r"^(#{1,3})\s+(.*)$")
+MD_BULLET_RE = re.compile(r"^[-*]\s+(.*)$")
+
+
+def _markdown_to_pdf(md_text: str) -> bytes:
+    """Mini markdown renderer -> PDF bytes via PyMuPDF.
+
+    ponytail: supports #/##/### headings, bullet lists, paragraphs, blank-line
+    separation and page breaks on <hr> (---) only. Add tables/code/inline
+    styling by swapping in fitz Story API when the acceptance grows.
+    """
+    doc = fitz.open()
+    y = 0.0
+    page = None
+    styles = {
+        1: ("hebo", 22),
+        2: ("hebo", 17),
+        3: ("hebo", 14),
+        0: ("helv", 11),
+    }
+
+    def new_page() -> None:
+        nonlocal page, y
+        page = doc.new_page()  # A4 default
+        y = 60.0
+
+    new_page()
+
+    for line in md_text.splitlines():
+        if line.strip() in ("---", "***"):
+            new_page()
+            continue
+        m = MD_LINE_RE.match(line)
+        if m:
+            level, text = len(m.group(1)), m.group(2)
+        elif MD_BULLET_RE.match(line):
+            level, text = 0, "\u2022 " + MD_BULLET_RE.match(line).group(1)
+        elif line.strip():
+            level, text = 0, line
+        else:
+            continue  # blank
+        font, size = styles[level]
+        width = page.rect.width - 90
+        # write line; wrap by measuring with a trial insert
+        rc = page.insert_textbox(
+            fitz.Rect(45, y, 45 + width, y + size * 2.6),
+            text, fontname=font, fontsize=size, align=0,
+        )
+        if rc < 0:  # did not fit -> new page, retry once
+            new_page()
+            page.insert_textbox(
+                fitz.Rect(45, y, 45 + width, y + size * 2.6),
+                text, fontname=font, fontsize=size, align=0,
+            )
+        y += size * 1.9 + 6
+
+    data = doc.tobytes(deflate=True)
+    doc.close()
+    return data
+
+
+def cleanup_expired_files(ttl_hours: float | None = None, user_id: str | None = None) -> int:
+    """Delete workspace files older than ttl (all users, or one user). Returns count."""
+    ttl = ttl_hours if ttl_hours is not None else file_ttl_hours()
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=ttl)
+    db = _db()
+    try:
+        q = select(WorkspaceFile).where(WorkspaceFile.created_at < cutoff)
+        if user_id is not None:
+            q = q.where(WorkspaceFile.user_id == user_id)
+        rows = db.scalars(q).all()
+        for row in rows:
+            try:
+                os.unlink(row.storage_path)
+            except OSError:
+                pass  # already gone on disk; row still removed
+            db.delete(row)
+        db.commit()
+        return len(rows)
+    finally:
+        db.close()
+
+
+def file_ttl_hours() -> float:
+    try:
+        return max(0.0, float(os.environ.get("STUDX_FILE_TTL_HOURS", "24")))
+    except ValueError:
+        return 24.0
+
+
+@router.post("/files/cleanup", response_model=CleanupResponse)
+def files_cleanup(
+    ttl_hours: float | None = Query(default=None, ge=0),
+    user: User = Depends(current_user),
+) -> CleanupResponse:
+    """Manual ephemeral cleanup: delete workspace files older than TTL."""
+    ttl = ttl_hours if ttl_hours is not None else file_ttl_hours()
+    deleted = cleanup_expired_files(ttl, user_id=user.id)
+    return CleanupResponse(deleted=deleted, ttl_hours=ttl)
