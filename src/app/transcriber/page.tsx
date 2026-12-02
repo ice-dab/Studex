@@ -6,7 +6,8 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError, getFiles, transcribeMedia, summarizeTranscript, exportTranscript } from "@/lib/api";
 import type { WorkspaceFile } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { useT } from "@/i18n/w12b";
+import { ErrorBlock, PageHead, PageShell } from "@/components/v2/PageShell";
 
 const MEDIA_EXTS = ["mp3", "wav", "m4a", "mp4"];
 const MAX_MB = 25;
@@ -24,14 +25,9 @@ function mmss(s: number): string {
   return `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
 }
 
-function speakerClass(speaker: string): string {
-  if (speaker === "Interviewer") return "border-teal/30 bg-teal-soft";
-  if (speaker === "Respondent") return "border-ink/20 bg-ink/5";
-  return "border-ink/10";
-}
-
 export default function TranscriberPage() {
   const router = useRouter();
+  const { t: x } = useT();
   const [mediaFiles, setMediaFiles] = useState<WorkspaceFile[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -69,11 +65,12 @@ export default function TranscriberPage() {
           router.replace("/login");
           return;
         }
-        setUploadError(e instanceof Error ? e.message : "Transcription failed. Please try again.");
+        setUploadError(e instanceof Error ? e.message : x("tr.errTranscribe"));
       } finally {
         setBusy(false);
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [router],
   );
 
@@ -108,7 +105,7 @@ export default function TranscriberPage() {
         router.replace("/login");
         return;
       }
-      setAiError(e instanceof ApiError ? e.message : "Summarization failed. Please try again.");
+      setAiError(e instanceof ApiError ? e.message : x("tr.errSummarize"));
     } finally {
       setAiBusy(false);
     }
@@ -118,7 +115,7 @@ export default function TranscriberPage() {
     if (!transcriptId) return;
     setExportError(null);
     try {
-      const r = await exportTranscript(transcriptId, format);
+      await exportTranscript(transcriptId, format);
       router.push("/library");
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
@@ -126,176 +123,157 @@ export default function TranscriberPage() {
         router.replace("/login");
         return;
       }
-      setExportError(e instanceof Error ? e.message : "Export failed. Please try again.");
+      setExportError(e instanceof Error ? e.message : x("tr.errExport"));
     }
   };
 
+  const openPicker = () => document.getElementById("media-file-input")?.click();
+
   return (
-    <AppShell>
-      <div className="flex flex-col gap-6">
-        <h1 className="font-serif text-2xl font-bold">Media Transcriber</h1>
+    <PageShell>
+      <PageHead eyebrow={x("eyebrow.transcriber")} title={x("tr.title")} lead={x("tr.lead")} />
 
-        <section aria-labelledby="upload-heading" className="flex flex-col gap-2">
-          <h2 id="upload-heading" className="font-semibold">
-            Upload a recording
-          </h2>
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label="Upload audio or video file (mp3, wav, m4a, mp4, max 25MB)"
-            aria-describedby="upload-hint"
-            className={`card flex flex-col items-center gap-2 p-6 text-center ${
-              dragOver ? "border-teal bg-teal-soft" : ""
-            }`}
-            onDragOver={(e) => {
+      <section aria-labelledby="upload-heading" className="flex flex-col gap-3">
+        <h2 id="upload-heading" className="v2-h3">{x("tr.upload")}</h2>
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={x("tr.aria")}
+          aria-describedby="upload-hint"
+          className="v2-dropzone"
+          data-drag={dragOver}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragOver(true);
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragOver(false);
+            onPick(e.dataTransfer.files?.[0] ?? null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
-              setDragOver(true);
-            }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDragOver(false);
-              onPick(e.dataTransfer.files?.[0] ?? null);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                document.getElementById("media-file-input")?.click();
-              }
-            }}
-            onClick={() => document.getElementById("media-file-input")?.click()}
-          >
-            <p className="text-sm text-ink/70">
-              Drop an interview file here or click to browse.
-            </p>
-            <p id="upload-hint" className="text-xs text-ink/60">
-              mp3, wav, m4a, mp4 · max 25MB
-            </p>
-            <input
-              id="media-file-input"
-              type="file"
-              accept=".mp3,.wav,.m4a,.mp4"
-              className="sr-only"
-              onChange={(e) => onPick(e.target.files?.[0] ?? null)}
-            />
-          </div>
-          {file && (
-            <p className="text-sm text-ink/70" role="status">
-              {file.name} ({(file.size / (1024 * 1024)).toFixed(1)} MB)
-            </p>
-          )}
-          {uploadError && (
-            <p role="alert" className="rounded border border-bad/40 bg-badsoft px-4 py-3 text-sm text-bad">
-              {uploadError}
-            </p>
-          )}
-          {busy && (
-            <p role="status" aria-busy="true" className="text-sm text-ink/70">
-              Transcribing… this can take a few minutes for long recordings.
-            </p>
-          )}
-          {mediaFiles.length > 0 && (
-            <details className="card p-4">
-              <summary className="cursor-pointer text-sm font-medium text-teal-hover">
-                Use a media file from your library ({mediaFiles.length})
-              </summary>
-              <ul className="mt-3 flex flex-col gap-2">
-                {mediaFiles.map((f) => (
-                  <li key={f.id} className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm">{f.name}</span>
-                    <Link href={`/transcriber?file=${f.id}`} className="btn-secondary">
-                      Transcribe
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </section>
-
-        {segments && (
-          <>
-            <section aria-labelledby="transcript-heading" className="flex flex-col gap-2">
-              <h2 id="transcript-heading" className="font-semibold">
-                Transcript
-              </h2>
-              <ol className="card flex flex-col gap-2 p-4">
-                {segments.map((seg, i) => (
-                  <li key={i} className={`rounded border p-3 ${speakerClass(seg.speaker)}`}>
-                    <p className="text-xs font-semibold text-ink/70">
-                      {seg.speaker} · [{mmss(seg.start)}–{mmss(seg.end)}]
-                    </p>
-                    <p className="mt-1 text-sm leading-relaxed">{seg.text}</p>
-                  </li>
-                ))}
-              </ol>
-            </section>
-
-            <section aria-labelledby="insights-heading" className="flex flex-col gap-3">
-              <h2 id="insights-heading" className="font-semibold">
-                Summary &amp; quotes
-              </h2>
-              <button onClick={() => void doSummarize()} disabled={aiBusy} className="btn-primary w-fit">
-                Summarize
-              </button>
-              {aiBusy && (
-                <p role="status" aria-busy="true" className="text-sm text-ink/70">
-                  Summarizing…
-                </p>
-              )}
-              {aiError && (
-                <p role="alert" className="rounded border border-bad/40 bg-badsoft px-4 py-3 text-sm text-bad">
-                  {aiError}
-                </p>
-              )}
-              {summary && (
-                <div className="card p-4">
-                  <h3 className="text-sm font-semibold">Executive summary</h3>
-                  <p className="mt-1 text-sm leading-relaxed">{summary}</p>
-                </div>
-              )}
-              {keyQuotes && keyQuotes.length > 0 && (
-                <div className="card p-4">
-                  <h3 className="text-sm font-semibold">Key quotes</h3>
-                  <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
-                    {keyQuotes.map((q, i) => (
-                      <li key={i} className="text-sm leading-relaxed">
-                        {q}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </section>
-
-            <section aria-labelledby="export-heading" className="flex flex-col gap-2">
-              <h2 id="export-heading" className="font-semibold">
-                Export
-              </h2>
-              {exportError && (
-                <p role="alert" className="text-sm text-bad">
-                  {exportError}
-                </p>
-              )}
-              <p className="text-sm text-ink/70">
-                Export saves the transcript to your library as a docx/txt file. Open it
-                from your library to download or transcribe it again.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <button onClick={() => void doExport("docx")} className="btn-secondary">
-                  Export .docx
-                </button>
-                <button onClick={() => void doExport("txt")} className="btn-secondary">
-                  Export .txt
-                </button>
-                <button onClick={() => void doExport("docx").then(() => router.push("/library"))} className="btn-primary">
-                  Save to library
-                </button>
-              </div>
-            </section>
-          </>
+              openPicker();
+            }
+          }}
+          onClick={openPicker}
+        >
+          <p className="text-[16px] text-[var(--ink-2)]">{x("tr.drop")}</p>
+          <p id="upload-hint" className="v2-meta">{x("tr.hint")}</p>
+          <input
+            id="media-file-input"
+            type="file"
+            accept=".mp3,.wav,.m4a,.mp4"
+            className="sr-only"
+            tabIndex={-1}
+            onChange={(e) => onPick(e.target.files?.[0] ?? null)}
+          />
+        </div>
+        {file && (
+          <p className="v2-meta" role="status">
+            {file.name} ({(file.size / (1024 * 1024)).toFixed(1)} MB)
+          </p>
         )}
-      </div>
-    </AppShell>
+        {uploadError && <ErrorBlock message={uploadError} />}
+        {busy && (
+          <div role="status" aria-busy="true" className="v2-card flex flex-col gap-3 p-5">
+            <span className="v2-skeleton block h-[22px] w-[60%]" />
+            <span className="v2-skeleton block h-[11px] w-[90%]" />
+            <span className="v2-skeleton block h-[11px] w-[70%]" />
+            <p className="v2-body">{x("tr.busy")}</p>
+          </div>
+        )}
+        {mediaFiles.length > 0 && (
+          <details className="v2-card p-4">
+            <summary className="v2-link flex min-h-[44px] cursor-pointer items-center">
+              {x("tr.lib", { n: mediaFiles.length })}
+            </summary>
+            <ul className="v2-rows mt-2 flex flex-col">
+              {mediaFiles.map((f) => (
+                <li key={f.id} className="flex items-center justify-between gap-3 py-2">
+                  <span className="min-w-0 truncate text-[16px]">{f.name}</span>
+                  <Link href={`/transcriber?file=${f.id}`} className="v2-btn-secondary shrink-0">
+                    {x("tr.go")}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+
+      {!segments && !busy && !uploadError && (
+        <div className="v2-empty p-6">
+          <p className="v2-body">{x("tr.emptyT")}</p>
+        </div>
+      )}
+
+      {segments && (
+        <>
+          <section aria-labelledby="transcript-heading" className="flex flex-col gap-3">
+            <h2 id="transcript-heading" className="v2-h3">{x("tr.transcript")}</h2>
+            <ol className="v2-card v2-rows overflow-hidden">
+              {segments.map((seg, i) => (
+                <li key={i} className="flex flex-col gap-1.5 px-5 py-4" style={seg.speaker === "Interviewer" ? { background: "var(--ok-bg)" } : undefined}>
+                  <p className="v2-meta">
+                    {seg.speaker} · [{mmss(seg.start)}–{mmss(seg.end)}]
+                  </p>
+                  <p className="v2-body !text-[var(--ink)]">{seg.text}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <section aria-labelledby="insights-heading" className="flex flex-col gap-3">
+            <h2 id="insights-heading" className="v2-h3">{x("tr.insights")}</h2>
+            <button onClick={() => void doSummarize()} disabled={aiBusy} className="v2-btn w-fit">
+              {aiBusy ? x("tr.summarizing") : x("tr.summarize")}
+            </button>
+            {aiBusy && (
+              <div role="status" aria-busy="true" className="v2-card flex flex-col gap-3 p-5">
+                <span className="v2-skeleton block h-[11px] w-[90%]" />
+                <span className="v2-skeleton block h-[11px] w-[60%]" />
+              </div>
+            )}
+            {aiError && <ErrorBlock message={aiError} />}
+            {summary && (
+              <div className="v2-card p-5">
+                <h3 className="v2-eyebrow">{x("tr.exec")}</h3>
+                <p className="v2-body mt-2 !text-[var(--ink)]">{summary}</p>
+              </div>
+            )}
+            {keyQuotes && keyQuotes.length > 0 && (
+              <div className="v2-card p-5">
+                <h3 className="v2-eyebrow">{x("tr.quotes")}</h3>
+                <ul className="v2-body mt-2 flex list-disc flex-col gap-1.5 pl-5 !text-[var(--ink)]">
+                  {keyQuotes.map((q, i) => (
+                    <li key={i}>{q}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+
+          <section aria-labelledby="export-heading" className="flex flex-col gap-3">
+            <h2 id="export-heading" className="v2-h3">{x("tr.export")}</h2>
+            {exportError && <ErrorBlock message={exportError} />}
+            <p className="v2-body max-w-[560px]">{x("tr.exportHint")}</p>
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => void doExport("docx")} className="v2-btn-secondary">
+                Export .docx
+              </button>
+              <button onClick={() => void doExport("txt")} className="v2-btn-secondary">
+                Export .txt
+              </button>
+              <button onClick={() => void doExport("docx")} className="v2-btn">
+                {x("tr.save")}
+              </button>
+            </div>
+          </section>
+        </>
+      )}
+    </PageShell>
   );
 }
