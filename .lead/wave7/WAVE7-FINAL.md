@@ -66,7 +66,7 @@ Temuan tersisa non-blocking (dari gerbang, untuk commit berikutnya):
 
 - e03b5e3 feat(wave7): REST contract + DB schema (backend wave awal)
 - da26513 test(wave7): independent QA edge-case suite
-- <HASH-FINAL> feat(wave7): workspace->project model + persisted ask + cross-project retrieval + UI /workspace (termasuk fix F-1) — hash aktual tertera di git log; lead mengisi saat laporan ini dibuat final. Daftar file: backend/app/projects.py, backend/app/db.py, backend/app/main.py, backend/app/pdfstudio.py (TTL project files permanent), backend/tests/test_wave7.py, src/app/workspace/**, src/components/AskPanel.tsx, src/lib/workspace.ts, src/app/dashboard/page.tsx, src/app/onboarding/page.tsx, src/components/AppShell.tsx, src/i18n/index.tsx, docs/WAVE7-API-CONTRACT.md, scripts/qa-shots/wave7-e2e.py, .lead/wave7/*.
+- ab145f8 feat(wave7): workspace->project model + persisted ask + cross-project retrieval + UI /workspace (61 files, +3760/−4; termasuk fix F-1) — file list: backend/app/projects.py, backend/app/db.py, backend/app/main.py, backend/app/pdfstudio.py (TTL project files permanent), backend/tests/test_wave7.py, src/app/workspace/**, src/components/AskPanel.tsx, src/lib/workspace.ts, src/app/dashboard/page.tsx, src/app/onboarding/page.tsx, src/components/AppShell.tsx, src/i18n/index.tsx, docs/WAVE7-API-CONTRACT.md, scripts/qa-shots/wave7-e2e.py, .lead/wave7/*.
 - Status git: semua kode wave7 committed lokal. TIDAK ADA push (butuh approval sir — batas wewenang lead).
 
 ## 7. Catatan duplikat commit onboarding (c06bff3 vs 92662fe)
