@@ -26,7 +26,9 @@ interface Turn {
 const STORE_KEY = "studex-w14-advisor";
 
 /** Split answer jadi segmen teks + marker [n] supaya tiap sitasi jadi tombol. */
-function parseAnswer(answer: string): (string | { n: number })[] {
+function parseAnswer(raw: string): (string | { n: number })[] {
+  // backend sudah menempelkan label draf di akhir answer; UI render label sendiri (i18n)
+  const answer = raw.replace(/\s*AI-assisted draft - review before use\s*$/i, "");
   const out: (string | { n: number })[] = [];
   const re = /\[(\d+)\]/g;
   let last = 0;
