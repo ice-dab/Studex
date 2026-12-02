@@ -264,7 +264,7 @@ export function compressPdf(
 
 export function convertPdf(
   fileId: string,
-  target: "docx" | "txt" | "images" | "pdf",
+  target: "md" | "txt" | "docx" | "html" | "images" | "pdf",
 ): Promise<{
   target: string;
   file_id: string | null;
@@ -351,6 +351,10 @@ export function exportTranscript(
     method: "POST",
     body: JSON.stringify({ format }),
   });
+}
+
+export function cleanupFiles(): Promise<unknown> {
+  return request<unknown>("/api/files/cleanup", { method: "POST", body: "{}" });
 }
 
 export function getMatrix(topicId: string, refresh = false): Promise<MatrixResponse> {
