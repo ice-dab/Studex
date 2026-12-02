@@ -8,7 +8,7 @@ export type Lang = "en" | "ms";
 const dict: Record<Lang, Record<string, string>> = {
   en: {
     "nav.dashboard": "Dashboard",
-    "nav.newResearch": "New Research",
+    "nav.newResearch": "New workspace", // w11: rename (modal ada di dashboard-v2; route /research/new tetap)
     "nav.history": "History",
     "nav.settings": "Settings",
     "nav.search": "Literature Search",
@@ -392,7 +392,7 @@ const dict: Record<Lang, Record<string, string>> = {
   },
   ms: {
     "nav.dashboard": "Papan Pemuka",
-    "nav.newResearch": "Penyelidikan Baharu",
+    "nav.newResearch": "Ruang Kerja Baharu", // w11 rename
     "nav.history": "Sejarah",
     "nav.settings": "Tetapan",
     "nav.search": "Carian Literatur",

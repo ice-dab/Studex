@@ -180,8 +180,8 @@ export function RecentResearch({ lang, data, state, onRetry }: {
         <div className="mt-5 rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] px-5 py-6">
           <p className="font-serif text-[22px] leading-[1.2] text-[#1A1A18]">{pick(lang, COPY.empty.recent)}</p>
           <p className="mt-1.5 text-[14px] leading-[1.45] text-[#3F3E38]">
-            {lang === "en" ? "Projects you open will show up here. " : "Projek yang anda buka akan muncul di sini. "}
-            <Link href="/research/new" className="font-medium text-[#0E6F59] underline-offset-2 hover:underline focus-visible:w9-focus">{pick(lang, COPY.topbar.add)}</Link>
+            {lang === "en" ? "Projects you open will show up here." : "Projek yang anda buka akan muncul di sini."}
+            {/* w11: link /research/new lama dihapus (nav sekarang buka modal); teks saja */}
           </p>
         </div>
       )}

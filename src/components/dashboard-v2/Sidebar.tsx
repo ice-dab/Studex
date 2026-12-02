@@ -39,9 +39,11 @@ export interface SidebarProps {
   /** drawer: kelas max-[899px]:hidden tidak dipasang; drawer render terpisah */
   inDrawer?: boolean;
   onNavigate?: () => void;
+  /** w11: buka modal "New workspace" dari opsi dropdown Research */
+  onNewWorkspace?: () => void;
 }
 
-export function SidebarContent({ lang, user, userReady, view, onView, inDrawer = false, onNavigate }: SidebarProps) {
+export function SidebarContent({ lang, user, userReady, view, onView, inDrawer = false, onNavigate, onNewWorkspace }: SidebarProps) {
   const pathname = usePathname();
   const navRef = useRef<HTMLElement | null>(null);
   const [dotY, setDotY] = useState<number | null>(null);
@@ -158,7 +160,17 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
                       );
                       return (
                         <li key={opt.key} className="relative -my-px">
-                          {opt.href ? (
+                          {opt.modal ? (
+                            <button
+                              type="button"
+                              data-nav-key={opt.key}
+                              aria-current={active ? "true" : undefined}
+                              onClick={() => { onNavigate?.(); onNewWorkspace?.(); }}
+                              className="w-full cursor-pointer text-left focus-visible:w9-focus"
+                            >
+                              {inner}
+                            </button>
+                          ) : opt.href ? (
                             <Link href={opt.href} aria-current={active ? "page" : undefined} className="focus-visible:w9-focus" onClick={onNavigate}>
                               {inner}
                             </Link>
@@ -250,7 +262,7 @@ export function Sidebar(props: Omit<SidebarProps, "inDrawer" | "onNavigate">) {
   );
 }
 
-export function MobileDrawer({ open, onClose, ...props }: Omit<SidebarProps, "inDrawer" | "onNavigate"> & { open: boolean; onClose: () => void }) {
+export function MobileDrawer({ open, onClose, onNewWorkspace, ...props }: Omit<SidebarProps, "inDrawer" | "onNavigate"> & { open: boolean; onClose: () => void; onNewWorkspace?: () => void }) {
   return (
     <div className={`fixed inset-0 z-50 min-[900px]:hidden ${open ? "" : "pointer-events-none"}`} aria-hidden={!open}>
       <div
@@ -269,7 +281,7 @@ export function MobileDrawer({ open, onClose, ...props }: Omit<SidebarProps, "in
             <V2Icon name="x" size={18} strokeWidth={1.8} />
           </button>
         </div>
-        <SidebarContent {...props} inDrawer onNavigate={onClose} />
+        <SidebarContent {...props} inDrawer onNavigate={onClose} onNewWorkspace={onNewWorkspace} />
       </div>
     </div>
   );

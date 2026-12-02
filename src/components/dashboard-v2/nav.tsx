@@ -22,11 +22,15 @@ export const NAV: NavItem[] = [
 export interface ResearchOption {
   key: "new" | "literature" | "library" | "workspace" | "assistant" | "transcriber" | "history";
   href: string | null; // null = internal coming-soon view
+  /** w11: true = buka modal "New workspace" (bukan navigasi). Route lama dipertahankan. */
+  modal?: boolean;
 }
 
-/** Urutan PERSIS §5.2 + transcriber (wave10) setelah assistant. */
+/** Urutan PERSIS §5.2 + transcriber (wave10) setelah assistant.
+    w11: opsi "new" sekarang buka modal New workspace (spec menang atas nav lama);
+    route /research/new TETAP ADA dan tidak dihapus. */
 export const RESEARCH_OPTIONS: ResearchOption[] = [
-  { key: "new", href: "/research/new" },
+  { key: "new", href: null, modal: true }, // w11: modal, bukan /research/new
   { key: "literature", href: "/search" },
   { key: "library", href: "/library" },
   { key: "workspace", href: "/workspace" },

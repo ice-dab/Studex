@@ -11,6 +11,7 @@ import { clearSession } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
 import { AskPanel } from "@/components/AskPanel";
 import { getProjects, type WsProject } from "@/lib/workspace";
+import { WorkspaceEmptyState } from "@/components/dashboard-v2/WorkspaceEmptyState";
 
 export default function WorkspaceViewPage() {
   const { t } = useLang();
@@ -19,6 +20,17 @@ export default function WorkspaceViewPage() {
   const wid = params?.id ?? "";
   const [projects, setProjects] = useState<WsProject[] | null>(null);
   const [error, setError] = useState(false);
+  // w11: type workspace (Journal → Entries) — marker localStorage dari modal
+  // create (mock). TODO nyata: ambil dari GET /api/workspaces/<id> bila backend
+  // sudah expose type per workspace.
+  const [isJournal, setIsJournal] = useState(false);
+
+  useEffect(() => {
+    if (!wid) return;
+    try {
+      setIsJournal(window.localStorage.getItem(`w11-ws-type-${wid}`) === "journal");
+    } catch { /* private mode — fallback Add project */ }
+  }, [wid]);
 
   const handleAuthErr = useCallback(
     (e: unknown) => {
@@ -74,7 +86,11 @@ export default function WorkspaceViewPage() {
                   {t("workspace.projects")}
                 </h2>
                 {projects.length === 0 && (
-                  <p className="card p-6 text-sm text-ink/70">{t("workspace.emptyProjects")}</p>
+                  <WorkspaceEmptyState
+                    lang={(typeof window !== "undefined" && document.documentElement.lang === "ms") ? "bm" : "en"}
+                    isJournal={isJournal}
+                    onAdd={() => {/* placeholder — form project out of scope (spec) */}}
+                  />
                 )}
                 <ul className="flex flex-col gap-2">
                   {projects.map((p) => (

@@ -106,6 +106,66 @@
     }
   }
 
+  /* ---- W11 "New workspace" modal motion (docs/MODAL-NEW-WORKSPACE-SPEC.md) ----
+     Desktop: fade + 8px translate + scale 0.98->1, 180ms ease-out.
+     Mobile (bottom sheet): slide-up + fade 200ms ease-out. Backdrop fade 150ms.
+     prefers-reduced-motion: opacity saja (translate/scale/slide OFF). */
+  .w11-backdrop {
+    animation: w11-fade 150ms ease-out;
+  }
+  .w11-modal {
+    animation: w11-modal-in 180ms ease-out;
+  }
+  @media (max-width: 899px) {
+    .w11-modal {
+      animation: w11-sheet-in 200ms ease-out;
+    }
+  }
+  @keyframes w11-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes w11-modal-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes w11-sheet-in {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  /* type cards: 120ms border/tint transition via Tailwind duration-[120ms]
+     transition-colors di kelas tombol; disclosure: height 200ms + chevron rotate
+     (chevron pakai Tailwind transition-transform duration-200). */
+  .w11-disclosure {
+    animation: w11-disclose 200ms ease-out;
+  }
+  @keyframes w11-disclose {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  /* spinner tombol submit (border putih, CSS murni) */
+  .w11-spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    border-top-color: #FFFFFF;
+    border-radius: 50%;
+    animation: w11-spin 700ms linear infinite;
+  }
+  @keyframes w11-spin {
+    to { transform: rotate(360deg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .w11-backdrop,
+    .w11-modal,
+    .w11-disclosure {
+      animation: w11-fade 150ms ease-out; /* opacity saja */
+    }
+    .w11-spinner {
+      animation: w11-spin 1.2s linear infinite;
+    }
+  }
+
   .field-label {
     @apply flex flex-col gap-1 text-sm font-medium;
   }

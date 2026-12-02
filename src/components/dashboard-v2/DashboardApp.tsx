@@ -12,7 +12,7 @@ import { TopBar } from "./TopBar";
 import { RecentResearch, Welcome, YourWorkspaces } from "./Sections";
 import { ComingSoonGeneric } from "./ComingSoon";
 import type { SidebarView } from "./Sidebar";
-import { createWorkspace } from "@/lib/workspace";
+import { NewWorkspaceModal, type WorkspaceShape } from "./NewWorkspaceModal";
 import { clearSession } from "@/lib/auth";
 import { useDashboard } from "./shared";
 import type { Lang } from "./i18n";
@@ -23,7 +23,7 @@ export function DashboardApp() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [view, setView] = useState<SidebarView>("dashboard");
   const { state, data, unauthorized, refetch } = useDashboard();
-  const [creating, setCreating] = useState(false);
+  const [wsModalOpen, setWsModalOpen] = useState(false); // w11: modal New workspace
 
   // 401 -> bersihkan sesi + ke login (dipakai bersama semua section)
   useEffect(() => {
@@ -39,15 +39,14 @@ export function DashboardApp() {
     if (typeof document !== "undefined") document.documentElement.lang = l === "en" ? "en" : "ms";
   }
 
-  async function handleNewWorkspace() {
-    setCreating(true);
-    try {
-      await createWorkspace("New workspace");
-      refetch();
-    } finally {
-      setCreating(false);
-    }
+  // w11: modal "New workspace" — submit mock 800ms lalu land di workspace baru.
+  // TODO sambung nyata: ganti createWorkspaceMock di NewWorkspaceModal.tsx dengan
+  // POST /api/workspaces (kontrak locked) + refetch dashboard setelah sukses.
+  function handleCreated(ws: WorkspaceShape) {
+    refetch();
+    router.push(`/workspace/${ws.id}`);
   }
+  const existingTitles = (data?.workspaces ?? []).map((w) => w.name);
 
   const firstName = data?.user?.name?.trim().split(/\s+/)[0] ?? null;
   const sectionState = state === "ok" ? "ok" : state; // loading | ok | error
@@ -66,13 +65,21 @@ export function DashboardApp() {
         userReady={state === "ok"}
         view={view}
         onView={setView}
+        onNewWorkspace={() => { setMenuOpen(false); setWsModalOpen(true); }}
       />
 
       <div className="flex min-h-screen">
-        <Sidebar lang={lang} user={data?.user ?? null} userReady={state === "ok"} view={view} onView={setView} />
+        <Sidebar
+          lang={lang}
+          user={data?.user ?? null}
+          userReady={state === "ok"}
+          view={view}
+          onView={setView}
+          onNewWorkspace={() => setWsModalOpen(true)}
+        />
 
         <div className="flex min-w-0 flex-[999_1_560px] flex-col">
-          <TopBar lang={lang} onLang={setLang} onMenu={() => setMenuOpen(true)} />
+          <TopBar lang={lang} onLang={setLang} onMenu={() => setMenuOpen(true)} onAdd={() => setWsModalOpen(true)} />
 
           <main id="w9-main" className="flex-1">
             <div className="mx-auto flex max-w-[1080px] flex-col gap-10 px-5 py-10 min-[600px]:px-8 min-[900px]:px-10">
@@ -85,8 +92,8 @@ export function DashboardApp() {
                     data={data}
                     state={sectionState}
                     onRetry={refetch}
-                    creating={creating}
-                    onNew={handleNewWorkspace}
+                    creating={false}
+                    onNew={() => setWsModalOpen(true)}
                   />
                   <RecentResearch lang={lang} data={data} state={sectionState} onRetry={refetch} />
                 </>
@@ -97,6 +104,15 @@ export function DashboardApp() {
           </main>
         </div>
       </div>
+
+      {/* w11: modal New workspace — trigger: TopBar add, nav Research > New workspace, ws.new */}
+      <NewWorkspaceModal
+        open={wsModalOpen}
+        onClose={() => setWsModalOpen(false)}
+        onCreated={handleCreated}
+        lang={lang}
+        existingTitles={existingTitles}
+      />
     </div>
   );
 }

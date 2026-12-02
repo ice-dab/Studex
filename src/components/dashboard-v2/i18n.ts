@@ -7,7 +7,7 @@ export type Lang = "en" | "bm";
 export const COPY = {
   nav: { dashboard: ["Dashboard", "Papan pemuka"], research: ["Research", "Penyelidikan"], converter: ["File converter", "Penukar fail"], rubric: ["Rubric", "Rubrik"], settings: ["Settings", "Tetapan"] },
   research: {
-    new: ["New research", "Penyelidikan baharu"],
+    new: ["New workspace", "Ruang kerja baharu"], // w11: rename dari "New research" (buka modal)
     literature: ["Literature search", "Carian literatur"],
     library: ["My library", "Pustaka saya"],
     workspace: ["Workspace", "Ruang kerja"],
@@ -15,7 +15,7 @@ export const COPY = {
     transcriber: ["Media transcriber", "Pem transkrip media"],
     history: ["History", "Sejarah"],
   },
-  topbar: { search: ["Search papers, DOIs or authors", "Cari kertas, DOI atau penulis"], add: ["Add new research", "Tambah penyelidikan baharu"] },
+  topbar: { search: ["Search papers, DOIs or authors", "Cari kertas, DOI atau penulis"], add: ["Add new workspace", "Tambah ruang kerja baharu"] }, // w11 rename
   welcome: {
     title: ["Welcome back, {name}.", "Selamat kembali, {name}."],
     lead: ["Pick up where you left off, or open a workspace.", "Sambung dari tempat anda berhenti, atau buka ruang kerja."],

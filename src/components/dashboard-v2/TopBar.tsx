@@ -1,16 +1,13 @@
 // RUN_ID=213c3166-a8ed-4d02-98da-b91c5edc52a3
 "use client";
 /* Top bar v2 per spec §5.3: search (UI saja, submit no-op ke /search), toggle
-   EN/BM segmented role=group, tombol primary "Add new research" -> /research/new,
-   tombol menu drawer <900px. Ticker LAMA DIHAPUS (§4: tanpa strip). */
+   EN/BM segmented role=group, tombol primary (w11: "Add new workspace" -> buka
+   modal New workspace, bukan link /research/new), tombol menu drawer <900px. */
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { COPY, pick, type Lang } from "./i18n";
 import { V2Icon } from "./icons";
 
-export function TopBar({ lang, onLang, onMenu }: { lang: Lang; onLang: (l: Lang) => void; onMenu: () => void }) {
-  const router = useRouter();
+export function TopBar({ lang, onLang, onMenu, onAdd }: { lang: Lang; onLang: (l: Lang) => void; onMenu: () => void; onAdd: () => void }) {
   return (
     <header className="flex flex-wrap items-center gap-3 border-b border-[#DCDAD0] px-5 py-4 min-[600px]:px-8 min-[900px]:px-10">
       <button
@@ -27,7 +24,7 @@ export function TopBar({ lang, onLang, onMenu }: { lang: Lang; onLang: (l: Lang)
         className="flex min-w-0 flex-[1_1_260px] max-w-[520px]"
         onSubmit={(e) => {
           e.preventDefault();
-          router.push("/search");
+          window.location.assign("/search");
         }}
       >
         <label htmlFor="topbar-search" className="sr-only">
@@ -61,14 +58,15 @@ export function TopBar({ lang, onLang, onMenu }: { lang: Lang; onLang: (l: Lang)
           ))}
         </div>
 
-        <Link
-          href="/research/new"
-          className="flex h-11 items-center gap-2 rounded-[6px] border border-[#0E6F59] bg-[#0E6F59] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:border-[#0B594A] hover:bg-[#0B594A] focus-visible:w9-focus"
+        <button
+          type="button"
+          onClick={onAdd}
+          className="flex h-11 cursor-pointer items-center gap-2 rounded-[6px] border border-[#0E6F59] bg-[#0E6F59] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:border-[#0B594A] hover:bg-[#0B594A] focus-visible:w9-focus"
         >
           <V2Icon name="plus" size={14} strokeWidth={1.8} />
           <span className="hidden min-[600px]:inline">{pick(lang, COPY.topbar.add)}</span>
           <span className="min-[600px]:hidden" aria-hidden="true">{pick(lang, COPY.topbar.add).split(" ").slice(-1)}</span>
-        </Link>
+        </button>
       </div>
     </header>
   );
