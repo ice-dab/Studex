@@ -11,7 +11,8 @@ from fastapi.testclient import TestClient
 
 MOCK_PASSWORD = "password123"
 
-WS_KEYS = {"id", "name", "type", "project_count", "created_at", "updated_at"}
+WS_KEYS = {"id", "name", "type", "project_count", "description",
+           "output_language", "citation_style", "created_at", "updated_at"}
 RP_KEYS = {"id", "workspace_id", "workspace_name", "name", "purpose", "status",
            "created_at", "updated_at", "last_opened_at"}
 
@@ -163,7 +164,7 @@ def test_dashboard_contract(client):
     assert ws[0]["type"] == "Thesis"
     assert ws[0]["name"] == "My Workspace"
     assert ws[0]["project_count"] == 3
-    assert ws[1]["type"] is None
+    assert ws[1]["type"] == "research_paper"  # W11: default type (dulu None)
     assert ws[1]["project_count"] == 0
 
     # recent_projects: 5 teratas, last_opened_at DESC NULLS LAST
