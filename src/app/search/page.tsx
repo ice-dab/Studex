@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useLang } from "@/i18n";
+import { fmt, useLang } from "@/i18n";
 import { searchPapers } from "@/services/search";
 import type { Paper, SearchResponse } from "@/lib/types";
 import { CredibilityBadge } from "@/components/CredibilityBadge";
+import { ErrorBlock, PageHead, PageShell, SkeletonRows } from "@/components/v2/PageShell";
 import { getWorkspaces, getProjects, savePaperToProject, ApiError } from "@/lib/workspace";
 import type { WsWorkspace, WsProject, PaperSaveResult } from "@/lib/workspace";
 
@@ -53,7 +54,8 @@ export default function SearchPage() {
         }
         setProjectList(all);
       })
-      .catch((e) => setSaveError(e instanceof ApiError ? e.message : "Could not load your projects."));
+      .catch((e) => setSaveError(e instanceof ApiError ? e.message : t("search.loadProjectsErr")));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pickerFor]);
 
   const saveTo = async (pid: string, wid: string) => {
@@ -71,7 +73,7 @@ export default function SearchPage() {
       setSaved({ pid, wid, title: r.paper.title });
       setPickerFor(null);
     } catch (e) {
-      setSaveError(e instanceof ApiError ? e.message : "Save failed. Please try again.");
+      setSaveError(e instanceof ApiError ? e.message : t("search.saveErr"));
     } finally {
       setSavingId(null);
     }
@@ -97,110 +99,118 @@ export default function SearchPage() {
   };
 
   return (
-    <section className="flex flex-col gap-6 py-8">
-      <h1 className="text-2xl font-bold">{t("tool.journal")}</h1>
+    <PageShell>
+      <PageHead eyebrow={t("v2.eyebrow.search")} title={t("tool.journal")} lead={t("search.lead")} />
+
       <form
-        className="flex gap-2"
+        className="flex flex-col gap-2 min-[600px]:flex-row"
         onSubmit={(e) => {
           e.preventDefault();
           run();
         }}
       >
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t("search.placeholder")}
-          className="flex-1 rounded border p-2"
-          aria-label={t("search.placeholder")}
-        />
-        <button
-          type="submit"
-          disabled={loading}
-          className="rounded bg-blue-600 px-4 py-2 font-medium text-white disabled:opacity-50"
-        >
+        <label className="v2-label min-[600px]:flex-1">
+          <span className="sr-only">{t("search.placeholder")}</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("search.placeholder")}
+            className="v2-input"
+          />
+        </label>
+        <button type="submit" disabled={loading} className="v2-btn">
           {t("search.button")}
         </button>
       </form>
 
-      {loading && <p role="status">{t("search.loading")}</p>}
+      {loading && <SkeletonRows n={3} label={t("search.loading")} />}
 
-      {error && (
-        <div role="alert" className="rounded border border-red-300 bg-red-50 p-4 text-red-700">
-          <p>{error}</p>
-          <button onClick={run} className="mt-2 rounded border p-2">
-            {t("search.retry")}
-          </button>
-        </div>
-      )}
+      {error && !loading && <ErrorBlock message={error} onRetry={run} retryLabel={t("search.retry")} />}
 
       {results && results.length === 0 && !error && (
-        <p role="status">{t("search.empty")}</p>
+        <div className="v2-empty p-6">
+          <p className="text-[14px] text-[#3F3E38]">{t("search.empty")}</p>
+        </div>
       )}
 
       {results && results.length > 0 && (
         <div className="flex flex-col gap-4">
-          <p className="text-sm text-gray-600">
+          <p className="v2-meta">
             {t("search.results")} &ldquo;{lastQuery}&rdquo;
           </p>
-          {results.map((paper) => (
-            <article key={paper.id} className="rounded border p-4">
-              <a href={`/search/${encodeURIComponent(paper.id)}`} className="font-semibold hover:underline">
-                {paper.title}
-              </a>
-              <p className="text-sm text-gray-600">
-                {paper.authors.join(", ")} · {paper.year} · {paper.citation_count} {t("paper.citations")}
-              </p>
-              <CredibilityBadge paper={paper} />
-              <button
-                type="button"
-                onClick={() => { setSaved(null); setSaveError(null); setPickerFor(pickerFor?.id === paper.id ? null : paper); }}
-                aria-expanded={pickerFor?.id === paper.id}
-                className="mt-2 rounded border border-teal/40 px-3 py-1.5 text-sm font-medium text-teal-hover hover:bg-teal-soft"
-              >
-                Save to workspace
-              </button>
-              {pickerFor?.id === paper.id && (
-                <div className="mt-2 rounded border border-ink/20 bg-ink/5 p-3 text-sm" role="group" aria-label="Choose a project">
-                  {projectList.length === 0 ? (
-                    <p className="text-ink/70">
-                      No projects yet. <Link href="/workspace" className="font-medium text-teal-hover hover:underline">Create one in Workspace</Link>
-                    </p>
-                  ) : (
-                    <ul className="flex flex-col gap-1">
-                      {projectList.map((p) => (
-                        <li key={p.id}>
-                          <button
-                            type="button"
-                            disabled={savingId !== null}
-                            onClick={() => { const w = wsList.find((w) => w.id === (p as WsProject & { workspace: string }).workspace); if (w) void saveTo(p.id, w.id); }}
-                            className="w-full rounded px-2 py-1.5 text-left hover:bg-teal-soft disabled:opacity-50"
-                          >
-                            {p.name} <span className="text-xs text-ink/60">({wsList.find((w) => w.id === (p as WsProject & { workspace: string }).workspace)?.name ?? "workspace"})</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )}
-            </article>
-          ))}
+          <div className="v2-card v2-rows overflow-hidden">
+            {results.map((paper) => (
+              <article key={paper.id} className="flex flex-col gap-3 px-5 py-4">
+                <a
+                  href={`/search/${encodeURIComponent(paper.id)}`}
+                  className="v2-focus font-serif text-[20px] leading-tight text-[#1A1A18] hover:underline"
+                >
+                  {paper.title}
+                </a>
+                <p className="v2-meta">
+                  {paper.authors.join(", ")} · {paper.year} · {paper.citation_count} {t("paper.citations")}
+                </p>
+                <CredibilityBadge paper={paper} />
+                <button
+                  type="button"
+                  onClick={() => { setSaved(null); setSaveError(null); setPickerFor(pickerFor?.id === paper.id ? null : paper); }}
+                  aria-expanded={pickerFor?.id === paper.id}
+                  className="v2-btn-secondary w-fit"
+                >
+                  {t("search.save")}
+                </button>
+                {pickerFor?.id === paper.id && (
+                  <div className="v2-empty p-4" role="group" aria-label={t("search.chooseProject")}>
+                    {projectList.length === 0 ? (
+                      <p className="text-[14px] text-[#3F3E38]">
+                        {t("search.noProjects")}{" "}
+                        <Link href="/workspace" className="v2-link">
+                          {t("search.createInWs")}
+                        </Link>
+                      </p>
+                    ) : (
+                      <ul className="flex flex-col gap-1">
+                        {projectList.map((p) => (
+                          <li key={p.id}>
+                            <button
+                              type="button"
+                              disabled={savingId !== null}
+                              onClick={() => { const w = wsList.find((w) => w.id === (p as WsProject & { workspace: string }).workspace); if (w) void saveTo(p.id, w.id); }}
+                              className="v2-focus w-full cursor-pointer rounded-[4px] px-2 py-1.5 text-left text-[14px] transition-colors duration-[120ms] hover:bg-[#ECEBE4] disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {p.name}{" "}
+                              <span className="v2-meta">
+                                (
+                                {wsList.find((w) => w.id === (p as WsProject & { workspace: string }).workspace)?.name ??
+                                  t("search.wsFallback")}
+                                )
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
           {saved && (
-            <p role="status" className="rounded border border-teal/40 bg-teal-soft px-4 py-3 text-sm text-teal-hover">
-              Saved “{saved.title}” to your project.{" "}
-              <Link href={`/workspace/${saved.wid}/project/${saved.pid}`} className="font-medium hover:underline">
-                Open project →
+            <p role="status" className="v2-ok px-4 py-3 text-[14px]">
+              {fmt(t("search.savedMsg"), { title: saved.title })}{" "}
+              <Link href={`/workspace/${saved.wid}/project/${saved.pid}`} className="v2-link">
+                {t("search.openProject")}
               </Link>
             </p>
           )}
           {saveError && (
-            <p role="alert" className="rounded border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <p role="alert" className="v2-error px-4 py-3 text-[14px]">
               {saveError}
             </p>
           )}
         </div>
       )}
-    </section>
+    </PageShell>
   );
 }
