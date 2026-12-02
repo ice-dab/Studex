@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useLang } from "@/i18n";
 import { ApiError, getProfile, postProfile } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { ErrorBlock, PageHead, PageShell } from "@/components/v2/PageShell";
 import type { ProfileInput } from "@/lib/types";
 
 export default function SettingsPage() {
@@ -16,8 +16,11 @@ export default function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [nonce, setNonce] = useState(0);
 
   useEffect(() => {
+    setLoading(true);
+    setError(null);
     getProfile()
       .then((p) =>
         setForm({
@@ -40,7 +43,7 @@ export default function SettingsPage() {
       })
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [nonce]);
 
   const set = <K extends keyof ProfileInput>(k: K, v: ProfileInput[K]) =>
     setForm((f) => (f ? { ...f, [k]: v } : f));
@@ -67,94 +70,97 @@ export default function SettingsPage() {
   };
 
   return (
-    <AppShell>
-      <div className="flex flex-col gap-6">
-        <h1 className="font-serif text-2xl font-bold">{t("set.title")}</h1>
+    <PageShell>
+      <PageHead eyebrow={t("v2.eyebrow.settings")} title={t("set.title")} />
 
-        {loading && (
-          <p role="status" className="text-sm text-ink/70">
-            {t("common.loading")}
-          </p>
-        )}
+      {loading && (
+        <div role="status" aria-busy="true" className="v2-card flex max-w-xl flex-col gap-4 p-5">
+          {Array.from({ length: 4 }, (_, i) => (
+            <span key={i} className="flex flex-col gap-2">
+              <span className="v2-skeleton block h-[11px] w-[120px]" />
+              <span className="v2-skeleton block h-[44px] w-full" />
+            </span>
+          ))}
+          <span className="sr-only">{t("common.loading")}</span>
+        </div>
+      )}
 
-        {error && !loading && (
-          <p role="alert" className="rounded border border-bad/40 bg-badsoft px-3 py-2 text-bad">
-            {error}
-          </p>
-        )}
+      {error && !loading && (
+        <ErrorBlock message={error} onRetry={() => setNonce((n) => n + 1)} retryLabel={t("v2.retry")} />
+      )}
 
-        {form && (
-          <form onSubmit={save} className="card flex max-w-lg flex-col gap-4 p-6">
-            <h2 className="font-semibold">{t("set.profile")}</h2>
-            <label className="field-label">
-              {t("onb.field")}
-              <input className="field-input" value={form.field} onChange={(e) => set("field", e.target.value)} />
-            </label>
-            <label className="field-label">
-              {t("onb.department")}
-              <input
-                className="field-input"
-                value={form.department}
-                onChange={(e) => set("department", e.target.value)}
-              />
-            </label>
-            <label className="field-label">
-              {t("set.researchTopic")}
-              <textarea
-                className="field-input min-h-[88px]"
-                value={form.research_topic}
-                onChange={(e) => set("research_topic", e.target.value)}
-              />
-            </label>
-            <label className="field-label">
-              {t("onb.level")}
-              <input className="field-input" value={form.level} onChange={(e) => set("level", e.target.value)} />
-            </label>
-            <label className="field-label">
-              {t("onb.studyYear")}
-              <input
-                className="field-input"
-                value={form.study_year}
-                onChange={(e) => set("study_year", e.target.value)}
-              />
-            </label>
-            <label className="field-label">
-              {t("onb.langSources")}
-              <select
-                className="field-input"
-                value={form.preferred_language}
-                onChange={(e) => set("preferred_language", e.target.value)}
-              >
-                <option value="en">{t("onb.langEn")}</option>
-                <option value="ms">{t("onb.langMs")}</option>
-              </select>
-            </label>
-            {saved && (
-              <p role="status" className="rounded border border-good/40 bg-goodsoft px-3 py-2 text-sm text-good">
-                {t("set.saved")}
-              </p>
-            )}
-            <button type="submit" className="btn-primary w-fit" disabled={busy}>
-              {busy ? t("set.saving") : t("set.save")}
-            </button>
-          </form>
-        )}
-
-        <section className="card flex max-w-lg items-center justify-between gap-4 p-6">
-          <h2 className="font-semibold">{t("set.language")}</h2>
-          <label className="flex items-center gap-2 text-sm">
-            <span className="sr-only">{t("set.language")}</span>
+      {form && (
+        <form onSubmit={save} className="v2-card flex max-w-xl flex-col gap-4 p-5 min-[600px]:p-6">
+          <h2 className="v2-h3">{t("set.profile")}</h2>
+          <label className="v2-label">
+            {t("onb.field")}
+            <input className="v2-input" value={form.field} onChange={(e) => set("field", e.target.value)} />
+          </label>
+          <label className="v2-label">
+            {t("onb.department")}
+            <input className="v2-input" value={form.department} onChange={(e) => set("department", e.target.value)} />
+          </label>
+          <label className="v2-label">
+            {t("set.researchTopic")}
+            <textarea
+              className="v2-input min-h-[88px]"
+              value={form.research_topic}
+              onChange={(e) => set("research_topic", e.target.value)}
+            />
+          </label>
+          <label className="v2-label">
+            {t("onb.level")}
+            <input className="v2-input" value={form.level} onChange={(e) => set("level", e.target.value)} />
+          </label>
+          <label className="v2-label">
+            {t("onb.studyYear")}
+            <input className="v2-input" value={form.study_year} onChange={(e) => set("study_year", e.target.value)} />
+          </label>
+          <label className="v2-label">
+            {t("onb.langSources")}
             <select
-              value={lang}
-              onChange={(e) => setLang(e.target.value as "en" | "ms")}
-              className="min-h-[44px] rounded border border-ink/30 bg-white px-2"
+              className="v2-input"
+              value={form.preferred_language}
+              onChange={(e) => set("preferred_language", e.target.value)}
             >
-              <option value="en">English</option>
-              <option value="ms">Bahasa Melayu</option>
+              <option value="en">{t("onb.langEn")}</option>
+              <option value="ms">{t("onb.langMs")}</option>
             </select>
           </label>
-        </section>
-      </div>
-    </AppShell>
+          {saved && (
+            <p role="status" className="v2-ok px-3 py-2 text-[14px]">
+              {t("set.saved")}
+            </p>
+          )}
+          <button type="submit" className="v2-btn w-fit" disabled={busy}>
+            {busy ? t("set.saving") : t("set.save")}
+          </button>
+        </form>
+      )}
+
+      <section
+        className="v2-card flex max-w-xl flex-wrap items-center justify-between gap-4 p-5 min-[600px]:p-6"
+        aria-labelledby="set-lang-h"
+      >
+        <h2 id="set-lang-h" className="v2-h3">
+          {t("set.language")}
+        </h2>
+        <div role="group" aria-label={t("set.language")} className="flex overflow-hidden rounded-[6px] border border-[#8F8C7E]">
+          {(["en", "ms"] as const).map((l) => (
+            <button
+              key={l}
+              type="button"
+              onClick={() => setLang(l)}
+              aria-pressed={lang === l}
+              className={`v2-focus flex h-11 min-w-[56px] cursor-pointer items-center justify-center px-3 font-mono text-[12px] uppercase leading-none transition-colors duration-[120ms] ${
+                lang === l ? "bg-[#1A1A18] text-white" : "bg-[#FFFFFF] text-[#1A1A18] hover:bg-[#ECEBE4]"
+              }`}
+            >
+              {l === "ms" ? "BM" : "EN"}
+            </button>
+          ))}
+        </div>
+      </section>
+    </PageShell>
   );
 }
