@@ -8,8 +8,13 @@ import { useEffect, useRef } from "react";
 // the stamp attached, per the reference recording.
 // Coarse pointer / reduced-motion / SSR: inert (identity transform).
 // ponytail: ceiling is a generic tilt hook; second tilted surface → extract.
-const MAX_DEG = 4; // rotation cap, degrees (reference: 2–4°)
+const MAX_RX = 7; // rotateX cap, degrees — reference HeroCard spring [7,-7]
+const MAX_RY = 9; // rotateY cap, degrees — reference HeroCard spring [-9,9]
 const K = 0.08; // interpolation factor per frame — settle ≈1s (reference reset)
+const SCALE = 1.02; // board lifts slightly while the pointer is inside
+// Board hover: idle 0_2px_8px/0.06 → hovered 0_12px_32px/0.12, 0.4s (className
+// supplies the idle shadow; JS only swaps to the stronger one, so hover only
+// exists where the rAF tilt loop runs — reduced-motion/touch keep idle).
 
 export function TiltBoard({ children, className = "", testId }: { children: React.ReactNode; className?: string; testId?: string }) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -42,14 +47,26 @@ export function TiltBoard({ children, className = "", testId }: { children: Reac
       // Cursor near the search bar (above center) → lateral neutral, top
       // slightly recessed — matches the recording.
       // (Old code negated Y and kept +X — that pulled the near side FORWARD.)
-      s.try_ = px * MAX_DEG;
-      s.trx = -py * MAX_DEG;
+      // Reference HeroCard maps pointer [-0.5,0.5] linearly onto the full
+      // rotation span (slope = 2*MAX), so the board reaches ±7/±9 at the
+      // edges — the previous px*MAX halved the amplitude.
+      s.try_ = px * 2 * MAX_RY;
+      s.trx = -py * 2 * MAX_RX;
     };
     const onLeave = () => {
       s.active = false;
       s.trx = 0;
       s.try_ = 0;
     };
+
+    // Hover polish, driven by the same rAF state: shadow strengthening and a
+    // small lift come/go with pointer presence, smoothly reset on leave.
+    board.style.transition = "box-shadow 400ms ease";
+    const applyHover = () => {
+      if (s.active) board.style.boxShadow = "0 12px 32px rgba(26,26,26,0.12)";
+      else board.style.boxShadow = "";
+    };
+    let hoverApplied = false;
 
     let raf = 0;
     const tick = () => {
@@ -61,9 +78,18 @@ export function TiltBoard({ children, className = "", testId }: { children: Reac
         s.ry = s.try_;
       }
       if (s.active || s.rx || s.ry) {
-        board.style.transform = `rotateX(${s.rx.toFixed(2)}deg) rotateY(${s.ry.toFixed(2)}deg)`;
+        // Scale leads the rotation and eases back alongside it on leave, so
+        // hover is one continuous feel, not a pop.
+        const lead = Math.max(Math.abs(s.rx) / MAX_RX, Math.abs(s.ry) / MAX_RY);
+        const scale = 1 + (SCALE - 1) * (s.active ? 1 : lead);
+        board.style.transform = `scale(${scale.toFixed(4)}) rotateX(${s.rx.toFixed(2)}deg) rotateY(${s.ry.toFixed(2)}deg)`;
       } else {
         board.style.transform = ""; // fully reset → identity
+      }
+      const wantHover = s.active;
+      if (wantHover !== hoverApplied) {
+        applyHover();
+        hoverApplied = wantHover;
       }
       raf = requestAnimationFrame(tick);
     };
@@ -76,6 +102,8 @@ export function TiltBoard({ children, className = "", testId }: { children: Reac
       wrap.removeEventListener("pointermove", onMove);
       wrap.removeEventListener("pointerleave", onLeave);
       board.style.transform = "";
+      board.style.boxShadow = "";
+      board.style.transition = "";
     };
   }, []);
 
