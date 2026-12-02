@@ -46,21 +46,21 @@ export function AdvisorPanel({
   return (
     <section aria-labelledby={ariaTitleId} className="flex flex-col gap-3">
       <div>
-        <h2 id={ariaTitleId} className="font-semibold">
+        <h2 id={ariaTitleId} className="v2-h3">
           Proposal advisor
         </h2>
-        <p className="text-sm text-ink/70">
+        <p className="v2-body">
           Check a proposal document against a 6-criterion research structure checklist.
         </p>
       </div>
 
-      <p className="rounded border border-ink/20 bg-teal-soft/60 px-4 py-3 text-sm text-ink">
+      <p className="v2-ok px-4 py-3">
         <strong>Rule-based checklist (English only).</strong> This evaluates document{" "}
         <em>structure</em>, not the quality of your proposal.
       </p>
 
       {eligible.length === 0 ? (
-        <p className="card p-6 text-sm text-ink/70">
+        <p className="v2-empty p-6 v2-body">
           No checkable documents in this project yet. Upload a proposal (.pdf, .docx, .txt, .md or .pptx) to use the advisor.
         </p>
       ) : (
@@ -70,7 +70,7 @@ export function AdvisorPanel({
           </label>
           <select
             id="advisor-doc"
-            className="field-input sm:flex-1"
+            className="v2-input sm:flex-1"
             value={selectedId}
             onChange={(e) => setSelectedId(e.target.value)}
           >
@@ -83,7 +83,7 @@ export function AdvisorPanel({
           </select>
           <button
             type="button"
-            className="btn-primary sm:w-fit"
+            className="v2-btn sm:w-fit"
             disabled={!selectedId || busy}
             onClick={run}
           >
@@ -93,13 +93,13 @@ export function AdvisorPanel({
       )}
 
       {busy && (
-        <p role="status" aria-busy="true" className="text-sm text-ink/70">
+        <p role="status" aria-busy="true" className="v2-body">
           Running the checklist…
         </p>
       )}
 
       {error && (
-        <p role="alert" className="rounded border border-bad/40 bg-badsoft px-4 py-3 text-sm text-bad">
+        <p role="alert" className="v2-error px-4 py-3">
           {error}
         </p>
       )}
@@ -116,11 +116,11 @@ function AdvisorResult({ result }: { result: AdvisorResponse }) {
   const of = result.criteria.length;
   return (
     <div className="flex flex-col gap-4">
-      <div className="card flex flex-wrap items-baseline justify-between gap-2 p-4" role="group" aria-label="Advisor total score">
-        <span className="font-serif text-lg font-semibold">
+      <div className="v2-card flex flex-wrap items-baseline justify-between gap-2 p-4" role="group" aria-label="Advisor total score">
+        <span className="font-[family-name:var(--font-serif-v2)] text-[22px]">
           {total} / {of} criteria met
         </span>
-        <span className="font-mono text-xs uppercase tracking-wide text-ink/60">{result.mode}</span>
+        <span className="v2-meta uppercase">{result.mode}</span>
       </div>
       <ul className="flex flex-col gap-2">
         {result.criteria.map((c, i) => (
@@ -129,7 +129,7 @@ function AdvisorResult({ result }: { result: AdvisorResponse }) {
           </li>
         ))}
       </ul>
-      <p className="text-xs text-ink/60">
+      <p className="v2-meta">
         Checklist criteria and guidance are derived from the Leedy &amp; Ormrod undergraduate
         research corpus (cited per criterion). This is a structure check, not a grade — a high
         score does not mean the proposal is good.
@@ -142,13 +142,13 @@ function AdvisorCriterionCard({ c }: { c: AdvisorCriterion }) {
   const [open, setOpen] = useState(false);
   const badge = c.present ? "met" : "missing";
   return (
-    <div className="card p-4">
+    <div className="v2-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="font-medium text-ink">{c.criterion}</h3>
+          <h3 className="font-medium text-[var(--ink)]">{c.criterion}</h3>
           <span
             className={`mt-1 inline-block rounded px-2 py-0.5 text-xs font-medium ${
-              c.present ? "bg-teal-soft text-teal-hover" : "bg-badsoft text-bad"
+              c.present ? "bg-[var(--ok-bg)] text-[var(--accent)]" : "bg-badsoft text-bad"
             }`}
           >
             {badge}
@@ -156,7 +156,7 @@ function AdvisorCriterionCard({ c }: { c: AdvisorCriterion }) {
         </div>
         <button
           type="button"
-          className="btn-secondary shrink-0"
+          className="v2-btn-secondary shrink-0"
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
@@ -164,30 +164,30 @@ function AdvisorCriterionCard({ c }: { c: AdvisorCriterion }) {
         </button>
       </div>
       {open && (
-        <div className="mt-3 flex flex-col gap-3 border-t border-ink/10 pt-3 text-sm">
+        <div className="mt-3 flex flex-col gap-3 border-t border-[var(--line-soft)] pt-3 text-sm">
           {c.quote ? (
             <div>
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-ink/60">Evidence in your document</h4>
-              <blockquote className="mt-1 rounded border border-ink/10 bg-ink/5 px-3 py-2 text-sm leading-relaxed text-ink/80">
+              <h4 className="v2-eyebrow">Evidence in your document</h4>
+              <blockquote className="mt-1 rounded border border-[var(--line-soft)] bg-ink/5 px-3 py-2 text-sm leading-relaxed text-[var(--ink-2)]">
                 “{c.quote}”
                 {c.document_citation && (
-                  <footer className="mt-1 text-xs text-ink/60">
+                  <footer className="mt-1 v2-meta">
                     — your document{c.document_citation.slide != null ? `, page ${c.document_citation.slide}` : ""}
                   </footer>
                 )}
               </blockquote>
             </div>
           ) : (
-            <p className="text-ink/70">No matching evidence found in your document.</p>
+            <p className="v2-body">No matching evidence found in your document.</p>
           )}
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wide text-ink/60">Guidance</h4>
-            <p className="mt-1 leading-relaxed text-ink/80">{c.guidance}</p>
+            <h4 className="v2-eyebrow">Guidance</h4>
+            <p className="mt-1 leading-relaxed text-[var(--ink-2)]">{c.guidance}</p>
           </div>
           {c.corpus_citations.length > 0 && (
             <div>
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-ink/60">Corpus citation</h4>
-              <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-5 text-xs text-ink/70">
+              <h4 className="v2-eyebrow">Corpus citation</h4>
+              <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-5 v2-meta">
                 {c.corpus_citations.map((cc, j) => (
                   <li key={j}>
                     {cc.source} · Slide {cc.slide}

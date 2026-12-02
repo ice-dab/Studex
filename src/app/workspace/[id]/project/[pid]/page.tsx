@@ -8,7 +8,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { fmt, useLang } from "@/i18n";
 import { ApiError } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { useT } from "@/i18n/w12b";
+import { ErrorBlock, PageShell, SkeletonRows } from "@/components/v2/PageShell";
 import { AskPanel } from "@/components/AskPanel";
 import { AdvisorPanel } from "@/components/AdvisorPanel";
 import {
@@ -42,6 +43,7 @@ function formatSize(bytes: number): string {
 export default function ProjectViewPage() {
   const { t } = useLang();
   const router = useRouter();
+  const { t: x } = useT();
   const params = useParams<{ id: string; pid: string }>();
   const wid = params?.id ?? "";
   const pid = params?.pid ?? "";
@@ -135,13 +137,14 @@ export default function ProjectViewPage() {
   };
 
   return (
-    <AppShell>
-      <div className="flex flex-col gap-6">
+    <PageShell>
+      <div className="flex flex-col gap-8">
         <div>
-          <Link href={`/workspace/${wid}`} className="text-sm font-medium text-teal-hover hover:underline">
+          <Link href={`/workspace/${wid}`} className="v2-backlink">
             ← {t("workspace.backToWorkspace")}
           </Link>
-          <div className="mt-1 flex flex-wrap items-center gap-3">
+          <p className="v2-eyebrow mt-2">{x("eyebrow.project")}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
             {renaming ? (
               <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
                 <label htmlFor="proj-rename" className="sr-only">
@@ -149,7 +152,7 @@ export default function ProjectViewPage() {
                 </label>
                 <input
                   id="proj-rename"
-                  className="field-input flex-1"
+                  className="v2-input flex-1"
                   type="text"
                   value={renameValue}
                   maxLength={200}
@@ -160,11 +163,11 @@ export default function ProjectViewPage() {
                   aria-invalid={renameError ? true : undefined}
                   aria-describedby={renameError ? "proj-rename-err" : undefined}
                 />
-                <button className="btn-primary sm:w-fit" disabled={renameBusy} onClick={() => void submitRename()}>
+                <button className="v2-btn sm:w-fit" disabled={renameBusy} onClick={() => void submitRename()}>
                   {renameBusy ? t("workspace.saving") : t("workspace.save")}
                 </button>
                 <button
-                  className="btn-secondary sm:w-fit"
+                  className="v2-btn-secondary sm:w-fit"
                   onClick={() => {
                     setRenaming(false);
                     setRenameError(null);
@@ -175,10 +178,10 @@ export default function ProjectViewPage() {
               </div>
             ) : (
               <>
-                <h1 className="font-serif text-2xl font-bold">{project?.name ?? t("common.loading")}</h1>
+                <h1 className="v2-h1">{project?.name ?? t("common.loading")}</h1>
                 {project && (
                   <button
-                    className="btn-secondary w-fit"
+                    className="v2-btn-secondary w-fit"
                     onClick={() => {
                       setRenameValue(project.name);
                       setRenaming(true);
@@ -191,26 +194,20 @@ export default function ProjectViewPage() {
             )}
           </div>
           {renameError && (
-            <p id="proj-rename-err" role="alert" className="mt-2 text-sm text-bad">
+            <p id="proj-rename-err" role="alert" className="v2-error mt-2 px-4 py-3">
               {renameError}
             </p>
           )}
         </div>
 
-        {error && (
-          <p role="alert" className="rounded border border-bad/40 bg-badsoft px-4 py-3 text-bad">
-            {t("workspace.errLoad")}
-          </p>
-        )}
+        {error && <ErrorBlock message={t("workspace.errLoad")} />}
 
-        {project === null && !error && (
-          <div role="status" aria-busy="true" className="h-16 rounded border border-ink/10 bg-ink/5" />
-        )}
+        {project === null && !error && <SkeletonRows n={2} label={t("common.loading")} />}
 
         <div className="flex flex-col gap-8 lg:flex-row lg:gap-8">
           <div className="min-w-0 flex-1 flex flex-col gap-8">
-            <section aria-labelledby="proj-upload-heading" className="flex flex-col gap-2">
-              <h2 id="proj-upload-heading" className="font-semibold">
+            <section aria-labelledby="proj-upload-heading" className="flex flex-col gap-3">
+              <h2 id="proj-upload-heading" className="v2-h3">
                 {t("workspace.upload")}
               </h2>
               <button
@@ -218,12 +215,12 @@ export default function ProjectViewPage() {
                 aria-describedby="proj-upload-hint"
                 disabled={busyUpload}
                 onClick={() => inputRef.current?.click()}
-                className="card flex min-h-[44px] flex-col items-center gap-2 p-6 text-center hover:border-teal/50 disabled:opacity-50"
+                className="v2-dropzone disabled:opacity-50"
               >
-                <span className="text-sm text-ink/70">
+                <span className="text-[16px] text-[var(--ink-2)]">
                   {busyUpload ? t("workspace.uploading") : t("workspace.upload")}
                 </span>
-                <span id="proj-upload-hint" className="text-xs text-ink/60">
+                <span id="proj-upload-hint" className="v2-meta">
                   {t("workspace.uploadHint")}
                 </span>
               </button>
@@ -236,34 +233,32 @@ export default function ProjectViewPage() {
                 onChange={(e) => onPick(e.target.files?.[0] ?? null)}
               />
               {uploadError && (
-                <p role="alert" className="rounded border border-bad/40 bg-badsoft px-4 py-3 text-sm text-bad">
-                  {uploadError}
-                </p>
+                <ErrorBlock message={uploadError} />
               )}
             </section>
 
-            <section aria-labelledby="proj-docs-heading" className="flex flex-col gap-2">
-              <h2 id="proj-docs-heading" className="font-semibold">
+            <section aria-labelledby="proj-docs-heading" className="flex flex-col gap-3">
+              <h2 id="proj-docs-heading" className="v2-h3">
                 {t("workspace.docs")}
               </h2>
               {documents === null && !error && (
-                <div role="status" aria-busy="true" className="h-16 rounded border border-ink/10 bg-ink/5" />
+                <SkeletonRows n={2} label={t("common.loading")} />
               )}
               {documents !== null && documents.length === 0 && (
-                <p className="card p-6 text-sm text-ink/70">{t("workspace.emptyDocs")}</p>
+                <p className="v2-empty v2-body p-6">{t("workspace.emptyDocs")}</p>
               )}
               {documents !== null && documents.length > 0 && (
                 <ul className="flex flex-col gap-2">
                   {documents.map((d) => (
-                    <li key={d.id} className="card flex items-center justify-between gap-4 p-4">
+                    <li key={d.id} className="v2-card flex items-center justify-between gap-4 p-4">
                       <span className="min-w-0">
-                        <span className="block truncate font-medium text-ink">{d.name}</span>
-                        <span className="block text-sm text-ink/70">
+                        <span className="block truncate text-[16px] font-medium text-[var(--ink)]">{d.name}</span>
+                        <span className="v2-meta block">
                           {d.kind} · {formatSize(d.size_bytes)}
                         </span>
                       </span>
                       <button
-                        className="btn-secondary shrink-0"
+                        className="v2-btn-secondary shrink-0"
                         disabled={removingId === d.id}
                         onClick={() => onRemove(d)}
                         aria-label={`${t("workspace.remove")} ${d.name}`}
@@ -291,12 +286,12 @@ export default function ProjectViewPage() {
         </div>
 
         {project && (
-          <p className="text-xs text-ink/60">
+          <p className="v2-meta">
             {fmt(t("workspace.docCount"), { n: project.document_count })} ·{" "}
             {fmt(t("workspace.sessionCount"), { n: project.ask_session_count })}
           </p>
         )}
       </div>
-    </AppShell>
+    </PageShell>
   );
 }

@@ -109,10 +109,10 @@ export function AskPanel({
 
   return (
     <section aria-labelledby={ariaTitleId} className="flex flex-col gap-4">
-      <h2 id={ariaTitleId} className="font-semibold">
+      <h2 id={ariaTitleId} className="v2-h3">
         {mode.kind === "workspace" ? t("workspace.askTitle") : t("workspace.projectMode")}
       </h2>
-      <p className="text-sm text-ink/70">{t("workspace.askHint")}</p>
+      <p className="v2-body">{t("workspace.askHint")}</p>
 
       <div className="flex flex-col gap-2 sm:flex-row">
         <label htmlFor="ws-ask-question" className="sr-only">
@@ -120,7 +120,7 @@ export function AskPanel({
         </label>
         <input
           id="ws-ask-question"
-          className="field-input flex-1"
+          className="v2-input flex-1"
           type="text"
           value={question}
           maxLength={500}
@@ -136,25 +136,25 @@ export function AskPanel({
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? "ws-ask-err" : undefined}
         />
-        <button className="btn-primary sm:w-fit shrink-0" disabled={busy} onClick={() => void onAsk()}>
+        <button className="v2-btn sm:w-fit shrink-0" disabled={busy} onClick={() => void onAsk()}>
           {busy ? t("workspace.asking") : t("workspace.ask")}
         </button>
       </div>
       {error && (
-        <p id="ws-ask-err" role="alert" className="rounded border border-bad/40 bg-badsoft px-4 py-3 text-sm text-bad">
+        <p id="ws-ask-err" role="alert" className="v2-error px-4 py-3">
           {error}
         </p>
       )}
 
       {result && (
-        <div className="card flex flex-col gap-3 p-4">
-          <p className="inline-flex w-fit items-center rounded bg-teal-soft px-2 py-0.5 text-xs font-medium text-teal-hover">
+        <div className="v2-card flex flex-col gap-3 p-4">
+          <p className="inline-flex w-fit items-center rounded bg-[var(--ok-bg)] px-2 py-0.5 text-xs font-medium text-[var(--accent)]">
             {modeLabel} · {result.mode}
           </p>
-          <p className="whitespace-pre-line text-base text-ink">{result.answer}</p>
+          <p className="whitespace-pre-line text-[16px] text-[var(--ink)]">{result.answer}</p>
           {result.citations.length > 0 && (
-            <div className="flex flex-col gap-2 border-t border-ink/10 pt-3">
-              <h3 className="text-sm font-semibold text-ink/80">{t("workspace.citations")}</h3>
+            <div className="flex flex-col gap-2 border-t border-[var(--line-soft)] pt-3">
+              <h3 className="v2-eyebrow">{t("workspace.citations")}</h3>
               <ul className="flex flex-col gap-2">
                 {result.citations.map((c, i) => (
                   <li key={`${c.file_id}-${c.page}-${c.segment_index}-${i}`}>
@@ -162,13 +162,13 @@ export function AskPanel({
                       onClick={() => onCitationClick(i)}
                       aria-expanded={activeCitation === i}
                       aria-controls="ws-active-citation"
-                      className="card w-full min-h-[44px] px-4 py-3 text-left hover:border-teal/50"
+                      className="v2-card w-full min-h-[44px] px-4 py-3 text-left hover:border-[var(--ink)]"
                     >
-                      <span className="text-sm font-medium text-teal-hover">
+                      <span className="text-sm font-medium text-[var(--accent)]">
                         [{i + 1}] {c.project_name ?? "—"} · {c.file_name ?? "—"}
                         {c.page !== null ? ` · ${t("topic.year")} ${c.page}` : ""}
                       </span>
-                      <span className="mt-1 block truncate text-sm text-ink/70">{c.snippet}</span>
+                      <span className="mt-1 block truncate v2-body">{c.snippet}</span>
                     </button>
                   </li>
                 ))}
@@ -181,14 +181,14 @@ export function AskPanel({
                   role="region"
                   aria-live="polite"
                   aria-label={`Citation ${activeCitation + 1}`}
-                  className="card p-4"
+                  className="v2-card p-4"
                 >
-                  <p className="text-xs font-semibold uppercase tracking-wide text-ink/60">
+                  <p className="v2-eyebrow">
                     {result.citations[activeCitation].project_name} —{" "}
                     {result.citations[activeCitation].file_name}
                   </p>
                   <p className="mt-2 text-base leading-relaxed">
-                    <mark className="rounded bg-warnsoft px-1 py-0.5 text-ink">
+                    <mark className="v2-mark">
                       {result.citations[activeCitation].snippet}
                     </mark>
                   </p>
@@ -200,7 +200,7 @@ export function AskPanel({
       )}
 
       {/* Session history — visible at every breakpoint (inline, below the ask box) */}
-      <div className="flex flex-col gap-2 border-t border-ink/10 pt-4">
+      <div className="flex flex-col gap-2 border-t border-[var(--line-soft)] pt-4">
         <SessionList
           sessions={sessions}
           loadSessions={loadSessions}
@@ -210,21 +210,21 @@ export function AskPanel({
         />
       </div>
 
-      <button className="btn-secondary w-fit" onClick={newSession}>
+      <button className="v2-btn-secondary w-fit" onClick={newSession}>
         {t("workspace.newSession")}
       </button>
 
       {openSession && (
-        <div className="card flex flex-col gap-3 p-4" aria-live="polite">
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink/60">{openSession.title}</p>
+        <div className="v2-card flex flex-col gap-3 p-4" aria-live="polite">
+          <p className="v2-eyebrow">{openSession.title}</p>
           {openSession.results.map((r, i) => (
-            <div key={i} className="flex flex-col gap-1 border-b border-ink/10 pb-3 last:border-b-0 last:pb-0">
-              <p className="text-sm font-medium text-ink">{r.question}</p>
-              <p className="whitespace-pre-line text-sm text-ink/80">{r.answer}</p>
+            <div key={i} className="flex flex-col gap-1 border-b border-[var(--line-soft)] pb-3 last:border-b-0 last:pb-0">
+              <p className="text-[16px] font-medium text-[var(--ink)]">{r.question}</p>
+              <p className="whitespace-pre-line text-[16px] text-[var(--ink-2)]">{r.answer}</p>
               {r.citations.length > 0 && (
                 <ul className="flex flex-col gap-1">
                   {r.citations.map((c, j) => (
-                    <li key={j} className="text-xs text-ink/70">
+                    <li key={j} className="v2-meta">
                       [{j + 1}] {c.project_name ?? "—"} · {c.file_name ?? "—"}
                       {c.page !== null ? ` · page ${c.page}` : ""}
                     </li>
@@ -256,14 +256,14 @@ function SessionList({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-ink/80">{t("workspace.history")}</h3>
-        <button className="text-sm text-teal-hover hover:underline" onClick={loadSessions}>
+        <h3 className="v2-eyebrow">{t("workspace.history")}</h3>
+        <button className="text-sm text-[var(--accent)] hover:underline" onClick={loadSessions}>
           ↻
         </button>
       </div>
-      {sessions === null && <p className="text-sm text-ink/60">{t("common.loading")}</p>}
+      {sessions === null && <p className="v2-meta">{t("common.loading")}</p>}
       {sessions !== null && sessions.length === 0 && (
-        <p className="text-sm text-ink/60">{t("workspace.historyEmpty")}</p>
+        <p className="v2-meta">{t("workspace.historyEmpty")}</p>
       )}
       {sessions !== null && sessions.length > 0 && (
         <ul className="flex flex-col gap-1">
@@ -272,19 +272,19 @@ function SessionList({
               <button
                 onClick={() => openSessionDetail(s.id)}
                 aria-current={openSession?.id === s.id ? "true" : undefined}
-                className={`flex min-h-[44px] w-full flex-col items-start rounded px-3 py-2 text-left hover:bg-teal-soft ${
-                  openSession?.id === s.id ? "bg-teal-soft" : ""
+                className={`flex min-h-[44px] w-full flex-col items-start rounded px-3 py-2 text-left hover:bg-[var(--hover)] ${
+                  openSession?.id === s.id ? "bg-[var(--ok-bg)]" : ""
                 }`}
               >
-                <span className="truncate text-sm font-medium text-ink">{s.title}</span>
-                <span className="text-xs text-ink/60">{fmt(t("workspace.resultCount"), { n: s.result_count })}</span>
+                <span className="truncate text-[16px] font-medium text-[var(--ink)]">{s.title}</span>
+                <span className="v2-meta">{fmt(t("workspace.resultCount"), { n: s.result_count })}</span>
               </button>
             </li>
           ))}
         </ul>
       )}
       {sessionBusy && (
-        <p role="status" className="text-sm text-ink/60">
+        <p role="status" className="v2-meta">
           {t("common.loading")}
         </p>
       )}
