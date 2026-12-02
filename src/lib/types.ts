@@ -99,6 +99,22 @@ export interface HistoryResponse {
   pages: number;
 }
 
+export interface ScoreBreakdownComponent {
+  name: string;
+  weight: number;
+  points: number;
+  reasons: string[];
+}
+
+export interface ScoreV2 {
+  score: number;
+  tier: "High" | "Medium" | "Low";
+  badges: string[];
+  hidden: boolean;
+  breakdown: ScoreBreakdownComponent[];
+  weights: Record<string, number>;
+}
+
 export interface TopicJournal {
   id: string;
   title: string;
@@ -111,6 +127,13 @@ export interface TopicJournal {
   source_url: string | null;
   journal: string | null;
   credibility_rubric: CredibilityResult;
+  // W13 backend: explainable score v2 (null on rows from before W13)
+  score_breakdown?: ScoreV2 | null;
+  score_tier?: "High" | "Medium" | "Low" | null;
+  doc_type?: string | null;
+  language?: string | null;
+  oa_url?: string | null;
+  hidden?: boolean;
   prisma_stage: "identified" | "screened" | "eligible" | "included";
 }
 
