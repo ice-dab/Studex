@@ -97,6 +97,9 @@
   background: var(--paper);
   display: grid;
   grid-template-columns: 1fr;
+  position: relative;
+  /* §10.4 curtain: root clips the 32px overshoot — no horizontal scrollbar. */
+  overflow: hidden;
 }
 
 /* Mobile base (§6): single column, brand collapses to compact header,
@@ -148,18 +151,32 @@
   .ax-form-col { padding: 48px 32px; }
 }
 
-/* Route transition §10: brand column animates sides, form column crossfades. */
-.ax-brand, .ax-form-col {
-  transition: order 0s;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .ax-brand, .ax-form-col {
-    animation: ax-routeswap 500ms ease-in-out;
+/* Route transition §10 Rev2: curtain sweep. Brand column travels above both
+   forms; the OLD form is parked absolutely in its old half and unmounts after
+   the sweep; the NEW form reveals (fade+rise) as the column passes center. */
+@media (min-width: 761px) {
+  .ax-sweeping .ax-brand {
+    z-index: 30;
+    will-change: transform;
+    pointer-events: none;
   }
-}
-@keyframes ax-routeswap {
-  0%   { opacity: 0; }
-  100% { opacity: 1; }
+  .ax-sweeping .ax-form-col,
+  .ax-sweeping .ax-form-old {
+    pointer-events: none;
+  }
+  .ax-form-old {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 32px;
+    z-index: 10;
+  }
+  .ax-form-old-left { left: 0; }
+  .ax-form-old-right { right: 0; }
 }
 
 .ax-brand-top { display: flex; flex-direction: column; gap: 8px; }
@@ -489,23 +506,34 @@
   margin: 0;
 }
 
-/* §10 Load motion: brand stage slides 40px from its outer edge, form rises 16px. */
+/* §10.4 mobile <=760px: brand header stays; only the form crossfades 250ms. */
+@media (max-width: 760px) {
+  @media (prefers-reduced-motion: no-preference) {
+    .ax-form-col { animation: ax-form-crossfade 250ms ease-out; }
+  }
+}
+/* §10.4 reduced motion: swap instantly, crossfade forms over 150ms. */
+@media (prefers-reduced-motion: reduce) {
+  .ax-form-col { animation: ax-form-crossfade 150ms ease-out; }
+}
+@keyframes ax-form-crossfade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* §10.3 first load: brand column content fades in 600ms (no slide), form
+   fades+rise 16px 600ms with 150ms delay. Only transform+opacity. */
 @media (prefers-reduced-motion: no-preference) {
-  .ax-login .ax-brand { animation: ax-brand-in-left 800ms ease-out; }
-  .ax-signup .ax-brand { animation: ax-brand-in-right 800ms ease-out; }
+  .ax-brand { animation: ax-brand-fade 600ms ease-out; }
   .ax-panel { animation: ax-form-rise 600ms ease-out 150ms backwards; }
 }
-@keyframes ax-brand-in-left {
-  from { opacity: 0; transform: translateX(-40px); }
-  to   { opacity: 1; transform: translateX(0); }
-}
-@keyframes ax-brand-in-right {
-  from { opacity: 0; transform: translateX(40px); }
-  to   { opacity: 1; transform: translateX(0); }
+@keyframes ax-brand-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes ax-form-rise {
   from { opacity: 0; transform: translateY(16px); }
-  to   { opacity: 1; transform: translateY(0); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 /* §10 reduced motion: no slide, no rise, no rotation; instant state changes. */
@@ -513,7 +541,8 @@
   .ax-login .ax-brand,
   .ax-signup .ax-brand,
   .ax-panel,
-  .ax-orbits { animation: none !important; }
+  .ax-orbits,
+  .ax-orbit-spin { animation: none !important; }
   .ax-brand, .ax-form-col, .ax-submit, .ax-input-wrap { transition: none !important; }
 }
 

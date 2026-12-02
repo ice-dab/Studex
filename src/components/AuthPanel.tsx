@@ -186,6 +186,7 @@ export function AuthPanel({ initialMode }: AuthPanelProps) {
         <button type="button" className="ax-link" onClick={() => switchMode("sign-up")}>
           {t("nav.signup")}
         </button>
+        {/* §8 locked copy: login link says "Sign up" */}
       </p>
     </form>
   );
@@ -343,7 +344,7 @@ export function AuthPanel({ initialMode }: AuthPanelProps) {
       <p className="ax-switch">
         {t("auth.haveAccountQ")}{" "}
         <button type="button" className="ax-link" onClick={() => switchMode("sign-in")}>
-          {t("nav.login")}
+          {t("auth.signInAction")}
         </button>
       </p>
     </form>
