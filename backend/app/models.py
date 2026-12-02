@@ -417,3 +417,23 @@ class SavePaperResponse(BaseModel):
     file_id: str
     kind: str
     note: str | None = None
+
+
+# ---- Wave 5 F4: research assistant ----
+
+
+class AskRequest(BaseModel):
+    file_id: str = Field(min_length=1, max_length=64)
+    question: str = Field(min_length=1, max_length=2000)
+
+
+class AskResultCitation(BaseModel):
+    page: int
+    snippet: str
+    segment_index: int
+
+
+class AskResponse(BaseModel):
+    answer: str
+    mode: str  # "ilmu" | "extractive"
+    citations: list[AskResultCitation]

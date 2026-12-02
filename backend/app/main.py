@@ -65,7 +65,12 @@ from .sources import compose_query, dedup, guided_fetch
 
 load_dotenv()  # backend/.env for local dev; real env vars win
 
-DEFAULT_CORS = "http://localhost:3000"
+DEFAULT_CORS = ",".join([
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:3111",
+    "http://127.0.0.1:3111",
+])
 _origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", DEFAULT_CORS).split(",") if o.strip()]
 
 app = FastAPI(title="Studex API")
@@ -75,11 +80,13 @@ from .pdfstudio import router as pdfstudio_router  # noqa: E402
 from .chatpdf import router as chatpdf_router  # noqa: E402
 from .media import router as media_router  # noqa: E402
 from .matrix import router as matrix_router  # noqa: E402
+from .research_assistant import router as research_router  # noqa: E402
 
 app.include_router(pdfstudio_router)
 app.include_router(chatpdf_router)
 app.include_router(media_router)
 app.include_router(matrix_router)
+app.include_router(research_router)
 
 app.add_middleware(
     CORSMiddleware,
