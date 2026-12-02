@@ -10,7 +10,8 @@ import {
   fileDownloadUrl,
 } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { useT } from "@/i18n/w12b";
+import { ErrorBlock, PageHead, PageShell } from "@/components/v2/PageShell";
 import {
   ACCEPTED_EXTS,
   MAX_MB,
@@ -54,6 +55,7 @@ async function authedDownload(fileId: string, name: string) {
 
 export default function PdfConverterPage() {
   const router = useRouter();
+  const { t: x } = useT();
   const [file, setFile] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [pickError, setPickError] = useState<string | null>(null);
@@ -111,7 +113,7 @@ export default function PdfConverterPage() {
     setDownloadError(null);
     setResults(null);
     setBusy("upload");
-    setBusyMsg("Uploading file…");
+    setBusyMsg(x("pdf.uploading"));
     try {
       let id = fileId;
       if (!id) {
@@ -120,7 +122,7 @@ export default function PdfConverterPage() {
         setFileId(id);
       }
       setBusy("convert");
-      setBusyMsg(`Converting to ${TARGET_LABEL[chosen]}…`);
+      setBusyMsg(x("pdf.converting", { t: TARGET_LABEL[chosen] }));
       const r = await convertPdf(id, chosen);
       const items: ResultItem[] = r.file_ids?.length
         ? r.file_ids.map((fid, i) => ({ id: fid, name: `${stem(file.name)}-${i + 1}.${extForTarget(chosen)}` }))
@@ -128,12 +130,12 @@ export default function PdfConverterPage() {
           ? [{ id: r.file_id, name: `${stem(file.name)}.${extForTarget(chosen)}` }]
           : [];
       if (items.length === 0) {
-        setActionError("Conversion returned no downloadable file. Please try again.");
+        setActionError(x("pdf.errNone"));
       } else {
         setResults(items);
       }
     } catch (e) {
-      handleApiError(e, "Conversion failed. Please try again.");
+      handleApiError(e, x("pdf.errConvert"));
     } finally {
       setBusy(null);
       setBusyMsg("");
@@ -145,7 +147,7 @@ export default function PdfConverterPage() {
     try {
       await authedDownload(item.id, item.name);
     } catch {
-      setDownloadError("Download failed. Please try again.");
+      setDownloadError(x("pdf.errDownload"));
     }
   };
 
@@ -156,12 +158,10 @@ export default function PdfConverterPage() {
     try {
       const res = await cleanupFiles();
       setCleanupMsg(
-        res.deleted > 0
-          ? `${res.deleted} file${res.deleted === 1 ? "" : "s"} deleted.`
-          : "No old files to delete.",
+        res.deleted > 0 ? x("pdf.deleted", { n: res.deleted }) : x("pdf.noneDeleted"),
       );
     } catch (e) {
-      handleApiError(e, "Cleanup failed. Please try again.");
+      handleApiError(e, x("pdf.cleanupErr"));
     } finally {
       setBusy(null);
     }
@@ -171,175 +171,141 @@ export default function PdfConverterPage() {
   const fromPdf = file ? targetsFor(file.name).includes("md") : true;
 
   return (
-    <AppShell>
-      <div className="flex flex-col gap-6">
-        <h1 className="font-serif text-2xl font-bold">PDF Converter</h1>
-        <p className="text-sm text-ink/70">
-          Convert PDFs to Markdown, text, Word, HTML, or images — or turn Markdown, text, and
-          Word files back into PDFs.
-        </p>
+    <PageShell>
+      <PageHead eyebrow={x("eyebrow.pdf")} title={x("pdf.title")} lead={x("pdf.lead")} />
 
-        <section aria-labelledby="upload-heading" className="flex flex-col gap-2">
-          <h2 id="upload-heading" className="font-semibold">
-            Upload a file
-          </h2>
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label={`Upload a PDF, Markdown, text, or Word file (max ${MAX_MB}MB)`}
-            aria-describedby="upload-hint"
-            className={`card flex flex-col items-center gap-2 p-6 text-center ${
-              dragOver ? "border-teal bg-teal-soft" : ""
-            }`}
-            onDragOver={(e) => {
+      <section aria-labelledby="upload-heading" className="flex flex-col gap-3">
+        <h2 id="upload-heading" className="v2-h3">{x("pdf.upload")}</h2>
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={x("pdf.aria", { n: MAX_MB })}
+          aria-describedby="upload-hint"
+          className="v2-dropzone"
+          data-drag={dragOver}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragOver(true);
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragOver(false);
+            onPick(e.dataTransfer.files?.[0] ?? null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
-              setDragOver(true);
-            }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDragOver(false);
-              onPick(e.dataTransfer.files?.[0] ?? null);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                inputRef.current?.click();
-              }
-            }}
-            onClick={() => inputRef.current?.click()}
-          >
-            <p className="text-sm text-ink/70">
-              Drop a file here or click to browse. We detect the direction automatically.
-            </p>
-            <p id="upload-hint" className="text-xs text-ink/60">
-              pdf, md, txt, docx · max {MAX_MB}MB
-            </p>
-            <input
-              ref={inputRef}
-              id="pdf-convert-file-input"
-              type="file"
-              accept={ACCEPTED_EXTS.map((e) => `.${e}`).join(",")}
-              className="sr-only"
-              onChange={(e) => onPick(e.target.files?.[0] ?? null)}
-            />
-          </div>
-          {file && (
-            <p className="text-sm text-ink/70" role="status">
-              {file.name} ({(file.size / (1024 * 1024)).toFixed(1)} MB) ·{" "}
-              {fromPdf ? "PDF → other formats" : "Document → PDF (round-trip)"}
-            </p>
-          )}
-          {pickError && (
-            <p role="alert" className="rounded border border-bad/40 bg-badsoft px-4 py-3 text-sm text-bad">
-              {pickError}
-            </p>
-          )}
-        </section>
-
+              inputRef.current?.click();
+            }
+          }}
+          onClick={() => inputRef.current?.click()}
+        >
+          <p className="text-[16px] text-[var(--ink-2)]">{x("pdf.drop")}</p>
+          <p id="upload-hint" className="v2-meta">{x("pdf.hint", { n: MAX_MB })}</p>
+          <input
+            ref={inputRef}
+            id="pdf-convert-file-input"
+            type="file"
+            accept={ACCEPTED_EXTS.map((e) => `.${e}`).join(",")}
+            className="sr-only"
+            tabIndex={-1}
+            onChange={(e) => onPick(e.target.files?.[0] ?? null)}
+          />
+        </div>
         {file && (
-          <section aria-labelledby="target-heading" className="flex flex-col gap-3">
-            <h2 id="target-heading" className="font-semibold">
-              Convert to
-            </h2>
-            <fieldset className="flex flex-wrap gap-2" aria-label="Target format">
-              {chips.map((c) => (
-                <label
-                  key={c}
-                  className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded border px-4 py-2 text-sm font-medium ${
-                    target === c
-                      ? "border-teal bg-teal-soft text-teal-hover"
-                      : "border-ink/20 bg-white text-ink hover:border-teal/50"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="convert-target"
-                    value={c}
-                    checked={target === c}
-                    onChange={() => setTarget(c)}
-                    className="sr-only"
-                  />
-                  <span>{TARGET_LABEL[c]}</span>
-                </label>
-              ))}
-            </fieldset>
-            <button
-              onClick={() => void doUploadAndConvert(target)}
-              disabled={busy !== null}
-              className="btn-primary w-fit"
-            >
-              Convert
-            </button>
-          </section>
+          <p className="v2-meta" role="status">
+            {file.name} ({(file.size / (1024 * 1024)).toFixed(1)} MB) · {fromPdf ? x("pdf.dirPdf") : x("pdf.dirDoc")}
+          </p>
         )}
+        {pickError && <ErrorBlock message={pickError} />}
+      </section>
 
-        {busy && (
-          <p role="status" aria-busy="true" className="text-sm text-ink/70">
-            {busyMsg}
-          </p>
-        )}
-        {actionError && (
-          <p role="alert" className="rounded border border-bad/40 bg-badsoft px-4 py-3 text-sm text-bad">
-            {actionError}
-          </p>
-        )}
+      {file && (
+        <section aria-labelledby="target-heading" className="flex flex-col gap-3">
+          <h2 id="target-heading" className="v2-h3">{x("pdf.convertTo")}</h2>
+          <fieldset className="flex flex-wrap gap-2" aria-label={x("pdf.targetAria")}>
+            {chips.map((c) => (
+              <label key={c} className="v2-chip" data-on={target === c}>
+                <input
+                  type="radio"
+                  name="convert-target"
+                  value={c}
+                  checked={target === c}
+                  onChange={() => setTarget(c)}
+                  className="sr-only"
+                />
+                <span>{TARGET_LABEL[c]}</span>
+              </label>
+            ))}
+          </fieldset>
+          <button onClick={() => void doUploadAndConvert(target)} disabled={busy !== null} className="v2-btn w-fit">
+            {x("pdf.convert")}
+          </button>
+        </section>
+      )}
 
-        {results && results.length > 0 && (
-          <section aria-labelledby="result-heading" className="flex flex-col gap-2">
-            <h2 id="result-heading" className="font-semibold">
-              Result
-            </h2>
-            <ul className="card flex flex-col gap-2 p-4">
-              {results.map((r) => (
-                <li key={r.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <span className="truncate font-serif text-base font-semibold text-ink">{r.name}</span>
-                  <button onClick={() => void doDownload(r)} className="btn-secondary w-fit">
-                    Download
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {results.length > 1 && (
-              <p className="text-xs text-ink/60">One image per page of your PDF.</p>
-            )}
-          </section>
-        )}
-        {downloadError && (
-          <p role="alert" className="text-sm text-bad">
-            {downloadError}
-          </p>
-        )}
+      {busy && busy !== "cleanup" && (
+        <div role="status" aria-busy="true" className="v2-card flex flex-col gap-3 p-5">
+          <span className="v2-skeleton block h-[22px] w-[50%]" />
+          <span className="v2-skeleton block h-[11px] w-[80%]" />
+          <p className="v2-body">{busyMsg}</p>
+        </div>
+      )}
+      {actionError && <ErrorBlock message={actionError} />}
 
-        <footer className="mt-2 flex items-center justify-between gap-4 border-t border-ink/10 pt-4">
-          <p className="text-xs text-ink/60">
-            Files you upload are available in{" "}
-            <a href="/library" className="text-teal-hover underline">
-              My Library
-            </a>
-            .
-          </p>
-          <div className="flex flex-col items-end gap-1">
-            {cleanupMsg && (
-              <p role="status" className="text-xs text-teal">
-                {cleanupMsg}
-              </p>
-            )}
-            <button
-              onClick={() => {
-                setCleanupMsg(null);
-                void doCleanup();
-              }}
-              disabled={busy !== null}
-              className="btn-secondary w-fit text-xs"
-              aria-label="Clean old files from server"
-            >
-              Clean old files
-            </button>
-          </div>
-        </footer>
-      </div>
-    </AppShell>
+      {!results && !busy && !actionError && (
+        <div className="v2-empty p-6">
+          <p className="v2-body">{x("pdf.noResult")}</p>
+        </div>
+      )}
+
+      {results && results.length > 0 && (
+        <section aria-labelledby="result-heading" className="flex flex-col gap-3">
+          <h2 id="result-heading" className="v2-h3">{x("pdf.result")}</h2>
+          <ul className="v2-card v2-rows overflow-hidden">
+            {results.map((r) => (
+              <li key={r.id} className="flex flex-col gap-2 px-5 py-4 min-[600px]:flex-row min-[600px]:items-center min-[600px]:justify-between">
+                <span className="min-w-0 truncate font-[family-name:var(--font-serif-v2)] text-[18px]">{r.name}</span>
+                <button onClick={() => void doDownload(r)} className="v2-btn-secondary w-fit">
+                  {x("pdf.download")}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {results.length > 1 && <p className="v2-meta">{x("pdf.perPage")}</p>}
+        </section>
+      )}
+      {downloadError && <ErrorBlock message={downloadError} />}
+
+      <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--line)] pt-5">
+        <p className="v2-meta">
+          {x("pdf.footer")}{" "}
+          <a href="/library" className="v2-link">
+            {x("pdf.library")}
+          </a>
+          .
+        </p>
+        <div className="flex flex-col items-end gap-1">
+          {cleanupMsg && (
+            <p role="status" className="v2-meta" style={{ color: "var(--ok-fg)" }}>
+              {cleanupMsg}
+            </p>
+          )}
+          <button
+            onClick={() => {
+              setCleanupMsg(null);
+              void doCleanup();
+            }}
+            disabled={busy !== null}
+            className="v2-btn-secondary w-fit"
+            aria-label={x("pdf.cleanAria")}
+          >
+            {x("pdf.clean")}
+          </button>
+        </div>
+      </footer>
+    </PageShell>
   );
 }
 

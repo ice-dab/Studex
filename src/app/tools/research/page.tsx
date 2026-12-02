@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, uploadFile } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { useT } from "@/i18n/w12b";
+import { ErrorBlock, PageHead, PageShell } from "@/components/v2/PageShell";
 import { ACCEPTED_EXTS, MAX_MB, modeLabel, validateFile, validateQuestion } from "./helpers";
 import { askErrorMessage } from "./helpers";
 
@@ -24,6 +25,7 @@ interface ResearchAnswer {
 
 export default function ResearchAssistantPage() {
   const router = useRouter();
+  const { t: x } = useT();
   const [file, setFile] = useState<File | null>(null);
   const [fileId, setFileId] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -76,7 +78,7 @@ export default function ResearchAssistantPage() {
     setResult(null);
     setActiveCitation(null);
     setBusy("upload");
-    setBusyMsg("Uploading document…");
+    setBusyMsg(x("ra.uploadingDoc"));
     try {
       let id = fileId;
       if (!id) {
@@ -85,7 +87,7 @@ export default function ResearchAssistantPage() {
         setFileId(id);
       }
       setBusy("ask");
-      setBusyMsg("Searching your document…");
+      setBusyMsg(x("ra.searching"));
       const token = window.localStorage.getItem("studex-token");
       const res = await fetch(`${BASE_URL}/api/research/ask`, {
         method: "POST",
@@ -113,8 +115,8 @@ export default function ResearchAssistantPage() {
       }
       setActionError(
         e instanceof Error && e.message
-          ? `Could not reach the research service. ${e.message}`
-          : "Could not reach the research service. Please try again.",
+          ? `${x("ra.errReach")} ${e.message}`
+          : x("ra.errReach"),
       );
     } finally {
       setBusy(null);
@@ -131,194 +133,169 @@ export default function ResearchAssistantPage() {
   };
 
   return (
-    <AppShell>
-      <div className="flex flex-col gap-6">
-        <h1 className="font-serif text-2xl font-bold">Research Assistant</h1>
-        <p className="text-sm text-ink/70">
-          Upload a document, ask a question, and get an answer with citations to the exact page and
-          segment it came from.
-        </p>
+    <PageShell>
+      <PageHead eyebrow={x("eyebrow.assistant")} title={x("ra.title")} lead={x("ra.lead")} />
 
-        <section aria-labelledby="upload-heading" className="flex flex-col gap-2">
-          <h2 id="upload-heading" className="font-semibold">
-            Upload a document
-          </h2>
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label={`Upload a PDF, Markdown, text, or Word file (max ${MAX_MB}MB)`}
-            aria-describedby="upload-hint"
-            className={`card flex flex-col items-center gap-2 p-6 text-center ${
-              dragOver ? "border-teal bg-teal-soft" : ""
-            }`}
-            onDragOver={(e) => {
+      <section aria-labelledby="upload-heading" className="flex flex-col gap-3">
+        <h2 id="upload-heading" className="v2-h3">{x("ra.upload")}</h2>
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={x("pdf.aria", { n: MAX_MB })}
+          aria-describedby="upload-hint"
+          className="v2-dropzone"
+          data-drag={dragOver}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragOver(true);
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragOver(false);
+            onPick(e.dataTransfer.files?.[0] ?? null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
-              setDragOver(true);
-            }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDragOver(false);
-              onPick(e.dataTransfer.files?.[0] ?? null);
-            }}
+              inputRef.current?.click();
+            }
+          }}
+          onClick={() => inputRef.current?.click()}
+        >
+          <p className="text-[16px] text-[var(--ink-2)]">{x("ra.drop")}</p>
+          <p id="upload-hint" className="v2-meta">{x("pdf.hint", { n: MAX_MB })}</p>
+          <input
+            ref={inputRef}
+            id="research-file-input"
+            type="file"
+            accept={ACCEPTED_EXTS.map((e) => `.${e}`).join(",")}
+            className="sr-only"
+            tabIndex={-1}
+            onChange={(e) => onPick(e.target.files?.[0] ?? null)}
+          />
+        </div>
+        {file && (
+          <p className="v2-meta" role="status">
+            {file.name} ({(file.size / (1024 * 1024)).toFixed(1)} MB)
+            {fileId ? ` · ${x("ra.uploaded")}` : ""}
+          </p>
+        )}
+        {pickError && <ErrorBlock message={pickError} />}
+      </section>
+
+      <section aria-labelledby="ask-heading" className="flex flex-col gap-3">
+        <h2 id="ask-heading" className="v2-h3">{x("ra.ask")}</h2>
+        <label htmlFor="research-question" className="v2-label">
+          {x("ra.askLabel")}
+        </label>
+        <div className="flex flex-col gap-2 min-[600px]:flex-row">
+          <input
+            id="research-question"
+            type="text"
+            value={question}
+            maxLength={500}
+            placeholder={x("ra.placeholder")}
+            disabled={!file || busy !== null}
+            onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
+              if (e.key === "Enter") {
                 e.preventDefault();
-                inputRef.current?.click();
+                void doAsk();
               }
             }}
-            onClick={() => inputRef.current?.click()}
-          >
-            <p className="text-sm text-ink/70">
-              Drop a document here or click to browse, then ask a question about it.
-            </p>
-            <p id="upload-hint" className="text-xs text-ink/60">
-              pdf, md, txt, docx · max {MAX_MB}MB
-            </p>
-            <input
-              ref={inputRef}
-              id="research-file-input"
-              type="file"
-              accept={ACCEPTED_EXTS.map((e) => `.${e}`).join(",")}
-              className="sr-only"
-              onChange={(e) => onPick(e.target.files?.[0] ?? null)}
-            />
-          </div>
-          {file && (
-            <p className="text-sm text-ink/70" role="status">
-              {file.name} ({(file.size / (1024 * 1024)).toFixed(1)} MB)
-              {fileId ? " · uploaded" : ""}
-            </p>
-          )}
-          {pickError && (
-            <p role="alert" className="rounded border border-bad/40 bg-badsoft px-4 py-3 text-sm text-bad">
-              {pickError}
-            </p>
-          )}
-        </section>
-
-        <section aria-labelledby="ask-heading" className="flex flex-col gap-3">
-          <h2 id="ask-heading" className="font-semibold">
-            Ask a question
-          </h2>
-          <label htmlFor="research-question" className="text-sm text-ink/70">
-            What do you want to know from this document?
-          </label>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <input
-              id="research-question"
-              type="text"
-              value={question}
-              maxLength={500}
-              placeholder="e.g. What method does the paper use?"
-              disabled={!file || busy !== null}
-              onChange={(e) => setQuestion(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void doAsk();
-                }
-              }}
-              className="field-input flex-1"
-              aria-describedby={questionError ? "question-error" : undefined}
-              aria-invalid={questionError ? true : undefined}
-            />
-            <button
-              onClick={() => void doAsk()}
-              disabled={!file || busy !== null}
-              className="btn-primary sm:w-fit shrink-0"
-            >
-              Ask
-            </button>
-          </div>
-          {questionError && (
-            <p id="question-error" role="alert" className="text-sm text-bad">
-              {questionError}
-            </p>
-          )}
-        </section>
-
-        {busy && (
-          <p role="status" aria-busy="true" className="text-sm text-ink/70">
-            {busyMsg}
+            className="v2-input flex-1 !text-[16px]"
+            aria-describedby={questionError ? "question-error" : undefined}
+            aria-invalid={questionError ? true : undefined}
+          />
+          <button onClick={() => void doAsk()} disabled={!file || busy !== null} className="v2-btn shrink-0">
+            {x("ra.askBtn")}
+          </button>
+        </div>
+        {questionError && (
+          <p id="question-error" role="alert" className="text-[14px]" style={{ color: "var(--bad-fg)" }}>
+            {questionError}
           </p>
         )}
-        {actionError && (
-          <p role="alert" className="rounded border border-bad/40 bg-badsoft px-4 py-3 text-sm text-bad">
-            {actionError}
-          </p>
-        )}
+      </section>
 
-        {result && (
-          <section aria-labelledby="answer-heading" className="flex flex-col gap-3">
-            <h2 id="answer-heading" className="font-semibold">
-              Answer
-            </h2>
-            <div className="card flex flex-col gap-3 p-4">
-              <p className="inline-flex w-fit items-center rounded bg-teal-soft px-2 py-0.5 text-xs font-medium text-teal-hover">
-                {modeLabel(result.mode)}
-              </p>
-              <p className="whitespace-pre-line text-base text-ink">{result.answer}</p>
+      {busy && (
+        <div role="status" aria-busy="true" className="v2-card flex flex-col gap-3 p-5">
+          <span className="v2-skeleton block h-[22px] w-[50%]" />
+          <span className="v2-skeleton block h-[11px] w-[80%]" />
+          <p className="v2-body">{busyMsg}</p>
+        </div>
+      )}
+      {actionError && <ErrorBlock message={actionError} />}
+
+      {!result && !busy && !actionError && (
+        <div className="v2-empty p-6">
+          <p className="v2-body">{x("ra.noAnswer")}</p>
+        </div>
+      )}
+
+      {result && (
+        <section aria-labelledby="answer-heading" className="flex flex-col gap-3">
+          <h2 id="answer-heading" className="v2-h3">{x("ra.answer")}</h2>
+          <div className="v2-card flex flex-col gap-3 p-5">
+            <p className="v2-badge v2-badge-ok">{modeLabel(result.mode)}</p>
+            <p className="whitespace-pre-line text-[16px] leading-[1.6] text-[var(--ink)]">{result.answer}</p>
+          </div>
+
+          {result.citations.length > 0 ? (
+            <div className="flex flex-col gap-3">
+              <h3 className="v2-eyebrow">{x("ra.citations")}</h3>
+              <ul className="flex flex-col gap-2">
+                {result.citations.map((c, i) => (
+                  <li key={`${c.page}-${c.segment_index}-${i}`}>
+                    <button
+                      onClick={() => onCitationClick(i)}
+                      aria-expanded={activeCitation === i}
+                      aria-controls="research-active-citation"
+                      className="v2-card w-full min-h-[44px] px-4 py-3 text-left transition-colors hover:border-[var(--ink)]"
+                    >
+                      <span className="v2-meta" style={{ color: "var(--accent)" }}>
+                        [{i + 1}] {x("ra.page", { p: c.page, s: c.segment_index })}
+                      </span>
+                      <span className="mt-1 block truncate text-[16px] text-[var(--ink-2)]">{c.snippet}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {activeCitation !== null && result.citations[activeCitation] && (
+                <div
+                  id="research-active-citation"
+                  ref={citationRef}
+                  tabIndex={-1}
+                  role="region"
+                  aria-live="polite"
+                  aria-label={x("ra.cite", { n: activeCitation + 1 })}
+                  className="v2-card p-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+                >
+                  <p className="v2-eyebrow">
+                    {x("ra.cite", { n: activeCitation + 1 })} — {x("ra.page", { p: result.citations[activeCitation].page, s: result.citations[activeCitation].segment_index })}
+                  </p>
+                  <p className="mt-2 text-[16px] leading-[1.6]">
+                    <mark className="v2-mark">{result.citations[activeCitation].snippet}</mark>
+                  </p>
+                </div>
+              )}
             </div>
+          ) : (
+            <p className="v2-body">{x("ra.noCite")}</p>
+          )}
+        </section>
+      )}
 
-            {result.citations.length > 0 ? (
-              <div className="flex flex-col gap-2">
-                <h3 className="text-sm font-semibold text-ink/80">Citations — click one to view the highlighted snippet</h3>
-                <ul className="flex flex-col gap-2">
-                  {result.citations.map((c, i) => (
-                    <li key={`${c.page}-${c.segment_index}-${i}`}>
-                      <button
-                        onClick={() => onCitationClick(i)}
-                        aria-expanded={activeCitation === i}
-                        aria-controls="research-active-citation"
-                        className="card w-full min-h-[44px] px-4 py-3 text-left hover:border-teal/50"
-                      >
-                        <span className="text-sm font-medium text-teal-hover">
-                          [{i + 1}] Page {c.page} · segment {c.segment_index}
-                        </span>
-                        <span className="mt-1 block truncate text-sm text-ink/70">{c.snippet}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {activeCitation !== null && result.citations[activeCitation] && (
-                  <div
-                    id="research-active-citation"
-                    ref={citationRef}
-                    tabIndex={-1}
-                    role="region"
-                    aria-live="polite"
-                    aria-label={`Citation ${activeCitation + 1} snippet`}
-                    className="card p-4"
-                  >
-                    <p className="text-xs font-semibold uppercase tracking-wide text-ink/60">
-                      Citation {activeCitation + 1} — page {result.citations[activeCitation].page}, segment{" "}
-                      {result.citations[activeCitation].segment_index}
-                    </p>
-                    <p className="mt-2 text-base leading-relaxed">
-                      <mark className="rounded bg-warnsoft px-1 py-0.5 text-ink">
-                        {result.citations[activeCitation].snippet}
-                      </mark>
-                    </p>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p className="text-sm text-ink/60">No citations were returned for this answer.</p>
-            )}
-          </section>
-        )}
-
-        <footer className="mt-2 border-t border-ink/10 pt-4">
-          <p className="text-xs text-ink/60">
-            Answers are grounded in your uploaded document only. Files you upload also appear in{" "}
-            <a href="/library" className="text-teal-hover underline">
-              My Library
-            </a>
-            .
-          </p>
-        </footer>
-      </div>
-    </AppShell>
+      <footer className="border-t border-[var(--line)] pt-5">
+        <p className="v2-meta">
+          {x("ra.foot")}{" "}
+          <a href="/library" className="v2-link">
+            {x("pdf.library")}
+          </a>
+          .
+        </p>
+      </footer>
+    </PageShell>
   );
 }
