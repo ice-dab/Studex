@@ -5,6 +5,7 @@ All /api/* routes except /api/health require Authorization: Bearer <token>.
 """
 from __future__ import annotations
 
+import logging
 import math
 import os
 import re
@@ -92,6 +93,7 @@ app.add_middleware(
 # ---- F1: ephemeral cleanup scheduler (best-effort background thread) ----
 
 _cleanup_stop = threading.Event()
+log = logging.getLogger(__name__)
 
 
 def _cleanup_loop() -> None:
@@ -101,7 +103,8 @@ def _cleanup_loop() -> None:
         try:
             cleanup_expired_files()
         except Exception:
-            pass  # best-effort: never crash the thread
+            # audit T4: never crash the thread, but make failures visible
+            log.exception("studex cleanup thread failed")
 
 
 @app.on_event("startup")

@@ -298,13 +298,18 @@ def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> Conv
     if req.target == "pdf":
         # md/txt/docx -> PDF (F1 round-trip); images -> PDF (M-B)
         if src.kind == "image":
-            img = fitz.open(src.storage_path)
-            pdf = fitz.open()
-            page = pdf.new_page(width=img[0].rect.width, height=img[0].rect.height)
-            page.insert_image(page.rect, stream=open(src.storage_path, "rb").read())
-            img.close()
-            data = pdf.tobytes(deflate=True)
-            pdf.close()
+            # audit T5: with-open (fd leak) + 400 on corrupted/0-byte image
+            try:
+                img = fitz.open(src.storage_path)
+                pdf = fitz.open()
+                page = pdf.new_page(width=img[0].rect.width, height=img[0].rect.height)
+                with open(src.storage_path, "rb") as f:
+                    page.insert_image(page.rect, stream=f.read())
+                img.close()
+                data = pdf.tobytes(deflate=True)
+                pdf.close()
+            except Exception:
+                raise HTTPException(status_code=400, detail="Invalid or corrupted image file")
         elif src.kind in ("txt", "docx"):
             data = _markdown_to_pdf(_read_text(src))
         else:
@@ -392,10 +397,17 @@ def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> Conv
 
 
 def _read_text(src: WorkspaceFile) -> str:
-    """Read text from a workspace txt or docx file."""
+    """Read text from a workspace txt or docx file.
+
+    audit T6: with-open (fd leak) + 400 on corrupted docx instead of a 500.
+    """
     if src.kind == "txt":
-        return open(src.storage_path, "rb").read().decode("utf-8", errors="replace")
-    d = Document(src.storage_path)
+        with open(src.storage_path, "rb") as f:
+            return f.read().decode("utf-8", errors="replace")
+    try:
+        d = Document(src.storage_path)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid or corrupted docx file")
     return "\n".join(p.text for p in d.paragraphs)
 
 
@@ -409,10 +421,15 @@ def _markdown_to_pdf(md_text: str) -> bytes:
     ponytail: supports #/##/### headings, bullet lists, paragraphs, blank-line
     separation and page breaks on <hr> (---) only. Add tables/code/inline
     styling by swapping in fitz Story API when the acceptance grows.
+
+    audit T2: word-wrap + text flow across pages — every line is wrapped by
+    measured width and flows to the next page, so no text is ever silently
+    dropped (insert_textbox with a fixed box height truncated long lines).
     """
     doc = fitz.open()
     y = 0.0
     page = None
+    margin_x, margin_top, margin_bottom = 45.0, 60.0, 60.0
     styles = {
         1: ("hebo", 22),
         2: ("hebo", 17),
@@ -423,7 +440,11 @@ def _markdown_to_pdf(md_text: str) -> bytes:
     def new_page() -> None:
         nonlocal page, y
         page = doc.new_page()  # A4 default
-        y = 60.0
+        y = margin_top
+
+    def ensure_room(line_h: float) -> None:
+        if page is None or y + line_h > page.rect.height - margin_bottom:
+            new_page()
 
     new_page()
 
@@ -441,32 +462,59 @@ def _markdown_to_pdf(md_text: str) -> bytes:
         else:
             continue  # blank
         font, size = styles[level]
-        width = page.rect.width - 90
-        # write line; wrap by measuring with a trial insert
-        rc = page.insert_textbox(
-            fitz.Rect(45, y, 45 + width, y + size * 2.6),
-            text, fontname=font, fontsize=size, align=0,
-        )
-        if rc < 0:  # did not fit -> new page, retry once
-            new_page()
-            page.insert_textbox(
-                fitz.Rect(45, y, 45 + width, y + size * 2.6),
-                text, fontname=font, fontsize=size, align=0,
+        width = page.rect.width - 2 * margin_x
+        line_h = size * 1.5
+        box_h = size * 2.0  # insert_textbox needs >= ~size*1.8 or it writes nothing
+        # word-wrap by measured width; single unbreakable words are kept
+        words = text.split()
+        chunks: list[str] = []
+        cur = ""
+        for w in words:
+            cand = f"{cur} {w}".strip()
+            if fitz.get_text_length(cand, fontname=font, fontsize=size) <= width or not cur:
+                cur = cand
+            else:
+                chunks.append(cur)
+                cur = w
+        if cur:
+            chunks.append(cur)
+        for chunk in chunks:
+            ensure_room(line_h)
+            rc = page.insert_textbox(
+                fitz.Rect(margin_x, y, margin_x + width, y + box_h),
+                chunk, fontname=font, fontsize=size, align=0,
             )
-        y += size * 1.9 + 6
+            if rc < 0:  # should not happen (chunk measured to fit); page-break retry
+                new_page()
+                page.insert_textbox(
+                    fitz.Rect(margin_x, y, margin_x + width, y + box_h),
+                    chunk, fontname=font, fontsize=size, align=0,
+                )
+            y += line_h
+        y += 6  # paragraph gap
 
     data = doc.tobytes(deflate=True)
     doc.close()
     return data
 
 
+EPHEMERAL_SOURCES = ("upload", "generated")  # search_saved = user's saved papers, never auto-deleted
+
+
 def cleanup_expired_files(ttl_hours: float | None = None, user_id: str | None = None) -> int:
-    """Delete workspace files older than ttl (all users, or one user). Returns count."""
+    """Delete ephemeral workspace files older than ttl (all users, or one user).
+
+    audit T3: only source in EPHEMERAL_SOURCES is deleted — search_saved
+    (papers saved by the user) must survive the TTL reaper. Returns count.
+    """
     ttl = ttl_hours if ttl_hours is not None else file_ttl_hours()
     cutoff = datetime.now(timezone.utc) - timedelta(hours=ttl)
     db = _db()
     try:
-        q = select(WorkspaceFile).where(WorkspaceFile.created_at < cutoff)
+        q = select(WorkspaceFile).where(
+            WorkspaceFile.created_at < cutoff,
+            WorkspaceFile.source.in_(EPHEMERAL_SOURCES),
+        )
         if user_id is not None:
             q = q.where(WorkspaceFile.user_id == user_id)
         rows = db.scalars(q).all()
@@ -494,7 +542,13 @@ def files_cleanup(
     ttl_hours: float | None = Query(default=None, ge=0),
     user: User = Depends(current_user),
 ) -> CleanupResponse:
-    """Manual ephemeral cleanup: delete workspace files older than TTL."""
-    ttl = ttl_hours if ttl_hours is not None else file_ttl_hours()
+    """Manual ephemeral cleanup: delete workspace files older than TTL.
+
+    audit T1: ttl_hours is clamped to >= file_ttl_hours() so ttl_hours=0
+    can no longer mass-delete the user's own fresh files outside the
+    default TTL contract. Still scoped to the calling user only.
+    """
+    default_ttl = file_ttl_hours()
+    ttl = max(ttl_hours, default_ttl) if ttl_hours is not None else default_ttl
     deleted = cleanup_expired_files(ttl, user_id=user.id)
     return CleanupResponse(deleted=deleted, ttl_hours=ttl)

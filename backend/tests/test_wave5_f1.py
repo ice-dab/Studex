@@ -12,6 +12,8 @@ import fitz
 import pytest
 from fastapi.testclient import TestClient
 
+from app.db import WorkspaceFile
+
 os.environ.setdefault("ILMU_MODEL", "il/ilmu-glm-5.3")
 
 MOCK_EMAIL = "wave5@example.com"
@@ -193,9 +195,8 @@ def test_md_to_pdf_roundtrip_txt_source(client):
     assert "zanzibar" in text
 
 
-def test_md_to_pdf_docx_source(client, tmp_path):
+def test_md_to_pdf_docx_source(client):
     import io
-    import zipfile
 
     from docx import Document
 
@@ -206,14 +207,6 @@ def test_md_to_pdf_docx_source(client, tmp_path):
     d.save(buf)
     h = signup(client)
     fid = upload(client, h, buf.getvalue(), "note.docx")
-    # force recent zip mtimes so cleanup never sees it as old
-    import time
-
-    now = time.time()
-    for path in (tmp_path / "workspace").rglob("*.docx"):
-        with zipfile.ZipFile(path) as z:
-            names = z.namelist()
-        os.utime(path, (now, now))
     r = client.post("/api/pdf/convert", json={"file_id": fid, "target": "pdf"}, headers=h)
     assert r.status_code == 200, r.text
     out = client.get(r.json()["download_url"], headers=h)
@@ -314,13 +307,87 @@ def test_cleanup_removes_old_keeps_new_and_other_users(client, tmp_path):
 def test_cleanup_custom_ttl(client):
     h = signup(client)
     fid = upload(client, h, tiny_pdf(["aged"]), "aged.pdf")
-    _age_file(client, h, fid, 2)  # 2h old
+    _age_file(client, h, fid, 30)  # 30h old
+    # audit T1: ttl_hours is clamped to >= default (24h) — sub-default values
+    # behave like the default, they cannot widen the deletion window
     r = client.post("/api/files/cleanup?ttl_hours=1", headers=h)
     assert r.status_code == 200
     assert r.json()["deleted"] == 1
+    assert r.json()["ttl_hours"] == 24.0
     assert client.get(f"/api/files/download/{fid}", headers=h).status_code == 404
 
 
 def test_cleanup_unauth_401(client):
     r = client.post("/api/files/cleanup")
     assert r.status_code == 401
+
+
+# ---- audit round 2 (T2/T1/T3) ----
+
+
+MD_LONG = (
+    "# Long Document Title\n\n"
+    + "\n\n".join(
+        f"Paragraph {i} " + " ".join(f"word{i}j{j}" for j in range(20))
+        for i in range(1, 13)
+    )
+    + "\n\n## Bullets\n\n"
+    + "\n".join(f"- bullet item number {i} with tail text {i}" for i in range(1, 8))
+)
+
+
+def test_md_to_pdf_long_doc_all_text_present(client):
+    # T2 HIGH: 150+ words must ALL appear in the output PDF (multi-page flow)
+    h = signup(client)
+    fid = upload(client, h, MD_LONG.encode(), "long.md")
+    r = client.post("/api/pdf/convert", json={"file_id": fid, "target": "pdf"}, headers=h)
+    assert r.status_code == 200, r.text
+    out = client.get(r.json()["download_url"], headers=h)
+    doc = fitz.open(stream=out.content, filetype="pdf")
+    assert doc.page_count >= 2
+    text = " ".join(p.get_text() for p in doc)
+    doc.close()
+    for i in range(1, 13):
+        assert f"Paragraph {i}" in text
+    for i in range(1, 8):
+        assert f"bullet item number {i}" in text
+    assert f"tail text {i}" in text
+
+
+def test_cleanup_ttl_zero_clamped_not_mass_delete(client):
+    # T1: ttl_hours=0 must not delete freshly created files (clamped to default TTL)
+    h = signup(client)
+    fid = upload(client, h, tiny_pdf(["fresh"]), "fresh.pdf")
+    r = client.post("/api/files/cleanup?ttl_hours=0", headers=h)
+    assert r.status_code == 200, r.text
+    assert r.json()["deleted"] == 0
+    assert client.get(f"/api/files/download/{fid}", headers=h).status_code == 200
+
+
+def test_cleanup_spares_search_saved(client):
+    # T3: search_saved files must survive cleanup even when old
+    h = signup(client)
+    import app.db as db_mod
+    import app.workspace as ws_mod
+
+    uid = _user_id_for(MOCK_EMAIL)
+    db = db_mod.SessionLocal()
+    try:
+        row = ws_mod.save_bytes(uid, tiny_pdf(["paper"]), "pdf", name="paper.pdf",
+                                source="search_saved", db=db)
+        saved_id = row.id
+        old = db.get(WorkspaceFile, saved_id)
+        old.created_at = datetime.now(timezone.utc) - timedelta(hours=48)
+        db.commit()
+    finally:
+        db.close()
+    # manual endpoint
+    r = client.post("/api/files/cleanup", headers=h)
+    assert r.status_code == 200, r.text
+    assert r.json()["deleted"] == 0
+    assert client.get(f"/api/files/download/{saved_id}", headers=h).status_code == 200
+    # background path (all users) also spares it
+    from app.pdfstudio import cleanup_expired_files
+
+    assert cleanup_expired_files() == 0
+    assert client.get(f"/api/files/download/{saved_id}", headers=h).status_code == 200
