@@ -1,0 +1,146 @@
+{
+ "login_to_signup": [
+  {
+   "path": "/login",
+   "brandX": 720,
+   "oldH1": null,
+   "newH1": "Join Studex.",
+   "oldCls": null
+  },
+  {
+   "path": "/signup",
+   "brandX": 729,
+   "oldH1": "Join Studex.",
+   "newH1": "Join Studex.",
+   "oldCls": "ax-form-old ax-form-old-left"
+  },
+  {
+   "path": "/signup",
+   "brandX": 752,
+   "oldH1": "Join Studex.",
+   "newH1": "Join Studex.",
+   "oldCls": "ax-form-old ax-form-old-left"
+  },
+  {
+   "path": "/signup",
+   "brandX": 709,
+   "oldH1": "Join Studex.",
+   "newH1": "Join Studex.",
+   "oldCls": "ax-form-old ax-form-old-left"
+  },
+  {
+   "path": "/signup",
+   "brandX": 522,
+   "oldH1": "Join Studex.",
+   "newH1": "Join Studex.",
+   "oldCls": "ax-form-old ax-form-old-left"
+  },
+  {
+   "path": "/signup",
+   "brandX": 134,
+   "oldH1": "Join Studex.",
+   "newH1": "Join Studex.",
+   "oldCls": "ax-form-old ax-form-old-left"
+  },
+  {
+   "path": "/signup",
+   "brandX": 37,
+   "oldH1": "Join Studex.",
+   "newH1": "Join Studex.",
+   "oldCls": "ax-form-old ax-form-old-left"
+  },
+  {
+   "path": "/signup",
+   "brandX": 8,
+   "oldH1": "Join Studex.",
+   "newH1": "Join Studex.",
+   "oldCls": "ax-form-old ax-form-old-left"
+  },
+  {
+   "path": "/signup",
+   "brandX": 0,
+   "oldH1": "Join Studex.",
+   "newH1": "Join Studex.",
+   "oldCls": "ax-form-old ax-form-old-left"
+  },
+  {
+   "path": "/signup",
+   "brandX": 0,
+   "oldH1": "Join Studex.",
+   "newH1": "Join Studex.",
+   "oldCls": "ax-form-old ax-form-old-left"
+  }
+ ],
+ "signup_to_login": [
+  {
+   "path": "/signup",
+   "brandX": 0,
+   "oldH1": null,
+   "newH1": "Welcome back.",
+   "oldCls": null
+  },
+  {
+   "path": "/login",
+   "brandX": -17,
+   "oldH1": "Welcome back.",
+   "newH1": "Welcome back.",
+   "oldCls": "ax-form-old ax-form-old-right"
+  },
+  {
+   "path": "/login",
+   "brandX": -29,
+   "oldH1": "Welcome back.",
+   "newH1": "Welcome back.",
+   "oldCls": "ax-form-old ax-form-old-right"
+  },
+  {
+   "path": "/login",
+   "brandX": 45,
+   "oldH1": "Welcome back.",
+   "newH1": "Welcome back.",
+   "oldCls": "ax-form-old ax-form-old-right"
+  },
+  {
+   "path": "/login",
+   "brandX": 358,
+   "oldH1": "Welcome back.",
+   "newH1": "Welcome back.",
+   "oldCls": "ax-form-old ax-form-old-right"
+  },
+  {
+   "path": "/login",
+   "brandX": 633,
+   "oldH1": "Welcome back.",
+   "newH1": "Welcome back.",
+   "oldCls": "ax-form-old ax-form-old-right"
+  },
+  {
+   "path": "/login",
+   "brandX": 697,
+   "oldH1": "Welcome back.",
+   "newH1": "Welcome back.",
+   "oldCls": "ax-form-old ax-form-old-right"
+  },
+  {
+   "path": "/login",
+   "brandX": 716,
+   "oldH1": "Welcome back.",
+   "newH1": "Welcome back.",
+   "oldCls": "ax-form-old ax-form-old-right"
+  },
+  {
+   "path": "/login",
+   "brandX": 720,
+   "oldH1": "Welcome back.",
+   "newH1": "Welcome back.",
+   "oldCls": "ax-form-old ax-form-old-right"
+  },
+  {
+   "path": "/login",
+   "brandX": 720,
+   "oldH1": null,
+   "newH1": "Welcome back.",
+   "oldCls": null
+  }
+ ]
+}

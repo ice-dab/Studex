@@ -1,0 +1,63 @@
+{
+  "tab-order-login": [
+    {
+      "tag": "INPUT",
+      "id": "ax-login-pw",
+      "text": ""
+    },
+    {
+      "tag": "BUTTON",
+      "id": null,
+      "text": "Show password"
+    },
+    {
+      "tag": "BUTTON",
+      "id": null,
+      "text": "Sign in"
+    },
+    {
+      "tag": "BUTTON",
+      "id": null,
+      "text": "Sign up"
+    }
+  ],
+  "enter-empty-network-calls": [],
+  "tab-order-signup": [
+    {
+      "tag": "INPUT",
+      "id": "ax-signup-email",
+      "text": ""
+    },
+    {
+      "tag": "INPUT",
+      "id": "ax-signup-pw",
+      "text": ""
+    },
+    {
+      "tag": "BUTTON",
+      "id": null,
+      "text": "Show password"
+    },
+    {
+      "tag": "INPUT",
+      "id": null,
+      "text": ""
+    },
+    {
+      "tag": "A",
+      "id": null,
+      "text": "Terms"
+    },
+    {
+      "tag": "BUTTON",
+      "id": null,
+      "text": "Create account"
+    },
+    {
+      "tag": "BUTTON",
+      "id": null,
+      "text": "Sign in"
+    }
+  ],
+  "space-checkbox": true
+}

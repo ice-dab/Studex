@@ -56,7 +56,7 @@
     @apply flex flex-col gap-1 text-sm font-medium;
   }
   .field-input {
-    @apply min-h-[44px] rounded border border-ink/30 bg-white px-3 py-2 text-base placeholder:text-ink/50 focus:border-teal;
+    @apply min-h-[44px] rounded border border-ink/30 bg-white px-3 py-2 text-[1rem] text-ink placeholder:text-ink/50 focus:border-teal;
   }
   .btn-primary {
     @apply inline-flex min-h-[44px] items-center justify-center rounded bg-teal px-4 py-2 font-medium text-white hover:bg-teal-hover disabled:opacity-50;
@@ -155,6 +155,30 @@
    forms; the OLD form is parked absolutely in its old half and unmounts after
    the sweep; the NEW form reveals (fade+rise) as the column passes center. */
 @media (min-width: 761px) {
+  .ax-shell[data-phase="to-signup"] .ax-brand {
+    /* Curtain fix: during login->signup the shell grid already says ax-signup
+       (brand left). Park the brand in its OLD cell (right half) for the sweep
+       so the WAAPI keyframes x[0, +32, -100%] start from the right edge. */
+    order: 1;
+    grid-column: 2;
+    border-left: 1px solid var(--hairline);
+    border-right: 0;
+  }
+  .ax-shell[data-phase="to-login"] .ax-brand {
+    /* Mirror: signup->login parks the brand in its OLD left cell. */
+    order: 0;
+    grid-column: 1;
+    border-left: 0;
+    border-right: 1px solid var(--hairline);
+  }
+  .ax-shell[data-phase="to-signup"] .ax-form-col {
+    order: 0;
+    grid-column: 1;
+  }
+  .ax-shell[data-phase="to-login"] .ax-form-col {
+    order: 1;
+    grid-column: 2;
+  }
   .ax-sweeping .ax-brand {
     z-index: 30;
     will-change: transform;

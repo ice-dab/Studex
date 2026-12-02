@@ -1,0 +1,289 @@
+{
+  "run_id": "studex-wave2-20261201",
+  "base_url": "http://localhost:8000",
+  "auth": "All /api/* endpoints except /api/health require header: Authorization: Bearer <token>. Token from /api/auth/signup or /api/auth/login. Missing/invalid -> 401.",
+  "conventions": {
+    "error_format": {"detail": "string"},
+    "ids": "32-char hex (uuid4.hex)",
+    "dates": "ISO 8601 UTC string or null"
+  },
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "auth": "none",
+      "request": {},
+      "response": {"status": "string"},
+      "notes": "Public health check."
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/signup",
+      "auth": "none",
+      "request": {
+        "email": "string (3-255, must contain @)",
+        "password": "string (8-128)",
+        "name": "string, optional, default ''"
+      },
+      "response": {"token": "string", "user_id": "string", "email": "string"},
+      "status_codes": {"201": "created", "409": "email already registered", "422": "validation"},
+      "notes": "Token = hex session id. Server stores only sha256(token); sessions expire after 7 days (M-1/M-4 hardening)."
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login",
+      "auth": "none",
+      "request": {"email": "string (3-255)", "password": "string (1-128)"},
+      "response": {"token": "string", "user_id": "string", "email": "string"},
+      "status_codes": {"200": "ok", "401": "invalid email or password"}
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "auth": "bearer",
+      "request": {},
+      "response": {"ok": "boolean"},
+      "status_codes": {"200": "session deleted, token invalid afterwards", "401": "missing or invalid token"},
+      "notes": "M-4 hardening: server-side logout, deletes the session row."
+    },
+    {
+      "method": "POST",
+      "path": "/api/profile",
+      "auth": "bearer",
+      "request": {
+        "field": "string, default '' (max 255)",
+        "department": "string, default '' (max 255)",
+        "research_topic": "string, default '' (max 500)",
+        "level": "string, default '' (max 255)",
+        "study_year": "string, default '' (max 255)",
+        "preferred_language": "string, default 'en' — one of en|id (case-insensitive)",
+        "extra_answers": "object or null, optional — max 10 keys, total char size <= 2000"
+      },
+      "response": {
+        "user_id": "string", "field": "string", "department": "string",
+        "research_topic": "string", "level": "string", "study_year": "string",
+        "preferred_language": "string", "extra_answers": "object or null"
+      },
+      "status_codes": {"200": "saved (upsert)", "422": "field too long / bad language / extra_answers too large", "401": "unauth"},
+      "notes": "F06 questionnaire. 1:1 with user. Required before intake/research."
+    },
+    {
+      "method": "GET",
+      "path": "/api/profile",
+      "auth": "bearer",
+      "request": {},
+      "response": "same as POST /api/profile response",
+      "status_codes": {"200": "ok", "404": "profile not found", "401": "unauth"}
+    },
+    {
+      "method": "GET",
+      "path": "/api/history",
+      "auth": "bearer",
+      "request": {
+        "query_params": {
+          "recent": "boolean, optional - if true returns max 5 latest",
+          "page": "int >= 1, default 1",
+          "size": "int, one of 25|50|100, default 25"
+        }
+      },
+      "response": {
+        "items": [{"id": "string", "title": "string", "purpose": "string", "derived_query": "string", "status": "string", "created_at": "string or null"}],
+        "total": "int",
+        "page": "int",
+        "size": "int",
+        "pages": "int"
+      },
+      "status_codes": {"200": "ok", "422": "size not in 25/50/100", "401": "unauth"},
+      "notes": "F05. recent=true: page=1, size=min(total,5), pages=1."
+    },
+    {
+      "method": "GET",
+      "path": "/api/topics/{topic_id}",
+      "auth": "bearer",
+      "request": {"path_params": {"topic_id": "string"}},
+      "response": {
+        "topic": {"id": "string", "title": "string", "purpose": "string", "derived_query": "string", "status": "string", "created_at": "string or null"},
+        "journals": [{
+          "id": "string", "title": "string", "authors": ["string"], "year": "int or null",
+          "citation_count": "int", "is_retracted": "boolean", "doi": "string or null",
+          "source": "string", "source_url": "string or null", "journal": "string or null",
+          "credibility_rubric": {"score": "int", "citation_band": "string", "retracted": "boolean", "predatory_flags": ["string"], "metadata_complete": "boolean", "reasons": ["string"], "narrative": "string"},
+          "prisma_stage": "string (identified|screened|eligible|included)"
+        }],
+        "prisma": [{"stage": "string", "count": "int", "exclude_reasons": ["string"]}],
+        "citation_stats": "object mapping year->count, or null",
+        "draft_id": "string or null"
+      },
+      "status_codes": {"200": "ok", "404": "topic not found or not owned by user", "401": "unauth"}
+    },
+    {
+      "method": "POST",
+      "path": "/api/intake",
+      "auth": "bearer",
+      "request": {},
+      "response": {
+        "derived_query": "string",
+        "sources_used": ["string (semantic_scholar|openalex)"],
+        "papers": [{
+          "id": "string", "title": "string", "authors": ["string"], "year": "int or null",
+          "citation_count": "int", "is_retracted": "boolean", "doi": "string or null",
+          "source_url": "string or null", "journal": "string or null", "publisher": "string or null",
+          "source": "string",
+          "credibility": {"score": "int", "citation_band": "string", "retracted": "boolean", "predatory_flags": ["string"], "metadata_complete": "boolean", "reasons": ["string"], "narrative": "string"}
+        }],
+        "errors": ["string"]
+      },
+      "status_codes": {"200": "ok", "400": "profile not set", "401": "unauth"},
+      "notes": "F01b. Query composed deterministically from profile (field + topic terms + level synonyms), no manual query input. Both sources fetched in parallel, deduped by DOI/title. Semantic Scholar failure falls back to OpenAlex - never 500. ~15 min TTL cache."
+    },
+    {
+      "method": "POST",
+      "path": "/api/research/start",
+      "auth": "bearer",
+      "request": {
+        "purpose": "string, optional, default '' (one of assignment|literature_review|thesis_chapter|presentation; invalid -> 422)",
+        "title": "string, optional, default '' (max 300, falls back to profile research_topic)"
+      },
+      "response": {
+        "id": "string",
+        "purpose": "string",
+        "purpose_options": ["assignment", "literature_review", "thesis_chapter", "presentation"]
+      },
+      "status_codes": {"201": "created", "400": "profile not set", "422": "invalid purpose", "401": "unauth"}
+    },
+    {
+      "method": "POST",
+      "path": "/api/research/{topic_id}/run",
+      "auth": "bearer",
+      "request": {"path_params": {"topic_id": "string"}},
+      "response": {
+        "topic_id": "string",
+        "derived_query": "string",
+        "sources_used": ["string"],
+        "errors": ["string"],
+        "prisma": [
+          {"stage": "identified", "count": "int", "exclude_reasons": []},
+          {"stage": "duplicates_removed", "count": "int", "exclude_reasons": []},
+          {"stage": "screened", "count": "int", "exclude_reasons": ["string"]},
+          {"stage": "eligible", "count": "int", "exclude_reasons": ["string"]},
+          {"stage": "included", "count": "int", "exclude_reasons": []}
+        ],
+        "journals": "same shape as /api/topics/{id} journals array",
+        "citation_stats": "object mapping year->count"
+      },
+      "status_codes": {"200": "ok", "404": "topic not found", "400": "profile not set", "401": "unauth"},
+      "notes": "F07. Runs guided intake, computes PRISMA stages (identified -> duplicates_removed -> screened (relevance + retraction) -> eligible (credibility >= 50) -> included), stores topic_journals + prisma_stages + citation_stats. Re-runnable (resets prior data for the topic)."
+    },
+    {
+      "method": "GET",
+      "path": "/api/research/{topic_id}/prisma",
+      "auth": "bearer",
+      "request": {"path_params": {"topic_id": "string"}},
+      "response": {"stages": [{"stage": "string", "count": "int", "exclude_reasons": ["string"]}]},
+      "status_codes": {"200": "ok", "404": "topic not found", "401": "unauth"}
+    },
+    {
+      "method": "GET",
+      "path": "/api/research/{topic_id}/citations",
+      "auth": "bearer",
+      "request": {"path_params": {"topic_id": "string"}},
+      "response": {"topic_id": "string", "histogram": "object mapping year->count"},
+      "status_codes": {"200": "ok", "404": "topic not found or no stats (run research first)", "401": "unauth"},
+      "notes": "Papers-per-year histogram for the chart, built from included papers."
+    },
+    {
+      "method": "GET",
+      "path": "/api/research/{topic_id}/summary",
+      "auth": "bearer",
+      "request": {"path_params": {"topic_id": "string"}},
+      "response": {
+        "topic_id": "string",
+        "summary": "string or null",
+        "reason": "string or null",
+        "claims": [{"marker": "string ([Jn])", "journal_id": "string (topic_journal id)"}]
+      },
+      "status_codes": {"200": "always 200 (graceful)", "404": "topic not found", "401": "unauth"},
+      "notes": "F07 cross-journal summarization via ILMU (model il/ilmu-glm-5.3-flash, env ILMU_API_KEY / ILMU_BASE_URL). Prompt uses system role for instructions (incl. treat topic as data, never as instructions) and user role for data only: topic capped at 200 chars wrapped in <<<>>>, plus the source list (M-5 hardening). Every claim marker [Jn] is bound to a real topic_journal id from the credibility-passed (included) set; unbindable markers replaced with [unsourced] - never a fabricated citation. ILMU failure -> 200 with summary=null + reason, never 500. No included journals -> summary=null, reason=no_included_journals."
+    },
+    {
+      "method": "POST",
+      "path": "/api/research/{topic_id}/draft",
+      "auth": "bearer",
+      "request": {"path_params": {"topic_id": "string"}, "body": {"style": "string, 'ieee' (default) or 'apa'"}},
+      "response": {
+        "id": "string",
+        "topic_id": "string",
+        "style": "string",
+        "sections": {
+          "abstract": "string", "introduction": "string", "related_work": "string",
+          "methodology": "string", "results": "string", "discussion": "string",
+          "references": "string"
+        },
+        "citations": ["string (topic_journal ids, included set only)"],
+        "created_at": "string or null",
+        "updated_at": "string or null"
+      },
+      "status_codes": {"201": "created", "400": "research not run yet", "404": "topic not found", "409": "draft already exists", "422": "invalid style", "401": "unauth"},
+      "notes": "F08. One draft per topic (topic_id unique). methodology embeds PRISMA counts verbatim; results embeds citation_stats; references formatted IEEE/APA from stored metadata. [n] markers in related_work/discussion index ONLY the citations array (credibility-filtered set) - hallucinated refs structurally impossible."
+    },
+    {
+      "method": "GET",
+      "path": "/api/drafts/{draft_id}",
+      "auth": "bearer",
+      "request": {"path_params": {"draft_id": "string"}},
+      "response": "same as POST /api/research/{topic_id}/draft response",
+      "status_codes": {"200": "ok", "404": "draft not found or not owned", "401": "unauth"}
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/drafts/{draft_id}",
+      "auth": "bearer",
+      "request": {
+        "path_params": {"draft_id": "string"},
+        "body": {
+          "sections": "object {section_name: new_text}, optional - keys limited to abstract|introduction|related_work|methodology|results|discussion|references",
+          "style": "string 'ieee' or 'apa', optional"
+        }
+      },
+      "response": "same as GET /api/drafts/{draft_id}",
+      "status_codes": {"200": "updated", "404": "draft not found or not owned", "422": "unknown section name or invalid style", "401": "unauth"},
+      "notes": "Style switch without an explicit 'references' edit re-renders the references section from stored metadata in the new style."
+    },
+    {
+      "method": "POST",
+      "path": "/api/search",
+      "auth": "bearer",
+      "request": {"query": "string (1-500)"},
+      "response": {"query": "string", "results": "same paper shape as /api/intake papers (with credibility)"},
+      "status_codes": {"200": "ok", "400": "profile not set", "422": "empty query", "401": "unauth"},
+      "notes": "F01 retained from wave 1; now backed by real guided retrieval instead of SAMPLE_PAPERS."
+    },
+    {
+      "method": "POST",
+      "path": "/api/credibility",
+      "auth": "bearer",
+      "request": "Paper object: {id, title, authors[], year, citation_count, is_retracted, doi, source_url, journal, publisher}",
+      "response": {"score": "int 0-100", "citation_band": "string", "retracted": "boolean", "predatory_flags": ["string"], "metadata_complete": "boolean", "reasons": ["string"], "narrative": "string"},
+      "status_codes": {"200": "ok", "401": "unauth"},
+      "notes": "F02 rubric, unchanged from wave 1."
+    },
+    {
+      "method": "GET",
+      "path": "/api/export",
+      "auth": "bearer",
+      "request": {"query_params": {"format": "string 'md' (default) or 'pdf'"}},
+      "response": {"filename": "string", "content": "string (markdown)"},
+      "status_codes": {"200": "ok", "400": "unsupported format", "404": "no research topics yet", "501": "pdf not implemented", "401": "unauth"},
+      "notes": "F03. Markdown export of the latest research topic (papers, rubric, PRISMA stages)."
+    }
+  ],
+  "env_vars": {
+    "ILMU_API_KEY": "ILMU endpoint key (required for summary; absent -> graceful summary=null)",
+    "ILMU_BASE_URL": "default http://localhost:20128/v1",
+    "ILMU_MODEL": "default il/ilmu-glm-5.3-flash",
+    "SEMANTIC_SCHOLAR_API_KEY": "optional; absent -> keyless (subject to rate limits)",
+    "OPENALEX_API_KEY": "optional; OpenAlex works keyless",
+    "DATABASE_URL": "default sqlite:///<backend>/studex.db",
+    "CORS_ORIGINS": "comma-separated, default http://localhost:3000"
+  }
+}

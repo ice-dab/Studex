@@ -1,0 +1,150 @@
+{
+ "samples": [
+  {
+   "old": null,
+   "col": {
+    "cls": "ax-form-col ",
+    "z": "auto"
+   },
+   "brandZ": "auto"
+  },
+  {
+   "old": {
+    "cls": "ax-form-old ax-form-old-left",
+    "z": "10",
+    "opacity": "1",
+    "visible": "visible"
+   },
+   "col": {
+    "cls": "ax-form-col ax-form-new",
+    "z": "auto"
+   },
+   "brandZ": "30"
+  },
+  {
+   "old": {
+    "cls": "ax-form-old ax-form-old-left",
+    "z": "10",
+    "opacity": "1",
+    "visible": "visible"
+   },
+   "col": {
+    "cls": "ax-form-col ax-form-new",
+    "z": "auto"
+   },
+   "brandZ": "30"
+  },
+  {
+   "old": {
+    "cls": "ax-form-old ax-form-old-left",
+    "z": "10",
+    "opacity": "1",
+    "visible": "visible"
+   },
+   "col": {
+    "cls": "ax-form-col ax-form-new",
+    "z": "auto"
+   },
+   "brandZ": "30"
+  },
+  {
+   "old": {
+    "cls": "ax-form-old ax-form-old-left",
+    "z": "10",
+    "opacity": "1",
+    "visible": "visible"
+   },
+   "col": {
+    "cls": "ax-form-col ax-form-new",
+    "z": "auto"
+   },
+   "brandZ": "30"
+  },
+  {
+   "old": {
+    "cls": "ax-form-old ax-form-old-left",
+    "z": "10",
+    "opacity": "1",
+    "visible": "visible"
+   },
+   "col": {
+    "cls": "ax-form-col ax-form-new",
+    "z": "auto"
+   },
+   "brandZ": "30"
+  },
+  {
+   "old": {
+    "cls": "ax-form-old ax-form-old-left",
+    "z": "10",
+    "opacity": "1",
+    "visible": "visible"
+   },
+   "col": {
+    "cls": "ax-form-col ax-form-new",
+    "z": "auto"
+   },
+   "brandZ": "30"
+  },
+  {
+   "old": {
+    "cls": "ax-form-old ax-form-old-left",
+    "z": "10",
+    "opacity": "1",
+    "visible": "visible"
+   },
+   "col": {
+    "cls": "ax-form-col ax-form-new",
+    "z": "auto"
+   },
+   "brandZ": "30"
+  },
+  {
+   "old": {
+    "cls": "ax-form-old ax-form-old-left",
+    "z": "10",
+    "opacity": "1",
+    "visible": "visible"
+   },
+   "col": {
+    "cls": "ax-form-col ax-form-new",
+    "z": "auto"
+   },
+   "brandZ": "30"
+  },
+  {
+   "old": {
+    "cls": "ax-form-old ax-form-old-left",
+    "z": "10",
+    "opacity": "1",
+    "visible": "visible"
+   },
+   "col": {
+    "cls": "ax-form-col ax-form-new",
+    "z": "auto"
+   },
+   "brandZ": "30"
+  },
+  {
+   "old": {
+    "cls": "ax-form-old ax-form-old-left",
+    "z": "10",
+    "opacity": "1",
+    "visible": "visible"
+   },
+   "col": {
+    "cls": "ax-form-col ax-form-new",
+    "z": "auto"
+   },
+   "brandZ": "30"
+  },
+  {
+   "old": null,
+   "col": {
+    "cls": "ax-form-col ",
+    "z": "auto"
+   },
+   "brandZ": "auto"
+  }
+ ]
+}

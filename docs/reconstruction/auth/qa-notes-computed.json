@@ -1,0 +1,40 @@
+{
+  "tokens": {
+    "paper": "#F8F7F2",
+    "paperPanel": "#F2F0E6",
+    "hairline": "#D4D1C3"
+  },
+  "page-bg": "rgb(248, 247, 242)",
+  "brand-bg": "rgb(242, 240, 230)",
+  "hairline-resolved": "rgb(212, 209, 195)",
+  "input-default": {
+    "borderColor": "rgb(143, 140, 126)",
+    "borderWidth": "1px",
+    "backgroundColor": "rgb(251, 250, 246)",
+    "color": "rgb(24, 24, 27)"
+  },
+  "input-hover": {
+    "borderColor": "rgb(74, 72, 63)",
+    "borderWidth": "1px",
+    "backgroundColor": "rgb(251, 250, 246)",
+    "color": "rgb(24, 24, 27)"
+  },
+  "input-focus": {
+    "borderColor": "rgb(10, 104, 71)",
+    "borderWidth": "2px",
+    "backgroundColor": "rgb(251, 250, 246)",
+    "color": "rgb(24, 24, 27)"
+  },
+  "input-error": {
+    "borderColor": "rgb(74, 72, 63)",
+    "borderWidth": "1px",
+    "backgroundColor": "rgb(251, 250, 246)",
+    "color": "rgb(24, 24, 27)"
+  },
+  "input-disabled": {
+    "borderColor": "rgb(154, 151, 138)",
+    "borderWidth": "0px",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "color": "rgb(154, 151, 138)"
+  }
+}

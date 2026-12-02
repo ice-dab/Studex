@@ -1,0 +1,19 @@
+{
+ "login-shift-tab": [
+  {
+   "tag": "BUTTON",
+   "id": null,
+   "text": "BM"
+  },
+  {
+   "tag": "BUTTON",
+   "id": null,
+   "text": "EN"
+  },
+  {
+   "tag": "A",
+   "id": null,
+   "text": "Studex."
+  }
+ ]
+}

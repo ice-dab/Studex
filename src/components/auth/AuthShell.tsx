@@ -31,9 +31,12 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
     const prev = prevPathRef.current;
     if (!prev) {
       prevPathRef.current = pathname;
+      prevChildrenRef.current = children;
       return;
     }
     if (prev === pathname) return;
+    prevChildrenRef.current = children; // park the form we are LEAVING
+    prevPathRef.current = pathname;
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const mobile = !window.matchMedia("(min-width: 761px)").matches;
@@ -108,7 +111,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
   const busy = phase !== null;
 
   return (
-    <div className={`ax-shell ${isSignIn ? "ax-login" : "ax-signup"} ${busy ? "ax-sweeping" : ""}`}>
+    <div
+      className={`ax-shell ${isSignIn ? "ax-login" : "ax-signup"} ${busy ? "ax-sweeping" : ""}`}
+      data-phase={phase ?? undefined}
+    >
       <aside className="ax-brand" ref={brandRef} aria-label="Studex">
         <div className="ax-brand-top">
           <a className="ax-wordmark" href="/">

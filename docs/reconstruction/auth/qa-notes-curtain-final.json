@@ -1,0 +1,274 @@
+{
+ "s": [
+  {
+   "brand": {
+    "x": 720,
+    "w": 720,
+    "z": "auto",
+    "op": "1",
+    "pos": "relative"
+   },
+   "old": null,
+   "col": {
+    "x": 0,
+    "w": 720,
+    "z": "auto",
+    "op": "1",
+    "pos": "static"
+   },
+   "path": "/login"
+  },
+  {
+   "brand": {
+    "x": 9,
+    "w": 720,
+    "z": "30",
+    "op": "1",
+    "pos": "relative"
+   },
+   "old": {
+    "x": 0,
+    "w": 720,
+    "z": "10",
+    "op": "1",
+    "pos": "absolute"
+   },
+   "col": {
+    "x": 720,
+    "w": 720,
+    "z": "auto",
+    "op": "0",
+    "pos": "static"
+   },
+   "path": "/signup"
+  },
+  {
+   "brand": {
+    "x": 32,
+    "w": 720,
+    "z": "30",
+    "op": "1",
+    "pos": "relative"
+   },
+   "old": {
+    "x": 0,
+    "w": 720,
+    "z": "10",
+    "op": "1",
+    "pos": "absolute"
+   },
+   "col": {
+    "x": 720,
+    "w": 720,
+    "z": "auto",
+    "op": "0",
+    "pos": "static"
+   },
+   "path": "/signup"
+  },
+  {
+   "brand": {
+    "x": 2,
+    "w": 720,
+    "z": "30",
+    "op": "1",
+    "pos": "relative"
+   },
+   "old": {
+    "x": 0,
+    "w": 720,
+    "z": "10",
+    "op": "1",
+    "pos": "absolute"
+   },
+   "col": {
+    "x": 720,
+    "w": 720,
+    "z": "auto",
+    "op": "0",
+    "pos": "static"
+   },
+   "path": "/signup"
+  },
+  {
+   "brand": {
+    "x": -102,
+    "w": 720,
+    "z": "30",
+    "op": "1",
+    "pos": "relative"
+   },
+   "old": {
+    "x": 0,
+    "w": 720,
+    "z": "10",
+    "op": "1",
+    "pos": "absolute"
+   },
+   "col": {
+    "x": 720,
+    "w": 720,
+    "z": "auto",
+    "op": "0",
+    "pos": "static"
+   },
+   "path": "/signup"
+  },
+  {
+   "brand": {
+    "x": -504,
+    "w": 720,
+    "z": "30",
+    "op": "1",
+    "pos": "relative"
+   },
+   "old": {
+    "x": 0,
+    "w": 720,
+    "z": "10",
+    "op": "1",
+    "pos": "absolute"
+   },
+   "col": {
+    "x": 720,
+    "w": 720,
+    "z": "auto",
+    "op": "0",
+    "pos": "static"
+   },
+   "path": "/signup"
+  },
+  {
+   "brand": {
+    "x": -650,
+    "w": 720,
+    "z": "30",
+    "op": "1",
+    "pos": "relative"
+   },
+   "old": {
+    "x": 0,
+    "w": 720,
+    "z": "10",
+    "op": "1",
+    "pos": "absolute"
+   },
+   "col": {
+    "x": 720,
+    "w": 720,
+    "z": "auto",
+    "op": "0.260545",
+    "pos": "static"
+   },
+   "path": "/signup"
+  },
+  {
+   "brand": {
+    "x": -702,
+    "w": 720,
+    "z": "30",
+    "op": "1",
+    "pos": "relative"
+   },
+   "old": {
+    "x": 0,
+    "w": 720,
+    "z": "10",
+    "op": "1",
+    "pos": "absolute"
+   },
+   "col": {
+    "x": 720,
+    "w": 720,
+    "z": "auto",
+    "op": "0.684779",
+    "pos": "static"
+   },
+   "path": "/signup"
+  },
+  {
+   "brand": {
+    "x": -717,
+    "w": 720,
+    "z": "30",
+    "op": "1",
+    "pos": "relative"
+   },
+   "old": {
+    "x": 0,
+    "w": 720,
+    "z": "10",
+    "op": "1",
+    "pos": "absolute"
+   },
+   "col": {
+    "x": 720,
+    "w": 720,
+    "z": "auto",
+    "op": "0.955624",
+    "pos": "static"
+   },
+   "path": "/signup"
+  },
+  {
+   "brand": {
+    "x": -720,
+    "w": 720,
+    "z": "30",
+    "op": "1",
+    "pos": "relative"
+   },
+   "old": {
+    "x": 0,
+    "w": 720,
+    "z": "10",
+    "op": "1",
+    "pos": "absolute"
+   },
+   "col": {
+    "x": 720,
+    "w": 720,
+    "z": "auto",
+    "op": "1",
+    "pos": "static"
+   },
+   "path": "/signup"
+  },
+  {
+   "brand": {
+    "x": 0,
+    "w": 720,
+    "z": "auto",
+    "op": "1",
+    "pos": "relative"
+   },
+   "old": null,
+   "col": {
+    "x": 720,
+    "w": 720,
+    "z": "auto",
+    "op": "1",
+    "pos": "static"
+   },
+   "path": "/signup"
+  },
+  {
+   "brand": {
+    "x": 0,
+    "w": 720,
+    "z": "auto",
+    "op": "1",
+    "pos": "relative"
+   },
+   "old": null,
+   "col": {
+    "x": 720,
+    "w": 720,
+    "z": "auto",
+    "op": "1",
+    "pos": "static"
+   },
+   "path": "/signup"
+  }
+ ]
+}

@@ -1,0 +1,204 @@
+{
+  "overflow": [
+    {
+      "1440": 0
+    },
+    {
+      "390": 0
+    }
+  ],
+  "state-error": [
+    {
+      "text": "This field is required.",
+      "aria-invalid": "true",
+      "aria-describedby": "ax-signup-email-error"
+    }
+  ],
+  "state-disabled": [
+    {
+      "confirm-disabled": true,
+      "eye-disabled": true,
+      "eye-tabindex": -1
+    }
+  ],
+  "computed-default": [
+    {
+      "borderColor": "rgb(26, 26, 24)",
+      "borderWidth": "0px",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "color": "rgb(26, 26, 24)"
+    }
+  ],
+  "computed-hover": [
+    {
+      "borderColor": "rgb(26, 26, 24)",
+      "borderWidth": "0px",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "color": "rgb(26, 26, 24)"
+    }
+  ],
+  "computed-focus": [
+    {
+      "borderColor": "rgb(26, 26, 24)",
+      "borderWidth": "0px",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "color": "rgb(26, 26, 24)"
+    }
+  ],
+  "computed-error": [
+    {
+      "borderColor": "rgb(26, 26, 24)",
+      "borderWidth": "0px",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "color": "rgb(26, 26, 24)"
+    }
+  ],
+  "computed-disabled": [
+    {
+      "borderColor": "rgb(154, 151, 138)",
+      "borderWidth": "0px",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "color": "rgb(154, 151, 138)"
+    }
+  ],
+  "strength": [
+    {
+      "pw": "abc",
+      "segments_on": 0,
+      "label": "STRENGTH / WEAK · 12+ CHARACTERS"
+    },
+    {
+      "pw": "abcdefgh",
+      "segments_on": 1,
+      "label": "STRENGTH / WEAK · 12+ CHARACTERS"
+    },
+    {
+      "pw": "Abcdefgh1",
+      "segments_on": 2,
+      "label": "STRENGTH / FAIR · 12+ CHARACTERS"
+    },
+    {
+      "pw": "Abcdefghijk1!",
+      "segments_on": 4,
+      "label": "STRENGTH / STRONG · 12+ CHARACTERS"
+    }
+  ],
+  "confirm-enabled-after-pw": [
+    false
+  ],
+  "confirm-mismatch": [
+    {
+      "text": "Passwords do not match.",
+      "aria-invalid": "true"
+    }
+  ],
+  "terms-unchecked": [
+    {
+      "text": "Please agree to the Terms to continue.",
+      "aria-invalid": "true"
+    }
+  ],
+  "tokens": [
+    {
+      "paper": "",
+      "paperPanel": "",
+      "hairline": ""
+    }
+  ],
+  "tab-order-login": [
+    [
+      {
+        "tag": "INPUT",
+        "id": "ax-login-pw",
+        "label": ""
+      },
+      {
+        "tag": "BUTTON",
+        "id": null,
+        "label": "Show password"
+      },
+      {
+        "tag": "BUTTON",
+        "id": null,
+        "label": "Sign in"
+      },
+      {
+        "tag": "BUTTON",
+        "id": null,
+        "label": "Sign up"
+      },
+      {
+        "tag": "BODY",
+        "id": null,
+        "label": "Studex.EVIDENCE OVER INTUITIONFIELD NOTE"
+      },
+      {
+        "tag": "A",
+        "id": null,
+        "label": "Studex."
+      },
+      {
+        "tag": "BUTTON",
+        "id": null,
+        "label": "EN"
+      },
+      {
+        "tag": "BUTTON",
+        "id": null,
+        "label": "BM"
+      },
+      {
+        "tag": "INPUT",
+        "id": "ax-login-id",
+        "label": ""
+      },
+      {
+        "tag": "INPUT",
+        "id": "ax-login-pw",
+        "label": ""
+      },
+      {
+        "tag": "BUTTON",
+        "id": null,
+        "label": "Show password"
+      },
+      {
+        "tag": "BUTTON",
+        "id": null,
+        "label": "Sign in"
+      },
+      {
+        "tag": "BUTTON",
+        "id": null,
+        "label": "Sign up"
+      },
+      {
+        "tag": "BODY",
+        "id": null,
+        "label": "Studex.EVIDENCE OVER INTUITIONFIELD NOTE"
+      }
+    ]
+  ],
+  "enter-submit-network-calls": [
+    [
+      "http://127.0.0.1:8210/api/auth/login"
+    ]
+  ],
+  "enter-submit-valid-calls": [
+    [
+      "http://127.0.0.1:8210/api/auth/login"
+    ]
+  ],
+  "space-checkbox": [
+    {
+      "before": false,
+      "after": true
+    }
+  ],
+  "reduced-motion": [
+    {
+      "url-after-click": "http://localhost:3111/signup",
+      "shell-class": "ax-shell ax-signup "
+    }
+  ]
+}

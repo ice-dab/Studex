@@ -1,0 +1,39 @@
+{
+ "login-forward-from-wordmark": [
+  {
+   "tag": "BUTTON",
+   "id": null,
+   "text": "EN"
+  },
+  {
+   "tag": "BUTTON",
+   "id": null,
+   "text": "BM"
+  },
+  {
+   "tag": "INPUT",
+   "id": "ax-login-id",
+   "text": ""
+  },
+  {
+   "tag": "INPUT",
+   "id": "ax-login-pw",
+   "text": ""
+  },
+  {
+   "tag": "BUTTON",
+   "id": null,
+   "text": "Show password"
+  },
+  {
+   "tag": "BUTTON",
+   "id": null,
+   "text": "Sign in"
+  },
+  {
+   "tag": "BUTTON",
+   "id": null,
+   "text": "Sign up"
+  }
+ ]
+}

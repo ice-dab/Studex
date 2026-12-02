@@ -1,0 +1,154 @@
+{
+ "login-to-signup-samples": [
+  {
+   "brandX": 13.087467193603516,
+   "brandWidth": 720,
+   "shellClass": "ax-shell ax-signup ax-sweeping",
+   "animations": [
+    {
+     "state": "running",
+     "currentTime": 49.949999972805244,
+     "keyframes": [
+      "translateX(0px)",
+      "translateX(32px)",
+      "translateX(-100%)"
+     ]
+    }
+   ],
+   "ariaBusy": "true"
+  },
+  {
+   "brandX": 30.82806396484375,
+   "brandWidth": 720,
+   "shellClass": "ax-shell ax-signup ax-sweeping",
+   "animations": [
+    {
+     "state": "running",
+     "currentTime": 150.04799997280526,
+     "keyframes": [
+      "translateX(0px)",
+      "translateX(32px)",
+      "translateX(-100%)"
+     ]
+    }
+   ],
+   "ariaBusy": "true"
+  },
+  {
+   "brandX": -26.57187271118164,
+   "brandWidth": 720,
+   "shellClass": "ax-shell ax-signup ax-sweeping",
+   "animations": [
+    {
+     "state": "running",
+     "currentTime": 266.7099999728055,
+     "keyframes": [
+      "translateX(0px)",
+      "translateX(32px)",
+      "translateX(-100%)"
+     ]
+    }
+   ],
+   "ariaBusy": "true"
+  },
+  {
+   "brandX": -270.8886413574219,
+   "brandWidth": 720,
+   "shellClass": "ax-shell ax-signup ax-sweeping",
+   "animations": [
+    {
+     "state": "running",
+     "currentTime": 366.7059999728055,
+     "keyframes": [
+      "translateX(0px)",
+      "translateX(32px)",
+      "translateX(-100%)"
+     ]
+    }
+   ],
+   "ariaBusy": "true"
+  },
+  {
+   "brandX": -612.1847534179688,
+   "brandWidth": 720,
+   "shellClass": "ax-shell ax-signup ax-sweeping",
+   "animations": [
+    {
+     "state": "running",
+     "currentTime": 466.6499999728053,
+     "keyframes": [
+      "translateX(0px)",
+      "translateX(32px)",
+      "translateX(-100%)"
+     ]
+    }
+   ],
+   "ariaBusy": "true"
+  },
+  {
+   "brandX": -691.1485595703125,
+   "brandWidth": 720,
+   "shellClass": "ax-shell ax-signup ax-sweeping",
+   "animations": [
+    {
+     "state": "running",
+     "currentTime": 566.6799999728051,
+     "keyframes": [
+      "translateX(0px)",
+      "translateX(32px)",
+      "translateX(-100%)"
+     ]
+    }
+   ],
+   "ariaBusy": "true"
+  },
+  {
+   "brandX": -715.6954345703125,
+   "brandWidth": 720,
+   "shellClass": "ax-shell ax-signup ax-sweeping",
+   "animations": [
+    {
+     "state": "running",
+     "currentTime": 681.3459999728053,
+     "keyframes": [
+      "translateX(0px)",
+      "translateX(32px)",
+      "translateX(-100%)"
+     ]
+    }
+   ],
+   "ariaBusy": "true"
+  },
+  {
+   "brandX": -719.785400390625,
+   "brandWidth": 720,
+   "shellClass": "ax-shell ax-signup ax-sweeping",
+   "animations": [
+    {
+     "state": "running",
+     "currentTime": 783.3499999728053,
+     "keyframes": [
+      "translateX(0px)",
+      "translateX(32px)",
+      "translateX(-100%)"
+     ]
+    }
+   ],
+   "ariaBusy": "true"
+  },
+  {
+   "brandX": 0,
+   "brandWidth": 720,
+   "shellClass": "ax-shell ax-signup ",
+   "animations": [],
+   "ariaBusy": null
+  },
+  {
+   "brandX": 0,
+   "brandWidth": 720,
+   "shellClass": "ax-shell ax-signup ",
+   "animations": [],
+   "ariaBusy": null
+  }
+ ]
+}
