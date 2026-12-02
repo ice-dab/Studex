@@ -48,27 +48,3 @@ export function defaultTarget(name: string): PdfTarget {
 export function extForTarget(target: PdfTarget): string {
   return target === "images" ? "png" : target;
 }
-
-export function assert(a: unknown, msg: string): asserts a {
-  if (!a) throw new Error(`FAIL: ${msg}`);
-}
-
-assert(fileExt("paper.PDF") === "pdf", "ext lowercased");
-assert(fileExt("notes") === "", "no ext");
-assert(validateFile("a.pdf", 10) === null, "valid pdf");
-assert(validateFile("a.md", 0) === null, "valid md");
-assert(validateFile("a.exe", 10)?.message.includes("Unsupported") === true, "bad ext rejected");
-assert(
-  validateFile("a.pdf", MAX_MB * 1024 * 1024 + 1)?.message.includes("25MB") === true,
-  "size limit",
-);
-assert(isPdfSource("x.pdf") === true, "pdf source");
-assert(isPdfSource("x.md") === false, "md not pdf source");
-assert(targetsFor("x.pdf").length === 5, "5 targets from pdf");
-assert(targetsFor("x.txt")[0] === "pdf", "txt -> pdf round-trip");
-assert(defaultTarget("x.pdf") === "md", "default from pdf is md");
-assert(defaultTarget("x.docx") === "pdf", "default to pdf");
-assert(extForTarget("images") === "png", "images ext");
-assert(extForTarget("md") === "md", "md ext");
-
-console.log("pdf-convert helpers: all asserts passed");

@@ -353,8 +353,13 @@ export function exportTranscript(
   });
 }
 
-export function cleanupFiles(): Promise<unknown> {
-  return request<unknown>("/api/files/cleanup", { method: "POST", body: "{}" });
+export interface CleanupResult {
+  deleted: number;
+  ttl_hours: number;
+}
+
+export function cleanupFiles(): Promise<CleanupResult> {
+  return request<CleanupResult>("/api/files/cleanup", { method: "POST", body: "{}" });
 }
 
 export function getMatrix(topicId: string, refresh = false): Promise<MatrixResponse> {

@@ -63,6 +63,7 @@ export default function PdfConverterPage() {
   const [busyMsg, setBusyMsg] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [cleanupMsg, setCleanupMsg] = useState<string | null>(null);
   const [results, setResults] = useState<ResultItem[] | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -153,8 +154,12 @@ export default function PdfConverterPage() {
     setBusy("cleanup");
     setActionError(null);
     try {
-      await cleanupFiles();
-      setActionError(null);
+      const res = await cleanupFiles();
+      setCleanupMsg(
+        res.deleted > 0
+          ? `${res.deleted} file${res.deleted === 1 ? "" : "s"} deleted.`
+          : "No old files to delete.",
+      );
     } catch (e) {
       handleApiError(e, "Cleanup failed. Please try again.");
     } finally {
@@ -314,14 +319,24 @@ export default function PdfConverterPage() {
             </a>
             .
           </p>
-          <button
-            onClick={() => void doCleanup()}
-            disabled={busy !== null}
-            className="btn-secondary w-fit text-xs"
-            aria-label="Clean old files from server"
-          >
-            Clean old files
-          </button>
+          <div className="flex flex-col items-end gap-1">
+            {cleanupMsg && (
+              <p role="status" className="text-xs text-teal">
+                {cleanupMsg}
+              </p>
+            )}
+            <button
+              onClick={() => {
+                setCleanupMsg(null);
+                void doCleanup();
+              }}
+              disabled={busy !== null}
+              className="btn-secondary w-fit text-xs"
+              aria-label="Clean old files from server"
+            >
+              Clean old files
+            </button>
+          </div>
         </footer>
       </div>
     </AppShell>
