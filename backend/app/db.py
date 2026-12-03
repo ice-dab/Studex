@@ -235,6 +235,30 @@ class Transcript(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
+class SttJob(Base):
+    """BUG3 lanjutan: background STT job. status: queued|processing|done|failed.
+
+    Satu job sekali jalan (dipilih worker dari DB, di-claim atomik via status).
+    progress 0..100, eta_seconds sisa estimasi; restart service ->
+    'processing' tanpa worker hidup kembali ke 'queued' (atau 'failed' bila
+    file asli sudah tidak ada).
+    """
+
+    __tablename__ = "stt_jobs"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), index=True)
+    file_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="queued", index=True)
+    progress: Mapped[int] = mapped_column(Integer, default=0)
+    eta_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    transcript_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    error: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class LiteratureMatrix(Base):
     """Cached literature matrix rows per topic. row_source: llm|cache|mock."""
 

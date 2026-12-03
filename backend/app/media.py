@@ -21,6 +21,7 @@ from .db import SessionLocal, Transcript, User
 from .deps import current_user
 from .models import (
     MediaExportRequest,
+    SttJobResponse,
     SummarizeRequest,
     SummarizeResponse,
     ToolFileResponse,
@@ -165,9 +166,11 @@ def diarize(segments: list[dict]) -> list[dict]:
     return segs
 
 
-@router.post("/transcribe", status_code=201, response_model=TranscribeResponse)
+@router.post("/transcribe", status_code=202, response_model=TranscribeResponse)
 def transcribe(file: UploadFile | None = File(None), file_id: str | None = None,
                user: User = Depends(current_user)) -> TranscribeResponse:
+    """Queue a background STT job. Never blocks: worker (media_worker.py)
+    claims the job and runs media.transcribe_audio — the only swap point."""
     if file is not None and file_id is None:
         ext = ws.validate_ext(file.filename or "")
         if ext not in MEDIA_EXTS:
@@ -178,7 +181,6 @@ def transcribe(file: UploadFile | None = File(None), file_id: str | None = None,
                                          source="upload", db=db)
         finally:
             db.close()
-        path = row.storage_path
         fid = row.id
     elif file_id is not None and file is None:
         db = SessionLocal()
@@ -188,24 +190,40 @@ def transcribe(file: UploadFile | None = File(None), file_id: str | None = None,
             db.close()
         if row.kind != "media":
             raise HTTPException(status_code=400, detail="Not a media file")
-        path = row.storage_path
         fid = row.id
     else:
         raise HTTPException(status_code=400, detail="Provide either a media file or file_id")
 
-    try:
-        raw = transcribe_audio(path)
-    except Exception as e:
-        raise HTTPException(status_code=503, detail=f"Transcription failed: {type(e).__name__}")
+    from .db import SttJob
 
-    segments = diarize(raw)
     db = SessionLocal()
     try:
-        t = Transcript(user_id=user.id, file_id=fid, segments=segments)
-        db.add(t)
+        job = SttJob(user_id=user.id, file_id=fid)
+        db.add(job)
         db.commit()
-        db.refresh(t)
-        return TranscribeResponse(transcript_id=t.id, segments=segments)
+        db.refresh(job)
+        return TranscribeResponse(job_id=job.id)
+    finally:
+        db.close()
+
+
+@router.get("/jobs/{job_id}", response_model=SttJobResponse)
+def job_status(job_id: str, user: User = Depends(current_user)) -> SttJobResponse:
+    from .db import SttJob
+
+    db: OrmSession = SessionLocal()
+    try:
+        job = db.get(SttJob, job_id)
+        if job is None or job.user_id != user.id:
+            raise HTTPException(status_code=404, detail="Job not found")
+        segments = None
+        if job.status == "done" and job.transcript_id:
+            t = db.get(Transcript, job.transcript_id)
+            segments = (t.segments or []) if t else None
+        return SttJobResponse(
+            job_id=job.id, status=job.status, progress=job.progress,
+            eta_seconds=job.eta_seconds, transcript_id=job.transcript_id,
+            segments=segments, error=job.error)
     finally:
         db.close()
 

@@ -411,8 +411,18 @@ class TranslateResponse(BaseModel):
 
 
 class TranscribeResponse(BaseModel):
-    transcript_id: str
-    segments: list[dict]
+    """202 job-queue contract: transcription runs in background."""
+    job_id: str
+
+
+class SttJobResponse(BaseModel):
+    job_id: str
+    status: str  # queued|processing|done|failed
+    progress: int = 0
+    eta_seconds: int | None = None
+    transcript_id: str | None = None
+    segments: list[dict] | None = None
+    error: str | None = None  # not configured|failed|too long
 
 
 class SummarizeRequest(BaseModel):

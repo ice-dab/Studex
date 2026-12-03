@@ -40,10 +40,14 @@ def client(tmp_path, monkeypatch):
     importlib.reload(media_mod)
     import app.matrix as matrix_mod
     importlib.reload(matrix_mod)
+    import app.media_worker as mw_mod
+    importlib.reload(mw_mod)
+    monkeypatch.setenv("STUDEX_TEST_WORKER_FAST", "1")
     import app.main as main_mod
     importlib.reload(main_mod)
     with TestClient(main_mod.app) as c:  # startup runs init_db
         yield c
+    mw_mod.stop_worker()
 
 
 MOCK_EMAIL = "wave4@example.com"
@@ -389,19 +393,35 @@ def _mock_whisper(monkeypatch, segments=FIXTURE_SEGMENTS):
     monkeypatch.setattr(media_mod, "transcribe_audio", fake)
 
 
+import time
+
+
+def _wait_job(client, h, job_id, timeout=15.0):
+    """Poll job status until done/failed (background queue contract)."""
+    deadline = time.monotonic() + timeout
+    last = None
+    while time.monotonic() < deadline:
+        last = client.get(f"/api/media/jobs/{job_id}", headers=h).json()
+        if last.get("status") in ("done", "failed"):
+            return last
+        time.sleep(0.05)
+    return last
+
+
 def test_transcribe_creates_transcript(client, monkeypatch):
     h = signup(client)
     _mock_whisper(monkeypatch)
     r = client.post("/api/media/transcribe", files={"file": ("interview.mp3", b"FAKEAUDIO" * 100, "audio/mpeg")}, headers=h)
-    assert r.status_code == 201, r.text
-    body = r.json()
-    assert body["transcript_id"]
-    assert len(body["segments"]) == 4
-    for s in body["segments"]:
+    assert r.status_code == 202, r.text
+    job = _wait_job(client, h, r.json()["job_id"])
+    assert job["status"] == "done", job
+    assert job["transcript_id"]
+    assert len(job["segments"]) == 4
+    for s in job["segments"]:
         assert set(s) >= {"start", "end", "text", "speaker"}
         assert s["speaker"] in ("Interviewer", "Respondent", "Unknown")
     # diarization: short question-like turns -> Interviewer at least once
-    speakers = {s["speaker"] for s in body["segments"]}
+    speakers = {s["speaker"] for s in job["segments"]}
     assert "Interviewer" in speakers and "Respondent" in speakers
 
 
@@ -419,15 +439,18 @@ def test_transcribe_via_file_id(client, monkeypatch):
     assert r.status_code == 201
     fid = r.json()["file_id"]
     r = client.post(f"/api/media/transcribe?file_id={fid}", headers=h)
-    assert r.status_code == 201, r.text
-    assert r.json()["transcript_id"]
+    assert r.status_code == 202, r.text
+    job = _wait_job(client, h, r.json()["job_id"])
+    assert job["status"] == "done", job
+    assert job["transcript_id"]
 
 
 def test_summarize_stores_and_formats(client, monkeypatch):
     h = signup(client)
     _mock_whisper(monkeypatch)
     r = client.post("/api/media/transcribe", files={"file": ("iv.mp3", b"FAKE", "audio/mpeg")}, headers=h)
-    tid = r.json()["transcript_id"]
+    job = _wait_job(client, h, r.json()["job_id"])
+    tid = job["transcript_id"]
 
     _mock_ilmu(monkeypatch, lambda m: (
         "EXECUTIVE SUMMARY: The interview covers ML in education research.\n\n"
@@ -455,7 +478,8 @@ def test_media_export_txt(client, monkeypatch):
     h = signup(client)
     _mock_whisper(monkeypatch)
     r = client.post("/api/media/transcribe", files={"file": ("iv.wav", b"FAKE", "audio/wav")}, headers=h)
-    tid = r.json()["transcript_id"]
+    job = _wait_job(client, h, r.json()["job_id"])
+    tid = job["transcript_id"]
     r = client.post(f"/api/media/{tid}/export", json={"format": "txt"}, headers=h)
     assert r.status_code == 200
     out = client.get(r.json()["download_url"], headers=h)

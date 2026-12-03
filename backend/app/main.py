@@ -182,6 +182,11 @@ def _startup() -> None:
         from .autopilot_worker import start_worker
 
         start_worker()
+    # BUG3: STT background job queue worker (resume/requeue interrupted jobs)
+    if os.environ.get("STUDX_STT_DISABLED") != "1":
+        from .media_worker import start_worker as stt_start_worker
+
+        stt_start_worker()
 
 
 @app.on_event("shutdown")
@@ -191,6 +196,10 @@ def _shutdown() -> None:
         from .autopilot_worker import stop_worker
 
         stop_worker()
+    if os.environ.get("STUDX_STT_DISABLED") != "1":
+        from .media_worker import stop_worker as stt_stop_worker
+
+        stt_stop_worker()
 
 
 # ---- Auth dependency ----
