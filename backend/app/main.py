@@ -118,6 +118,37 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# API8: security headers on every response. Added last => outermost, so CORS
+# rejections and 404s get them too. Pure ASGI (no BaseHTTPMiddleware) keeps
+# FileResponse streaming intact.
+_SECURITY_HEADERS = [
+    (b"strict-transport-security", b"max-age=63072000; includeSubDomains"),
+    (b"x-content-type-options", b"nosniff"),
+    (b"x-frame-options", b"DENY"),
+    (b"referrer-policy", b"no-referrer"),
+]
+
+
+class _SecurityHeaders:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        async def _send(msg):
+            if msg["type"] == "http.response.start":
+                names = {k.lower() for k, _ in msg.get("headers", [])}
+                msg["headers"] = list(msg.get("headers", [])) + [
+                    h for h in _SECURITY_HEADERS if h[0] not in names]
+            await send(msg)
+
+        await self.app(scope, receive, _send)
+
+
+app.add_middleware(_SecurityHeaders)
+
 
 # ---- F1: ephemeral cleanup scheduler (best-effort background thread) ----
 

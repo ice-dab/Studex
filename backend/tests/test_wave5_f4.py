@@ -283,7 +283,10 @@ def test_chunk_carries_page_and_segment_index():
 def test_cors_default_includes_local_dev_origins(client):
     import app.main as main_mod
 
-    origins = {o for o in main_mod.app.user_middleware[0].kwargs.get("allow_origins", [])}
+    from fastapi.middleware.cors import CORSMiddleware
+
+    cors = next(m for m in main_mod.app.user_middleware if m.cls is CORSMiddleware)
+    origins = {o for o in cors.kwargs.get("allow_origins", [])}
     for o in ("http://localhost:3000", "http://127.0.0.1:3000",
               "http://localhost:3111", "http://127.0.0.1:3111"):
         assert o in origins, (o, origins)
