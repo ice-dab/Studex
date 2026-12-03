@@ -7,6 +7,7 @@ import { ApiError, getProfile, postProfile } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { ErrorBlock, PageHead, PageShell } from "@/components/v2/PageShell";
 import type { ProfileInput } from "@/lib/types";
+import { ProfileSection } from "@/components/profile/ProfileSection";
 
 export default function SettingsPage() {
   const { lang, setLang, t } = useLang();
@@ -72,6 +73,8 @@ export default function SettingsPage() {
   return (
     <PageShell>
       <PageHead eyebrow={t("v2.eyebrow.settings")} title={t("set.title")} />
+
+      <ProfileSection />
 
       {loading && (
         /* w16 bug 6: skeleton dimensi sama dengan form final — 6 field (label

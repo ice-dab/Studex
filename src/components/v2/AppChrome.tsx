@@ -14,6 +14,7 @@ import { useAuth, clearSession } from "@/lib/auth";
 import { MobileDrawer, Sidebar } from "@/components/dashboard-v2/Sidebar";
 import type { SidebarView } from "@/components/dashboard-v2/Sidebar";
 import { TopBar } from "@/components/dashboard-v2/TopBar";
+import { QuizModal } from "@/components/profile/QuizModal";
 import { NewWorkspaceModal } from "@/components/dashboard-v2/NewWorkspaceModal";
 import { useDashboard } from "@/components/dashboard-v2/shared";
 import type { DashData } from "@/components/dashboard-v2/shared";
@@ -125,6 +126,7 @@ function AppChrome({ children }: { children: ReactNode }) {
           </main>
         </div>
       </div>
+      {ready && token && <QuizModal />}
       <NewWorkspaceModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}

@@ -1,0 +1,150 @@
+{
+  "checks": {
+    "signup_to_onboarding": true,
+    "quiz_shows_after_signup": true,
+    "quiz_5_steps": true,
+    "dashboard_not_blocked_visible": true,
+    "quiz_dialog_aria": true,
+    "skip_all_closes": true,
+    "skip_all_done_true": true,
+    "quiz_not_shown_again": true,
+    "sidebar_initials_no_photo": true,
+    "settings_no_error_without_photo": true,
+    "quiz_reopen_from_settings": true,
+    "settings_prefilled_name": true,
+    "settings_prefilled_birth": true,
+    "settings_age_from_server": true,
+    "settings_level_field": true,
+    "settings_personalize_checked": true,
+    "sidebar_displayname": true,
+    "save_patch_partial": true,
+    "save_success_state": true,
+    "avatar_wrong_type_msg": true,
+    "avatar_big_msg": true,
+    "avatar_client_blocks_before_upload": true,
+    "avatar_fake_file_415_msg": true,
+    "avatar_valid_shows_in_sidebar": true,
+    "avatar_src_is_blob_no_token": true,
+    "avatar_img_decoded": true,
+    "avatar_error_cleared_on_success": true,
+    "no_token_in_any_url": true,
+    "dot_present_dashboard": true,
+    "account_card_pinned_bottom": true,
+    "avatar_delete_back_to_initials": true,
+    "avatar_server_404_after_delete": true,
+    "i18n_bm_profile": true,
+    "i18n_bm_quiz": true,
+    "quiz_within_viewport_360": true,
+    "quiz_within_viewport_768": true,
+    "quiz_within_viewport_1280": true
+  },
+  "hscroll": {
+    "settings-360": 0,
+    "quiz-360": 0,
+    "settings-768": 0,
+    "quiz-768": 0,
+    "settings-1280": 0,
+    "quiz-1280": 0
+  },
+  "hit_under_44": {
+    "quiz-1280": [
+      "BUTTON:en 44x36",
+      "BUTTON:bm 44x36"
+    ],
+    "settings-360": [
+      "BUTTON:en 44x36",
+      "BUTTON:bm 44x36"
+    ],
+    "quiz-360": [
+      "BUTTON:en 44x36",
+      "BUTTON:bm 44x36"
+    ],
+    "quiz-avatar-360": [
+      "BUTTON:en 44x36",
+      "BUTTON:bm 44x36"
+    ],
+    "settings-768": [
+      "BUTTON:en 44x36",
+      "BUTTON:bm 44x36"
+    ],
+    "quiz-768": [
+      "BUTTON:en 44x36",
+      "BUTTON:bm 44x36"
+    ],
+    "quiz-avatar-768": [
+      "BUTTON:en 44x36",
+      "BUTTON:bm 44x36"
+    ],
+    "settings-1280": [
+      "BUTTON:en 44x36",
+      "BUTTON:bm 44x36"
+    ],
+    "quiz-avatar-1280": [
+      "BUTTON:en 44x36",
+      "BUTTON:bm 44x36"
+    ]
+  },
+  "console_errors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found) @http://127.0.0.1:8299/api/profile",
+    "Failed to load resource: the server responded with a status of 415 (Unsupported Media Type) @http://127.0.0.1:8299/api/me/avatar",
+    "Failed to load resource: the server responded with a status of 413 (Content Too Large) @http://127.0.0.1:8299/api/me/avatar",
+    "Failed to load resource: the server responded with a status of 404 (Not Found) @http://127.0.0.1:8299/api/profile",
+    "Failed to load resource: the server responded with a status of 404 (Not Found) @http://127.0.0.1:8299/api/me/avatar",
+    "Failed to load resource: the server responded with a status of 404 (Not Found) @http://127.0.0.1:8299/api/profile",
+    "Failed to load resource: the server responded with a status of 404 (Not Found) @http://127.0.0.1:8299/api/profile",
+    "Failed to load resource: the server responded with a status of 404 (Not Found) @http://127.0.0.1:8299/api/profile"
+  ],
+  "resp_ge400": [
+    [
+      404,
+      "http://127.0.0.1:8299/api/profile"
+    ],
+    [
+      415,
+      "http://127.0.0.1:8299/api/me/avatar"
+    ],
+    [
+      413,
+      "http://127.0.0.1:8299/api/me/avatar"
+    ],
+    [
+      404,
+      "http://127.0.0.1:8299/api/profile"
+    ],
+    [
+      404,
+      "http://127.0.0.1:8299/api/me/avatar"
+    ],
+    [
+      404,
+      "http://127.0.0.1:8299/api/profile"
+    ],
+    [
+      404,
+      "http://127.0.0.1:8299/api/profile"
+    ],
+    [
+      404,
+      "http://127.0.0.1:8299/api/profile"
+    ]
+  ],
+  "server_413_status": 413,
+  "account_card_with_avatar": [
+    215,
+    55
+  ],
+  "account_card_bottom_gap_px": 24,
+  "hit_under_44_total": 18,
+  "hscroll_max": 0,
+  "console_error_count": 8,
+  "checks_failed": [],
+  "console_js_errors": 0,
+  "console_http_status_logs": {
+    "legacy_/api/profile_404_preexisting": 5,
+    "deliberate_negative_tests_415_413": 2,
+    "avatar_404_after_delete_probe": 1
+  },
+  "vision": "503 backend; verifikasi via ukur DOM",
+  "hit_under_44_w17_own": 0,
+  "hit_under_44_preexisting_topbar_lang_toggle": 18
+}

@@ -19,6 +19,8 @@ import { NAV, RESEARCH_OPTIONS, researchKeyForPath } from "./nav";
 import { COPY, pick, type Lang } from "./i18n";
 import { V2Icon } from "./icons";
 import type { DashUser } from "./shared";
+import { Avatar } from "@/components/profile/Avatar";
+import { useSharedProfile } from "@/lib/profile";
 
 export type SidebarView = "dashboard" | "rubric";
 
@@ -120,7 +122,10 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
     };
   }, []);
 
-  const first = (user?.name ?? "").trim().split(/\s+/)[0] || null;
+  // w17: display_name (profil) menang atas name signup; avatar opsional, fallback inisial
+  const { profile, rev } = useSharedProfile();
+  const shownName = (profile?.display_name ?? "").trim() || (user?.name ?? "").trim();
+  const first = shownName.split(/\s+/)[0] || null;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -267,9 +272,13 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
             tinggi kartu identik) saat data belum siap, tanpa teks "—" */}
         <div className="rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] px-3 py-2.5" aria-label="Account">
           <div className="flex items-center gap-2.5">
-            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0E6F59] font-mono text-[12px] font-medium text-white">
-              {userReady ? initialsOf(user?.name ?? null) : "··"}
-            </span>
+            {userReady && (profile?.has_avatar ?? false) ? (
+              <Avatar profile={profile} rev={rev} name={user?.name} email={user?.email} size={32} testId="sidebar-avatar" />
+            ) : (
+              <span aria-hidden="true" data-testid="sidebar-initials" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0E6F59] font-mono text-[12px] font-medium text-white">
+                {userReady ? initialsOf(shownName || null) : "··"}
+              </span>
+            )}
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13.5px] font-semibold leading-tight text-[#1A1A18]">
                 {userReady ? first ?? user?.email ?? "Student" : <span className="v2-skeleton block h-[16px] w-[92px]" />}
