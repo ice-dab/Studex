@@ -61,6 +61,7 @@ export function TopBar({ lang, onLang, onMenu, onAdd }: { lang: Lang; onLang: (l
         <button
           type="button"
           onClick={onAdd}
+          aria-label={pick(lang, COPY.topbar.add)}
           className="flex h-11 cursor-pointer items-center gap-2 rounded-[6px] border border-[#0E6F59] bg-[#0E6F59] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:border-[#0B594A] hover:bg-[#0B594A] focus-visible:w9-focus"
         >
           <V2Icon name="plus" size={14} strokeWidth={1.8} />
