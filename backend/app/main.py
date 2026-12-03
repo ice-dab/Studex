@@ -76,7 +76,14 @@ DEFAULT_CORS = ",".join([
 ])
 _origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", DEFAULT_CORS).split(",") if o.strip()]
 
-app = FastAPI(title="Studex API")
+# API8/API9: docs off unless ENABLE_API_DOCS=1 (default off in prod).
+_docs = os.environ.get("ENABLE_API_DOCS") == "1"
+app = FastAPI(
+    title="Studex API",
+    docs_url="/docs" if _docs else None,
+    redoc_url="/redoc" if _docs else None,
+    openapi_url="/openapi.json" if _docs else None,
+)
 
 # Wave 4 routers (M-A/M-B/M-C)
 from .me import router as me_router  # noqa: E402
