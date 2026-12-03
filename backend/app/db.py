@@ -16,6 +16,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -360,6 +361,129 @@ class DOIRefCheck(Base):
     title: Mapped[str | None] = mapped_column(Text, nullable=True)  # real title from Crossref
     status: Mapped[str] = mapped_column(String(16), default="unknown")  # verified|missing|error
     checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+# ---- W19: Autopilot per project (run/event/artifact/draft_version/brief/source) ----
+
+
+class ProjectBrief(Base):
+    """W19: brief per project — single source of instructions for autopilot.
+    Auto-filled from the workspace (W20 answers) when absent; editable via API."""
+
+    __tablename__ = "project_briefs"
+    __table_args__ = (UniqueConstraint("project_id", name="uq_project_briefs_project"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(String(32), ForeignKey("projects.id"), index=True)
+    topic: Mapped[str] = mapped_column(Text, default="")
+    assignment_type: Mapped[str] = mapped_column(String(32), default="")
+    level: Mapped[str] = mapped_column(String(32), default="")
+    language: Mapped[str] = mapped_column(String(8), default="")
+    citation_style: Mapped[str] = mapped_column(String(16), default="")
+    target_length: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+
+class AutopilotRun(Base):
+    """W19: one autopilot run. status: queued|running|paused|completed|failed|stopped.
+
+    state = persisted worker scratch (JSON) so a restarted worker resumes from
+    the last completed stage — never from memory, never from the filesystem.
+    """
+
+    __tablename__ = "autopilot_runs"
+    __table_args__ = (
+        UniqueConstraint("project_id", "idempotency_key", name="uq_autopilot_runs_proj_idem"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(String(32), ForeignKey("projects.id"), index=True)
+    workspace_id: Mapped[str] = mapped_column(String(32), ForeignKey("workspaces.id"), index=True)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), index=True)
+    status: Mapped[str] = mapped_column(String(16), default="queued", index=True)
+    mode: Mapped[str] = mapped_column(String(16), default="extractive")  # ai|extractive
+    brief_snapshot: Mapped[dict] = mapped_column(JSON, default=dict)
+    current_stage: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    state: Mapped[dict] = mapped_column(JSON, default=dict)
+    failure_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RunEvent(Base):
+    """W19: append-only, immutable run event log. seq monotonic per run
+    (unique with run_id). Never updated or deleted."""
+
+    __tablename__ = "run_events"
+    __table_args__ = (UniqueConstraint("run_id", "seq", name="uq_run_events_run_seq"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    run_id: Mapped[str] = mapped_column(String(32), ForeignKey("autopilot_runs.id"), index=True)
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    activity_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    type: Mapped[str] = mapped_column(String(40), nullable=False)
+    stage: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    payload: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class Artifact(Base):
+    """W19: run output. Content lives in the DB (LargeBinary) — W19 state must
+    survive process restarts without the local filesystem; export bytes are
+    rendered in memory and streamed from here."""
+
+    __tablename__ = "artifacts"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    run_id: Mapped[str] = mapped_column(String(32), ForeignKey("autopilot_runs.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)  # draft_md|draft_docx|draft_pdf|sources_csv|disclosure_md
+    name: Mapped[str] = mapped_column(String(255), default="")
+    mime: Mapped[str] = mapped_column(String(64), default="")
+    content: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class DraftVersion(Base):
+    """W19: immutable version history per project. label: ai_draft|after_revision|user_edit.
+    Autopilot never deletes or mutates old versions — it only appends."""
+
+    __tablename__ = "draft_versions"
+    __table_args__ = (UniqueConstraint("project_id", "version", name="uq_draft_versions_project_version"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(String(32), ForeignKey("projects.id"), index=True)
+    run_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("autopilot_runs.id"), nullable=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    label: Mapped[str] = mapped_column(String(16), default="ai_draft")
+    content: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class ProjectSource(Base):
+    """W19: sources used by a project (autopilot-selected or manually added).
+    credibility + score_explain (weighted signals + plain-language explanation)
+    always travel together — never a score without its explanation."""
+
+    __tablename__ = "project_sources"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(String(32), ForeignKey("projects.id"), index=True)
+    run_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("autopilot_runs.id"), nullable=True)
+    origin: Mapped[str] = mapped_column(String(32), default="manual")  # openalex|crossref|semantic_scholar|core|manual
+    title: Mapped[str] = mapped_column(Text, default="")
+    authors: Mapped[list] = mapped_column(JSON, default=list)
+    year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    doi: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    journal: Mapped[str | None] = mapped_column(Text, nullable=True)
+    abstract: Mapped[str | None] = mapped_column(Text, nullable=True)
+    credibility: Mapped[int] = mapped_column(Integer, default=0)
+    score_explain: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
 def _engine_kwargs(url: str) -> dict:
