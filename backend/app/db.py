@@ -261,6 +261,10 @@ class Workspace(Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     output_language: Mapped[str | None] = mapped_column(String(8), nullable=True)  # en|ms
     citation_style: Mapped[str | None] = mapped_column(String(16), nullable=True)  # apa7|mla9|...
+    # W20: konteks AI + recency (nullable, additive — db.py _COLUMN_ADDITIONS)
+    level: Mapped[str | None] = mapped_column(String(32), nullable=True)  # undergraduate|masters|phd|other
+    field_of_study: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    last_opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
 
@@ -390,6 +394,10 @@ _COLUMN_ADDITIONS = [
     ("workspaces", "description", "TEXT"),
     ("workspaces", "output_language", "VARCHAR(8)"),
     ("workspaces", "citation_style", "VARCHAR(16)"),
+    # W20: level/field_of_study/last_opened_at (nullable, no default)
+    ("workspaces", "level", "VARCHAR(32)"),
+    ("workspaces", "field_of_study", "VARCHAR(80)"),
+    ("workspaces", "last_opened_at", "TIMESTAMP"),
     # W13: score v2 + discovery fields on topic_journals (nullable, no default)
     ("topic_journals", "score_breakdown", "JSON"),
     ("topic_journals", "score_tier", "VARCHAR(16)"),
