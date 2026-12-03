@@ -366,7 +366,7 @@ def retry_stage(run_id: str, req: RetryStageRequest, user=Depends(current_user))
         run = _owned_run(db, user, run_id)
         if run.status != "failed":
             raise HTTPException(status_code=409, detail="retry-stage requires a failed run")
-        state = run.state or {}
+        state = dict(run.state or {})
         completed = state.get("completed_stages", [])
         # remove this stage (and every stage after it) so the worker re-runs it
         idx = STAGES_INDEX.get(req.stage, len(completed))

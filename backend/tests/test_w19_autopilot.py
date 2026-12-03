@@ -24,12 +24,18 @@ RELOAD_MODULES = ("deps", "workspace", "pdfstudio", "projects",
 @pytest.fixture()
 def make_client(tmp_path, monkeypatch):
     stack = ExitStack()
+    _db_url = ""
 
-    def _make(autopilot: bool = True, ilmu_key: str = "") -> TestClient:
-        monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/w19-{time.time_ns()}.db")
+    def _make(autopilot: bool = True, ilmu_key: str = "",
+              same_db: bool = False) -> TestClient:
+        nonlocal _db_url
+        if not same_db or not _db_url:
+            _db_url = f"sqlite:///{tmp_path}/w19-{time.time_ns()}.db"
+        monkeypatch.setenv("DATABASE_URL", _db_url)
         monkeypatch.setenv("STUDX_WORKSPACE_DIR", str(tmp_path / "workspace"))
         monkeypatch.setenv("STUDX_CLEANUP_DISABLED", "1")
         monkeypatch.setenv("STUDX_AUTOPILOT_DISABLED", "" if autopilot else "1")
+        monkeypatch.setenv("STUDEX_TEST_WORKER_FAST", "1")  # ms loop cadence
         if ilmu_key:
             monkeypatch.setenv("ILMU_API_KEY", ilmu_key)
         else:
@@ -72,7 +78,7 @@ def _wait_completed(c: TestClient, token: str, run_id: str, timeout: float = 60)
         assert r.status_code == 200, r.text
         if r.json()["status"] in ("completed", "failed", "stopped"):
             return r.json()
-        time.sleep(0.3)
+        time.sleep(0.05)
     raise AssertionError(f"run did not finish in {timeout}s: {r.json()}")
 
 
@@ -90,7 +96,7 @@ def _poll_all_events(c: TestClient, token: str, run_id: str) -> list[dict]:
         if not data["events"] and data["done"]:
             return out
         if not data["events"]:
-            time.sleep(0.3)
+            time.sleep(0.05)
 
 
 # monkeypatch network: guided_fetch -> 2 fake papers (1 real DOI, 1 fake);
@@ -135,7 +141,9 @@ def _start_run(c: TestClient, token: str, pid: str, key: str = "k1") -> dict:
 
 def test_run_202_idempotent_and_409(make_client, monkeypatch):
     _patch_network(monkeypatch)
-    c = make_client()
+    # worker off: the run must STAY active so the 409 one-active-run check
+    # is deterministic (a fast worker could complete it first)
+    c = make_client(autopilot=False)
     token = _signup(c, "a@w19.com")
     pid = _make_ws_proj(c, token)
     r = _start_run(c, token, pid, key="abc")
@@ -182,8 +190,8 @@ def test_brief_get_auto_from_workspace_and_put(make_client):
 
 
 def test_full_run_completed_versions_verify_artifacts(make_client, monkeypatch):
-    _patch_network(monkeypatch)
     c = make_client()
+    _patch_network(monkeypatch)
     token = _signup(c, "d@w19.com")
     pid = _make_ws_proj(c, token)
     run = _start_run(c, token, pid).json()
@@ -249,8 +257,8 @@ def test_full_run_completed_versions_verify_artifacts(make_client, monkeypatch):
 
 
 def test_idor_run_and_project_404(make_client, monkeypatch):
-    _patch_network(monkeypatch)
     c = make_client()
+    _patch_network(monkeypatch)
     ta = _signup(c, "e@w19.com")
     pid = _make_ws_proj(c, ta)
     run = _start_run(c, ta, pid).json()
@@ -296,8 +304,8 @@ def test_fake_doi_rejected_real_verified_unit(make_client, monkeypatch):
 
 
 def test_retry_stage_single_stage(make_client, monkeypatch):
-    _patch_network(monkeypatch)
     c = make_client()
+    _patch_network(monkeypatch)
     token = _signup(c, "g@w19.com")
     pid = _make_ws_proj(c, token)
     run = _start_run(c, token, pid).json()
@@ -334,12 +342,12 @@ def test_retry_stage_single_stage(make_client, monkeypatch):
 
 def test_pause_resume_stop(make_client, monkeypatch):
     _patch_network(monkeypatch)
-    c = make_client()
+    c = make_client()  # worker on
     token = _signup(c, "h@w19.com")
     pid = _make_ws_proj(c, token)
     run = _start_run(c, token, pid).json()
     # wait until running then pause
-    deadline = time.time() + 10
+    deadline = time.time() + 30
     while time.time() < deadline:
         r = c.get(f"/api/runs/{run['runId']}", headers={"Authorization": f"Bearer {token}"})
         if r.json()["status"] == "running":
@@ -386,7 +394,9 @@ def test_worker_restart_resumes_from_db(make_client, monkeypatch):
         db.close()
 
     # new process: worker starts, recovers 'running' run w/o live worker
-    c2 = make_client(autopilot=True)
+    # (same_db=True: the restart must see the SAME database and token)
+    c2 = make_client(autopilot=True, same_db=True)
+    _patch_network(monkeypatch)  # re-apply: reload in _make wiped the patch
     final = _wait_completed(c2, token, run["runId"])
     assert final["status"] == "completed"
     assert final["stages_completed"] == 8
@@ -400,8 +410,8 @@ def test_worker_restart_resumes_from_db(make_client, monkeypatch):
 
 
 def test_no_secrets_or_paths_in_events(make_client, monkeypatch):
-    _patch_network(monkeypatch)
     c = make_client()
+    _patch_network(monkeypatch)
     token = _signup(c, "j@w19.com")
     pid = _make_ws_proj(c, token)
     run = _start_run(c, token, pid).json()
@@ -482,8 +492,8 @@ def test_project_ask_reads_only_project(make_client, tmp_path):
 
 
 def test_restore_version_appends_not_destroys(make_client, monkeypatch):
-    _patch_network(monkeypatch)
     c = make_client()
+    _patch_network(monkeypatch)
     token = _signup(c, "m@w19.com")
     pid = _make_ws_proj(c, token)
     run = _start_run(c, token, pid).json()

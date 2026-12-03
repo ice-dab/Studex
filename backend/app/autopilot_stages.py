@@ -379,7 +379,8 @@ async def _stage_verify(run_id: str) -> dict[str, Any]:
                         continue  # unverified citation NEVER enters the draft
             out_lines.append(ln)
         dv.content = "\n".join(out_lines)
-        state = run.state or {}
+        # copy first: JSON column, in-place mutation is not persisted
+        state = dict(run.state or {})
         state["verify"] = {"verified": len(verified), "flagged": len(flagged),
                            "claims": claims}
         run.state = state

@@ -12,6 +12,7 @@ pause/stop, recovers interrupted 'running' runs at startup.
 from __future__ import annotations
 
 import asyncio
+import copy
 import logging
 import os
 import threading
@@ -29,9 +30,13 @@ STAGE_LABELS = {
     "outline": "Outline", "draft": "Write draft", "verify": "Verify citations and credibility",
     "revise": "Revise", "export": "Prepare export",
 }
-HEARTBEAT_SECONDS = 5
+HEARTBEAT_SECONDS = 0.05 if os.environ.get("STUDEX_TEST_WORKER_FAST") else 5
 HEARTBEAT_TIMEOUT = 90  # run without heartbeat for this long -> recoverable
 STAGE_TIMEOUT = 300
+# loop/heartbeat cadence (seconds). Tests set this to milliseconds via the
+# same module constant (monkeypatch) or STUDEX_TEST_WORKER_FAST=1; production
+# default unchanged.
+WORKER_POLL_INTERVAL = 0.001 if os.environ.get("STUDEX_TEST_WORKER_FAST") else 0.5
 
 _stop_event = threading.Event()
 _thread: threading.Thread | None = None
@@ -98,7 +103,7 @@ def stop_worker() -> None:
 
 
 def _worker_loop() -> None:
-    while not _stop_event.wait(0.5):
+    while not _stop_event.wait(WORKER_POLL_INTERVAL):
         try:
             _claim_next()
         except Exception:  # noqa: BLE001 — worker never dies
@@ -108,8 +113,12 @@ def _worker_loop() -> None:
 def _claim_next() -> None:
     db = SessionLocal()
     try:
-        run = db.query(AutopilotRun).filter(AutopilotRun.status == "queued") \
-            .order_by(AutopilotRun.created_at).first()
+        # candidates only; skip runs already claimed by a live thread in THIS
+        # process (status is set to 'running' slightly after the thread starts,
+        # and a fast poll could double-claim -> duplicate run_events seq).
+        rows = db.query(AutopilotRun).filter(AutopilotRun.status == "queued") \
+            .order_by(AutopilotRun.created_at).all()
+        run = next((r for r in rows if r.id not in _runs), None)
     finally:
         db.close()
     if run is None:
@@ -222,12 +231,16 @@ def _run_one(run_id: str) -> None:
             db.refresh(run)
             if run.status in ("paused", "stopped"):
                 continue  # control event landed mid-stage; loop handles it
-            state = run.state or {}
+            # W19 fix: run.state is a JSON column WITHOUT Mutable tracking —
+            # copy first, else in-place .append() is invisible to SQLAlchemy
+            # (UPDATE skips the column, completed_stages never persisted, the
+            # worker re-runs the same stage forever). See .lead/w19/backend-report.md.
+            state = _copy_state(run.state)
             state.setdefault("completed_stages", []).append(stage)
-            state["stage_results"] = state.get("stage_results", {})
+            state["stage_results"] = dict(state.get("stage_results") or {})
             state["stage_results"][stage] = result or {}
-            state["stage_completed_at"] = {**state.get("stage_completed_at", {}),
-                                           stage: _utcnow().isoformat()}
+            state["stage_completed_at"] = {**_copy_state(
+                state.get("stage_completed_at")), stage: _utcnow().isoformat()}
             run.state = state
             _emit(db, run, "stage_completed", stage=stage, payload=result or {})
             db.commit()
@@ -255,6 +268,16 @@ async def _call_stage(run_id: str, stage: str) -> dict[str, Any]:
         _heartbeat(run_id)
 
 
+def _copy_state(state: dict | None) -> dict:
+    """Deep copy so assigning back to run.state is a real change for
+    SQLAlchemy (JSON columns are not mutation-tracked here). Shallow is NOT
+    enough: dict(run.state) shares nested lists (completed_stages,
+    stage_results, ...) with the committed value, so in-place .append()
+    leaves the old value intact and SQLAlchemy skips the UPDATE — the worker
+    then re-runs the same stage forever. Proven by tests/test_w19_state_persist.py."""
+    return copy.deepcopy(state or {})
+
+
 def _new_activity(state: dict) -> str:
     n = state.get("activity_counter", 0) + 1
     state["activity_counter"] = n
@@ -262,7 +285,7 @@ def _new_activity(state: dict) -> str:
 
 
 def _wait_while_paused(run_id: str) -> None:
-    while not _stop_event.wait(0.5):
+    while not _stop_event.wait(WORKER_POLL_INTERVAL):
         db = SessionLocal()
         try:
             run = db.get(AutopilotRun, run_id)
