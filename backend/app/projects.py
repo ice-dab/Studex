@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 from typing import Any
 
@@ -33,6 +34,8 @@ from .deps import current_user
 from .general_ask import ask_general
 from .research_assistant import ask_question, doc_chunks
 from .workspace import owned_file, save_file_handle, validate_ext
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["wave7"])
 
@@ -784,11 +787,24 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
     all_chunks = []
     provenance: dict[int, tuple] = {}
     seg_offset = 0
+    # DEFEK A: kegagalan parse SATU berkas tidak boleh menggagalkan ask
+    # (E2E prod: pptx malformed -> KeyError rId2 -> 500 seluruh project).
+    # Per-berkas: log warning TANPA isi dokumen, kumpulkan nama utk respons.
+    skipped_files: list[str] = []
     for f, p in docs:
         try:
             chunks = doc_chunks(f)
-        except HTTPException:
-            continue  # unsupported/corrupt doc: skip, don't fail the ask
+        except HTTPException as e:
+            log.warning("ask skipped unparseable file id=%s kind=%s detail=%s",
+                        f.id, f.kind, e.detail)
+            skipped_files.append(f.name)
+            continue
+        except Exception as ex:
+            # parser non-HTTP (KeyError dsb.) — sama: lewati, jangan 500
+            log.warning("ask skipped unparseable file id=%s kind=%s error=%s",
+                        f.id, f.kind, type(ex).__name__)
+            skipped_files.append(f.name)
+            continue
         for c in chunks:
             provenance[seg_offset + c.segment_index] = (p, f)
             c.segment_index = seg_offset + c.segment_index  # renumber globally
@@ -803,7 +819,7 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
                          mode=result["mode"], citations=citations))
         db.commit()
         return {"session_id": sess.id, "answer": result["answer"], "mode": result["mode"],
-                "citations": citations}
+                "citations": citations, "skipped_files": skipped_files or None}
 
     result = ask_question(req.question, all_chunks)
     citations = _citations_with_provenance(result["citations"], provenance)
@@ -811,7 +827,7 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
                      mode=result["mode"], citations=citations))
     db.commit()
     return {"session_id": sess.id, "answer": result["answer"], "mode": result["mode"],
-            "citations": citations}
+            "citations": citations, "skipped_files": skipped_files or None}
 
 
 @router.post("/workspaces/{wid}/ask")

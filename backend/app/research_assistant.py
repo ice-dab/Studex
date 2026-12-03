@@ -127,24 +127,27 @@ def doc_chunks(row) -> list[Chunk]:
 
         try:
             prs = Presentation(path)
+            chunks: list[Chunk] = []
+            idx = 0
+            # DEFEK A: pptx malformed (zip tanpa presentation rels) melempar
+            # KeyError dari lazy-load prs.slides SETELAH Presentation(path)
+            # sukses — iterasi ikut di dalam try agar jadi 400, bukan 500.
+            for i, slide in enumerate(prs.slides, 1):
+                # wave6: per-slide segment with 'Slide N' marker so citations
+                # point at the slide; all text-frame runs joined per slide.
+                texts: list[str] = [f"Slide {i}"]
+                for shape in slide.shapes:
+                    if shape.has_text_frame and getattr(shape, "has_text_frame", False):
+                        t = shape.text_frame.text.strip()  # type: ignore[union-attr]
+                        if t:
+                            texts.append(t)
+                text = "\n".join(texts)
+                if len(texts) > 1:
+                    for c in paragraph_chunks(text, page=i, start_index=idx):
+                        chunks.append(c)
+                    idx = len(chunks)
         except Exception:
             raise HTTPException(status_code=400, detail="Invalid or corrupted pptx file")
-        chunks: list[Chunk] = []
-        idx = 0
-        for i, slide in enumerate(prs.slides, 1):
-            # wave6: per-slide segment with 'Slide N' marker so citations
-            # point at the slide; all text-frame runs joined per slide.
-            texts: list[str] = [f"Slide {i}"]
-            for shape in slide.shapes:
-                if shape.has_text_frame and getattr(shape, "has_text_frame", False):
-                    t = shape.text_frame.text.strip()  # type: ignore[union-attr]
-                    if t:
-                        texts.append(t)
-            text = "\n".join(texts)
-            if len(texts) > 1:
-                for c in paragraph_chunks(text, page=i, start_index=idx):
-                    chunks.append(c)
-                idx = len(chunks)
         if not chunks:
             raise HTTPException(status_code=400, detail="pptx has no extractable text")
         return chunks
