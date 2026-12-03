@@ -97,6 +97,8 @@ from .projects import router as projects_router  # noqa: E402
 from .paper_ai import router as paper_ai_router  # noqa: E402
 from .synthesis import router as synthesis_router  # noqa: E402
 from .library import router as library_router  # noqa: E402
+from .autopilot_routes import router as autopilot_router  # noqa: E402
+from .autopilot_sources import router as autopilot_sources_router  # noqa: E402
 
 app.include_router(pdfstudio_router)
 app.include_router(chatpdf_router)
@@ -108,6 +110,8 @@ app.include_router(projects_router)
 app.include_router(paper_ai_router)
 app.include_router(synthesis_router)
 app.include_router(library_router)
+app.include_router(autopilot_router)
+app.include_router(autopilot_sources_router)
 app.include_router(me_router)
 
 app.add_middleware(
@@ -173,11 +177,20 @@ def _startup() -> None:
     if os.environ.get("STUDX_CLEANUP_DISABLED") != "1":
         _cleanup_stop.clear()
         threading.Thread(target=_cleanup_loop, daemon=True, name="studex-cleanup").start()
+    # W19: autopilot background worker (resume interrupted runs from DB state)
+    if os.environ.get("STUDX_AUTOPILOT_DISABLED") != "1":
+        from .autopilot_worker import start_worker
+
+        start_worker()
 
 
 @app.on_event("shutdown")
 def _shutdown() -> None:
     _cleanup_stop.set()
+    if os.environ.get("STUDX_AUTOPILOT_DISABLED") != "1":
+        from .autopilot_worker import stop_worker
+
+        stop_worker()
 
 
 # ---- Auth dependency ----

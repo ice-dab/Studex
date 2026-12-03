@@ -1,0 +1,282 @@
+"""W19: Autopilot run worker — async, no new dependencies.
+
+Contract (.lead/w19/spec.md addendum): the create request never waits for the
+result; all work happens in a background thread worker over a DB-backed queue.
+The whole run history is an append-only run_events log; run.state (JSON in the
+DB) is the worker's durable scratch so a restarted process resumes from the
+last completed stage. No W19 state on the local filesystem.
+
+Worker loop (run_worker): polls queued runs, runs stages, heartbeats, honors
+pause/stop, recovers interrupted 'running' runs at startup.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import threading
+import time
+import uuid
+from typing import Any
+
+from .db import AutopilotRun, RunEvent, SessionLocal, _utcnow
+
+log = logging.getLogger(__name__)
+
+STAGES = ["plan", "search", "read", "outline", "draft", "verify", "revise", "export"]
+STAGE_LABELS = {
+    "plan": "Plan the chapter", "search": "Search sources", "read": "Read and extract",
+    "outline": "Outline", "draft": "Write draft", "verify": "Verify citations and credibility",
+    "revise": "Revise", "export": "Prepare export",
+}
+HEARTBEAT_SECONDS = 5
+HEARTBEAT_TIMEOUT = 90  # run without heartbeat for this long -> recoverable
+STAGE_TIMEOUT = 300
+
+_stop_event = threading.Event()
+_thread: threading.Thread | None = None
+_lock = threading.Lock()
+_runs: set[str] = set()  # run ids claimed by THIS process (in-memory only)
+
+
+def _emit(db, run: AutopilotRun, type: str, stage: str | None = None,
+          activity_id: str | None = None, payload: dict | list | None = None) -> RunEvent:
+    """Append one event; seq = max(seq)+1 per run. Transactional with the
+    caller's commit. Immutable: never updated or deleted."""
+    last = db.query(RunEvent.seq).filter(RunEvent.run_id == run.id) \
+        .order_by(RunEvent.seq.desc()).first()
+    ev = RunEvent(run_id=run.id, seq=(last[0] + 1) if last else 1,
+                  type=type, stage=stage, activity_id=activity_id,
+                  payload=payload or {})
+    db.add(ev)
+    db.flush()  # multiple _emit per transaction must see each other's seq
+    return ev
+
+
+def _heartbeat(run_id: str) -> None:
+    db = SessionLocal()
+    try:
+        run = db.get(AutopilotRun, run_id)
+        if run is not None:
+            run.heartbeat_at = _utcnow()
+            db.commit()
+    finally:
+        db.close()
+
+
+def _recover_interrupted() -> None:
+    """Startup: runs stuck in 'running' without a live worker in THIS process
+    go back to 'queued' (worker picks them up and resumes from run.state);
+    runs claimed by this process are re-queued only if their thread died."""
+    db = SessionLocal()
+    try:
+        rows = db.query(AutopilotRun).filter(AutopilotRun.status == "running").all()
+        for run in rows:
+            if run.id in _runs:
+                continue  # this process owns it and a thread is (still) alive
+            run.status = "queued"
+            _emit(db, run, "notice", payload={
+                "message": "run interrupted (process restart); resuming from persisted state"})
+            db.commit()
+    finally:
+        db.close()
+
+
+def start_worker() -> None:
+    global _thread
+    with _lock:
+        if _thread is not None and _thread.is_alive():
+            return
+        _stop_event.clear()
+        _recover_interrupted()
+        _thread = threading.Thread(target=_worker_loop, daemon=True, name="studex-autopilot")
+        _thread.start()
+
+
+def stop_worker() -> None:
+    _stop_event.set()
+
+
+def _worker_loop() -> None:
+    while not _stop_event.wait(0.5):
+        try:
+            _claim_next()
+        except Exception:  # noqa: BLE001 — worker never dies
+            log.exception("autopilot worker iteration failed")
+
+
+def _claim_next() -> None:
+    db = SessionLocal()
+    try:
+        run = db.query(AutopilotRun).filter(AutopilotRun.status == "queued") \
+            .order_by(AutopilotRun.created_at).first()
+    finally:
+        db.close()
+    if run is None:
+        return
+    t = threading.Thread(target=_run_one_safe, args=(run.id,), daemon=True)
+    with _lock:
+        _runs.add(run.id)
+        t.start()
+
+
+def _run_one_safe(run_id: str) -> None:
+    try:
+        _run_one(run_id)
+    except Exception as e:  # noqa: BLE001 — any worker crash = failed run, no stacktrace to client
+        db = SessionLocal()
+        try:
+            run = db.get(AutopilotRun, run_id)
+            if run is not None and run.status in ("running", "paused"):
+                run.status = "failed"
+                run.failure_reason = "internal error while processing the run"
+                run.finished_at = _utcnow()
+                _emit(db, run, "run_failed", payload={
+                    "reason": "internal error while processing the run",
+                    "errorType": type(e).__name__})
+                db.commit()
+        finally:
+            db.close()
+    finally:
+        with _lock:
+            _runs.discard(run_id)
+
+
+def _stage_canceled(run: AutopilotRun) -> bool:
+    return run.status in ("paused", "stopped")
+
+
+def _run_one(run_id: str) -> None:
+    db = SessionLocal()
+    try:
+        run = db.get(AutopilotRun, run_id)
+        if run is None:
+            return
+        if run.status == "queued":
+            run.status = "running"
+            run.started_at = run.started_at or _utcnow()
+            mode = "ai" if os.environ.get("ILMU_API_KEY") else "extractive"
+            run.mode = mode
+            if mode == "extractive":
+                _emit(db, run, "notice", payload={
+                    "message": "extractive mode: no AI key configured"})
+            _emit(db, run, "run_started", payload={"mode": mode})
+            db.commit()
+
+        while True:
+            db.refresh(run)
+            if run.status == "paused":
+                _emit(db, run, "run_paused", payload={"actor": "user"})
+                db.commit()
+                _wait_while_paused(run_id)
+                continue
+            if run.status == "stopped":
+                _emit(db, run, "run_stopped", payload={"actor": "user"})
+                run.finished_at = _utcnow()
+                db.commit()
+                return
+            if run.status != "running":
+                return  # completed / failed elsewhere
+
+            state = run.state or {}
+            completed = state.get("completed_stages", [])
+            pending = [s for s in STAGES if s not in completed]
+            if not pending:
+                _finalize_completed(db, run)
+                db.commit()
+                return
+            stage = pending[0]
+            run.current_stage = stage
+            _emit(db, run, "stage_started", stage=stage,
+                  activity_id=_new_activity(state), payload={"name": STAGE_LABELS[stage]})
+            db.commit()
+            _heartbeat(run_id)
+
+            try:
+                result = asyncio.run(_call_stage(run.id, stage))
+            except _StageTimeout:
+                db.rollback()
+                db.refresh(run)
+                run.status = "failed"
+                run.failure_reason = f"stage {stage} timed out"
+                run.finished_at = _utcnow()
+                _emit(db, run, "stage_failed", stage=stage, payload={
+                    "reason": f"Stage {STAGE_LABELS[stage]} timed out and was stopped."})
+                _emit(db, run, "run_failed", payload={
+                    "reason": f"Stage {STAGE_LABELS[stage]} timed out."})
+                db.commit()
+                return
+            except Exception as e:  # noqa: BLE001 — stage failure: run fails, retry-stage can re-run
+                db.rollback()
+                db.refresh(run)
+                run.status = "failed"
+                run.failure_reason = f"stage {stage} failed"
+                run.finished_at = _utcnow()
+                _emit(db, run, "stage_failed", stage=stage, payload={
+                    "reason": f"Stage {STAGE_LABELS[stage]} failed: {str(e)[:200]}"})
+                _emit(db, run, "run_failed", payload={
+                    "reason": f"Stage {STAGE_LABELS[stage]} failed."})
+                db.commit()
+                return
+
+            db.refresh(run)
+            if run.status in ("paused", "stopped"):
+                continue  # control event landed mid-stage; loop handles it
+            state = run.state or {}
+            state.setdefault("completed_stages", []).append(stage)
+            state["stage_results"] = state.get("stage_results", {})
+            state["stage_results"][stage] = result or {}
+            state["stage_completed_at"] = {**state.get("stage_completed_at", {}),
+                                           stage: _utcnow().isoformat()}
+            run.state = state
+            _emit(db, run, "stage_completed", stage=stage, payload=result or {})
+            db.commit()
+            _heartbeat(run_id)
+    finally:
+        db.close()
+
+
+class _StageTimeout(Exception):
+    pass
+
+
+async def _call_stage(run_id: str, stage: str) -> dict[str, Any]:
+    from .autopilot_stages import run_stage
+
+    task = asyncio.ensure_future(run_stage(run_id, stage))
+    start = time.monotonic()
+    while True:
+        await asyncio.sleep(HEARTBEAT_SECONDS)
+        if task.done():
+            return task.result()
+        if time.monotonic() - start > STAGE_TIMEOUT:
+            task.cancel()
+            raise _StageTimeout()
+        _heartbeat(run_id)
+
+
+def _new_activity(state: dict) -> str:
+    n = state.get("activity_counter", 0) + 1
+    state["activity_counter"] = n
+    return uuid.uuid4().hex
+
+
+def _wait_while_paused(run_id: str) -> None:
+    while not _stop_event.wait(0.5):
+        db = SessionLocal()
+        try:
+            run = db.get(AutopilotRun, run_id)
+            if run is None or run.status != "paused":
+                return
+        finally:
+            db.close()
+
+
+def _finalize_completed(db, run: AutopilotRun) -> None:
+    state = run.state or {}
+    ver = state.get("stage_results", {})
+    _emit(db, run, "run_completed", payload={
+        "summary": "Draft ready. Review sources and export.",
+        "stages_completed": len(STAGES)})
+    run.status = "completed"
+    run.finished_at = _utcnow()
