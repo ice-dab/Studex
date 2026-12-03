@@ -606,6 +606,37 @@
   margin: 0;
 }
 
+/* Social sign-in (Neon Auth): Google + Microsoft, gaya mengikuti §9 (52px, paper, ink). */
+.ax-social {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ax-social-btn {
+  height: 52px;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--paper);
+  border: 1px solid var(--field-border);
+  border-radius: 0;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.ax-social-btn:hover { border-color: var(--ink-2); }
+.ax-social-btn:disabled { cursor: not-allowed; opacity: 0.7; }
+.ax-social-btn:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.ax-social-btn svg { flex: none; }
+
 /* Transitions are driven by AuthShell (WAAPI). First load / refresh: NO animation. */
 /* §10 reduced motion: no slide, no rise, no rotation. */
 @media (prefers-reduced-motion: reduce) {
