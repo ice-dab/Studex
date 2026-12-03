@@ -2,7 +2,9 @@
 // Pure helpers for the Research Assistant page (/app/tools/research).
 // Kept UI-free so they can be unit-tested with node --test.
 
-export const ACCEPTED_EXTS = ["pdf", "md", "txt", "docx"] as const;
+import { ACCEPTED_EXTS } from "@/lib/accepted";
+export { ACCEPTED_EXTS };
+
 export const MAX_MB = 25;
 
 export interface PickError {

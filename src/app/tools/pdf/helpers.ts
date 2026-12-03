@@ -1,8 +1,8 @@
 // Pure helpers for the PDF Converter page (/app/tools/pdf).
 // Kept UI-free so they can be unit-tested with node --test.
 
-export const ACCEPTED_EXTS = ["pdf", "md", "txt", "docx"] as const;
-export type AcceptedExt = (typeof ACCEPTED_EXTS)[number];
+import { ACCEPTED_EXTS } from "@/lib/accepted";
+export { ACCEPTED_EXTS };
 
 export const MAX_MB = 25;
 
