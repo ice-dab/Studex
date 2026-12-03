@@ -301,43 +301,186 @@ async def _compose_draft(run: AutopilotRun, outline: list[str],
 
 # ---- stage 6: verify (MANDATORY, cannot be skipped) ----
 
-async def _verify_doi(doi: str) -> dict[str, Any]:
-    """Crossref then OpenAlex. Host allowlist = SSRF guard; hard timeout."""
-    doi = (doi or "").strip().lower().removeprefix("https://doi.org/")
-    if not doi or not _valid_doi(doi):
-        return {"status": "missing", "title": None}
-    try:
-        async with httpx.AsyncClient(timeout=VERIFY_TIMEOUT,
-                                     verify=True, follow_redirects=False) as client:
-            for url in (f"https://api.crossref.org/works/{urllib.parse.quote(doi)}",
-                        f"https://api.openalex.org/works/doi:{urllib.parse.quote(doi)}"):
-                parsed = urllib.parse.urlparse(url)
-                if parsed.hostname not in ALLOWED_VERIFY_HOSTS:
-                    continue
-                r = await client.get(url)
-                if r.status_code == 200:
-                    msg = r.json().get("message") or r.json().get("results") or {}
-                    title = " ".join(msg.get("title") or []) if isinstance(msg, dict) else ""
-                    if not title and isinstance(msg, dict):
-                        title = (msg.get("display_name") or "") or title
-                    return {"status": "verified", "title": title or None}
-                if r.status_code == 404:
-                    continue
-    except Exception:  # noqa: BLE001 — network error = uncertain, never crash
-        return {"status": "error", "title": None}
-    return {"status": "missing", "title": None}
+# A4 knobs: per-request timeout, total stage budget, concurrency, politeness.
+VERIFY_TIMEOUT = 8.0            # per request (detik)
+VERIFY_BUDGET = 60.0            # total tahap-6 (detik); sisa sumber -> uncertain
+VERIFY_CONCURRENCY = 5          # asyncio.Semaphore
+VERIFY_MAX_PER_HOST = 5         # tidak lebih dari 5 request in-flight ke satu host
+VERIFY_UA = "Studex/1.0 (mailto:aisdev9@gmail.com)"  # Crossref polite pool
+VERIFY_RETRY_MAX = 1            # maks 1 retry saat 429
+VERIFY_RETRY_WAIT_MAX = 5.0     # tunggu min(Retry-After, 5) detik
+
+# _TRANSPORT_OVERRIDE: hanya untuk TES (httpx.MockTransport) — nol jaringan
+# nyata di suite. Produksi: None (jaringan nyata dengan allowlist host).
+_TRANSPORT_OVERRIDE = None
 
 
 def _valid_doi(doi: str) -> bool:
     return bool(re.match(r"^10\.\d{4,9}/\S+$", doi))
 
 
+async def _fetch_json(client: httpx.AsyncClient, url: str,
+                      is_crossref: bool) -> tuple[int | None, Any]:
+    """GET satu layanan dengan sopan-santun 429/Retry-After (maks 1 retry,
+    tunggu min(Retry-After, VERIFY_RETRY_WAIT_MAX) dtk).
+
+    Return (status_code | None, parsed_json | None). None status = timeout /
+    network error. JSON rusak dgn 200 -> (200, None).
+    """
+    params = {"mailto": "aisdev9@gmail.com"} if not is_crossref else None
+    for attempt in range(VERIFY_RETRY_MAX + 1):
+        try:
+            r = await client.get(url, params=params)
+        except Exception:  # noqa: BLE001 — timeout/network -> uncertain
+            return None, None
+        if r.status_code == 429 and attempt < VERIFY_RETRY_MAX:
+            try:
+                wait = min(float(r.headers.get("Retry-After", "5")),
+                           VERIFY_RETRY_WAIT_MAX)
+            except (TypeError, ValueError):
+                wait = VERIFY_RETRY_WAIT_MAX
+            await asyncio.sleep(wait)
+            continue
+        if r.status_code != 200:
+            return r.status_code, None
+        try:
+            return 200, r.json()
+        except Exception:  # noqa: BLE001 — JSON rusak status 200 -> uncertain
+            return 200, None
+    return 429, None
+
+
+def _crossref_retracted(js: Any) -> bool:
+    """Crossref: message['updated-by'] list objek; HANYA type=='retraction'
+    dihitung. Sinyal tambahan (tidak sendirian): message['title'] diawali
+    'RETRACTED:'."""
+    if not isinstance(js, dict):
+        return False
+    msg = js.get("message")
+    if not isinstance(msg, dict):
+        return False
+    for upd in msg.get("updated-by") or []:
+        if isinstance(upd, dict) and upd.get("type") == "retraction":
+            return True
+    title = msg.get("title")
+    if isinstance(title, list) and title and isinstance(title[0], str):
+        return title[0].strip().upper().startswith("RETRACTED:")
+    return False
+
+
+def _openalex_retracted(js: Any) -> bool:
+    return isinstance(js, dict) and bool(js.get("is_retracted"))
+
+
+def _classify_per_source(crossref: tuple[int | None, Any],
+                         openalex: tuple[int | None, Any],
+                         doi: str,
+                         deadline_exceeded: bool = False) -> dict[str, Any]:
+    """A1: satu keputusan dari jawaban dua layanan.
+
+    - verified      : DOI terdaftar di Crossref/OpenAlex (200 + JSON valid).
+                      BUKAN klaim bahwa sitasi cocok klaim isi paper.
+    - retracted     : salah satu layanan menyatakan (Crossref updated-by
+                      type=='retraction' / judul 'RETRACTED:'; OpenAlex
+                      is_retracted true).
+    - missing       : 404 dari SEMUA layanan (hanya 404/404; 404+non-answer
+                      atau 404+5xx = uncertain).
+    - uncertain     : 404 dari satu + 5xx dari lain; timeout; 5xx; 429
+                      habis retry; redirect 3xx; JSON rusak; layanan down;
+                      budget tahap habis sebelum dicek. (uncertain = TIDAK
+                      ADA layanan memberi jawaban pasti.)
+    - invalid_doi   : format DOI tidak valid.
+    """
+    statuses = (crossref[0], openalex[0])
+    # retracted: SALAH SATU layanan menyatakan -> retracted (prioritas)
+    if (_crossref_retracted(crossref[1] if crossref[0] == 200 else None)
+            or _openalex_retracted(openalex[1] if openalex[0] == 200 else None)):
+        return {"status": "retracted", "title": None}
+    # 200 JSON-rusak = non-answer: hanya 200 dengan JSON VALID = pasti-ada
+    if 200 in statuses and (crossref[1] is not None or openalex[1] is not None):
+        return {"status": "verified", "title": None}
+    if deadline_exceeded:
+        return {"status": "uncertain", "title": None}
+    # pasti-tidak-ada HANYA bila KEDUA layanan menjawab 404
+    if crossref[0] == 404 and openalex[0] == 404:
+        return {"status": "missing", "title": None}
+    # 3xx (redirect) = non-answer; satu jawaban 404 + non-answer = uncertain
+    return {"status": "uncertain", "title": None}
+
+
+async def _verify_doi(doi: str) -> dict[str, Any]:
+    """Crossref + OpenAlex. Host allowlist = SSRF guard; hard timeout.
+
+    SEMUA hasil status diputuskan _classify_per_source (A1)."""
+    doi = (doi or "").strip().lower().removeprefix("https://doi.org/")
+    if not doi or not _valid_doi(doi):
+        return {"status": "invalid_doi", "title": None}
+    crossref_url = f"https://api.crossref.org/works/{urllib.parse.quote(doi)}"
+    openalex_url = (f"https://api.openalex.org/works/doi:"
+                    f"{urllib.parse.quote(doi)}")
+    for u in (crossref_url, openalex_url):
+        if urllib.parse.urlparse(u).hostname not in ALLOWED_VERIFY_HOSTS:
+            return {"status": "uncertain", "title": None}
+    async with httpx.AsyncClient(
+            timeout=VERIFY_TIMEOUT, verify=True, follow_redirects=False,
+            headers={"User-Agent": VERIFY_UA},
+            transport=_TRANSPORT_OVERRIDE) as client:
+        crossref, openalex = await asyncio.gather(
+            _fetch_json(client, crossref_url, is_crossref=True),
+            _fetch_json(client, openalex_url, is_crossref=False))
+    return _classify_per_source(crossref, openalex, doi)
+
+
+async def _verify_all(sources: list, budget_seconds: float) -> dict[str, dict]:
+    """A4: verifikasi seluruh sumber dengan semaphore 5, cache per DOI dalam
+    satu run (DOI sama dicek SEKALIS — sumber berbagi satu future), budget
+    total. Return {source_id: {"status":..., "title":...}}."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + budget_seconds
+    sem = asyncio.Semaphore(VERIFY_CONCURRENCY)
+    cache: dict[str, asyncio.Task] = {}
+    out: dict[str, dict] = {}
+
+    async def check_doi(doi: str) -> dict:
+        async with sem:
+            if loop.time() >= deadline:
+                return {"status": "uncertain", "title": None}
+            return await _verify_doi(doi)
+
+    # satu task per DOI unik: sumber dengan DOI sama berbagi hasil (1 panggilan)
+    for s in sources:
+        doi = (s.doi or "").strip()
+        if not doi:
+            out[s.id] = {"status": "no_doi", "title": None}
+            continue
+        if doi not in cache:
+            cache[doi] = asyncio.ensure_future(check_doi(doi))
+    results = {doi: await t for doi, t in cache.items()}
+    for s in sources:
+        doi = (s.doi or "").strip()
+        if doi:
+            out[s.id] = dict(results[doi])
+    return out
+
+
 async def _stage_verify(run_id: str) -> dict[str, Any]:
     """Check every citation in the latest draft against its DOI/source.
-    Claims [Jn] mapping to unverified/missing DOIs are flagged; their citations
-    are REMOVED from the draft (a new after_revision version is written in
-    stage 7 — here we mark and strip so an unsupported citation never survives
-    into the final draft)."""
+
+    A1-A3 (lihat _classify_per_source untuk arti tiap status):
+    - verified    = DOI terdaftar di Crossref/OpenAlex — BUKAN klaim bahwa
+                    sitasi/klaim isi cocok dengan paper (dokumentasikan juga
+                    di report).
+    - retracted   = dibuang dari draf (marker -> [unsupported], baris
+                    referensi dibuang) + event claim_checked status retracted.
+    - no_doi      = TETAP di draf dengan penanda 'tidak dapat diverifikasi
+                    otomatis' di marker dan baris referensi; dihitung di
+                    review summary.
+    - uncertain   = marker -> [unsupported], dihitung di summary sebagai
+                    uncertain (tidak pernah verified).
+    - invalid_doi = TIDAK PERNAH masuk draf.
+    - missing     = DOI valid tapi 404 di semua layanan -> sama perlakuan
+                    retracted (dibuang, bukan klaim verified).
+    """
     db = SessionLocal()
     try:
         run = _get_run(db, run_id)
@@ -350,22 +493,30 @@ async def _stage_verify(run_id: str) -> dict[str, Any]:
             ProjectSource.created_at).all()
         from .autopilot_worker import _emit
 
+        loop = asyncio.get_running_loop()
+        results = await _verify_all(sources, VERIFY_BUDGET)
+
         claims: list[dict[str, Any]] = []
         for i, s in enumerate(sources, 1):
-            res = await _verify_doi(s.doi or "")
+            res = results.get(s.id) or {"status": "uncertain", "title": None}
             claims.append({"claimId": s.id, "marker": f"[J{i}]",
-                           "status": res["status"] if res["status"] != "error" else "uncertain",
+                           "status": res["status"],
                            "sourceId": s.id, "doi": s.doi, "title": s.title})
             _emit(db, run, "claim_checked", stage="verify", payload={
-                "claimId": s.id, "status": claims[-1]["status"], "sourceId": s.id})
+                "claimId": s.id, "status": res["status"], "sourceId": s.id})
         db.commit()
 
         verified = {c["sourceId"] for c in claims if c["status"] == "verified"}
-        flagged = [c for c in claims if c["status"] in ("unsupported", "missing",
-                                                        "uncertain")]
-        # strip unverified markers from the draft body so they cannot survive
+        no_doi = {c["sourceId"] for c in claims if c["status"] == "no_doi"}
+        # dipangkas dari draf: retracted / missing / uncertain / invalid_doi
+        dropped = {c["sourceId"] for c in claims
+                   if c["status"] in ("retracted", "missing", "uncertain",
+                                      "invalid_doi")}
+        # strip unverified markers from the draft body so they cannot survive;
+        # no_doi TETAP di draf dengan penanda khusus (A3).
         content = dv.content
         kept, removed = [], 0
+
         def _strip(line: str) -> str:
             nonlocal removed
 
@@ -375,12 +526,15 @@ async def _stage_verify(run_id: str) -> dict[str, Any]:
                 src = sources[idx - 1] if 1 <= idx <= len(sources) else None
                 if src is not None and src.id in verified:
                     return mm.group(0)
+                if src is not None and src.id in no_doi:
+                    return f"[J{idx} — tidak dapat diverifikasi otomatis]"
                 removed += 1
                 return "[unsupported]"
             return MARKER_RE.sub(repl, line)
 
         stripped = "\n".join(_strip(ln) for ln in content.split("\n"))
-        # references section: drop unverified reference lines entirely
+        # references section: drop dropped-citation lines entirely; no_doi
+        # lines stay with the marker appended.
         out_lines, in_refs = [], False
         for ln in stripped.split("\n"):
             if ln.strip().lower() in ("## references", "references:"):
@@ -392,19 +546,36 @@ async def _stage_verify(run_id: str) -> dict[str, Any]:
                 if idx_m:
                     idx = int(idx_m.group(1))
                     src = sources[idx - 1] if 1 <= idx <= len(sources) else None
-                    if src is not None and src.id not in verified:
-                        continue  # unverified citation NEVER enters the draft
+                    if src is not None and src.id in dropped:
+                        continue  # retracted/missing/uncertain/invalid NEVER in draft
+                    if src is not None and src.id in no_doi:
+                        ln = ln.rstrip(".") + " — [tidak dapat diverifikasi otomatis]."
             out_lines.append(ln)
         dv.content = "\n".join(out_lines)
         # copy first: JSON column, in-place mutation is not persisted
         state = dict(run.state or {})
-        state["verify"] = {"verified": len(verified), "flagged": len(flagged),
+        counts = {
+            st: sum(1 for c in claims if c["status"] == st)
+            for st in ("verified", "retracted", "no_doi", "missing",
+                       "uncertain", "invalid_doi")}
+        state["verify"] = {"verified": counts["verified"],
+                           "unsupported": len(dropped),
+                           "flagged": len(dropped),
+                           "no_doi": counts["no_doi"],
+                           "uncertain": counts["uncertain"],
+                           "retracted": counts["retracted"],
+                           "missing": counts["missing"],
+                           "invalid_doi": counts["invalid_doi"],
                            "claims": claims}
         run.state = state
         db.commit()
-        return {"summary": f"{len(verified)} citations verified, {len(flagged)} flagged",
-                "verified": len(verified), "unsupported": len(flagged),
-                "flagged": len(flagged), "markers_removed": removed}
+        return {"summary": (f"{counts['verified']} DOI terdaftar, "
+                            f"{len(dropped)} ditandai, {counts['no_doi']} no_doi"),
+                "verified": counts["verified"], "unsupported": len(dropped),
+                "flagged": len(dropped), "markers_removed": removed,
+                "no_doi": counts["no_doi"], "uncertain": counts["uncertain"],
+                "retracted": counts["retracted"], "missing": counts["missing"],
+                "invalid_doi": counts["invalid_doi"]}
     finally:
         db.close()
 
@@ -449,10 +620,17 @@ async def _stage_export(run_id: str) -> dict[str, Any]:
             ProjectSource.project_id == run.project_id).all()
         from .autopilot_worker import _emit
 
-        # review_ready before export
+        # review_ready before export (A3: no_doi + uncertain dilaporkan
+        # terpisah agar tidak tampak seperti verified)
         scores = [s.credibility for s in sources]
         _emit(db, run, "review_ready", stage="export", payload={
             "sources": len(sources), "flagged_claims": verify.get("flagged", 0),
+            "verified": verify.get("verified", 0),
+            "no_doi": verify.get("no_doi", 0),
+            "uncertain": verify.get("uncertain", 0),
+            "retracted": verify.get("retracted", 0),
+            "missing": verify.get("missing", 0),
+            "invalid_doi": verify.get("invalid_doi", 0),
             "score_range": [min(scores), max(scores)] if scores else [0, 0]})
         if dv is not None:
             md = dv.content
@@ -482,7 +660,12 @@ async def _stage_export(run_id: str) -> dict[str, Any]:
             "verification_summary": {
                 "verified": verify.get("verified", 0),
                 "unsupported": verify.get("unsupported", 0),
-                "flagged": verify.get("flagged", 0)},
+                "flagged": verify.get("flagged", 0),
+                "no_doi": verify.get("no_doi", 0),
+                "uncertain": verify.get("uncertain", 0),
+                "retracted": verify.get("retracted", 0),
+                "missing": verify.get("missing", 0),
+                "invalid_doi": verify.get("invalid_doi", 0)},
             "credibility_range": [min(scores), max(scores)] if scores else [0, 0],
             "mode": run.mode, "model": _model_name(run.mode),
             "limits": {"max_sources": MAX_SOURCES},

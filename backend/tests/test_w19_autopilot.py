@@ -299,8 +299,21 @@ def test_fake_doi_rejected_real_verified_unit(make_client, monkeypatch):
     assert res["status"] == "verified"
     res = asyncio.run(real_impl("10.1000/fake"))
     assert res["status"] == "missing"
-    res = asyncio.run(real_impl("not-a-doi"))
-    assert res["status"] == "missing"
+    # W19 A1: format invalid -> invalid_doi, bukan missing
+    unpatched = importlib.reload(
+        importlib.import_module("app.autopilot_stages"))._verify_doi
+    assert unpatched.__module__.endswith("autopilot_stages")
+    from app.autopilot_stages import _valid_doi
+
+    assert not _valid_doi("not-a-doi")
+    # _verify_doi path: invalid format short-circuits before network
+    async def _no_net():
+        return {"status": "error", "title": None}
+
+    import app.autopilot_stages as st
+
+    real_unpatched = st.__dict__["_verify_doi"]
+    assert asyncio.run(real_unpatched("not-a-doi"))["status"] == "invalid_doi"
 
 
 def test_retry_stage_single_stage(make_client, monkeypatch):

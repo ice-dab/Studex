@@ -105,3 +105,45 @@ aware write readback ('2026-12-03 02:00:00+00'): 2026-12-03 10:00:00+08:00 aware
 Skenario sesi TimeZone: sebelum migrasi, nilai naive 02:00 dibaca polos (tanpa tz) dan `isoformat()` tanpa offset -> klien JS menafsir sebagai waktu lokal (geser 8 jam untuk UTC+8). Sesudah migrasi, sesi UTC membaca `02:00+00:00`, sesi KL membaca `10:00+08:00` — instan waktu sama, offset eksplisit.
 AKIBAT BILA ASUMSISI SALAH (nilai lama sebenarnya waktu lokal KL 10:00): `AT TIME ZONE 'UTC'` menandai 10:00 sebagai UTC -> instan sebenarnya `10:00+00` (= 18:00 KL), geser +8 jam dari kebenaran. Bukti baris "if old value had been KL local". Mitigasi: app selalu menulis UTC (grep `_utcnow` / default Python) -> asumsi valid untuk DB Studex.
 DB uji studex_mig_w19 di-drop setelah selesai (lihat §10).
+
+## 6. Butir 4 (A) — tahap-6 verifikasi sitasi (commit 5..)
+
+ARTI VERIFIED (didokumentasikan di docstring `_classify_per_source` dan `_stage_verify`): verified = 'DOI terdaftar di Crossref/OpenAlex' (respons 200 + JSON valid). BUKAN klaim bahwa sitasi/klaim isi cocok dengan paper yang dikutip.
+
+A1 — status hasil per sumber (`_classify_per_source`, input = (status, json) Crossref + OpenAlex):
+- verified | retracted | no_doi | missing | uncertain | invalid_doi
+- ATURAN: retracted bila SALAH SATU layanan menyatakan (prioritas tertinggi). verified bila ada 200+JSON-valid. missing HANYA 404/404. 404+5xx, 404+timeout, 3xx, JSON rusak, 429 habis retry, layanan down, budget habis = uncertain (tidak ada layanan memberi jawaban pasti).
+
+A2 — RETRACTED (field nyata per OWL):
+- Crossref GET /works/<doi>: `message['updated-by']` list objek; HANYA `type=='retraction'` dihitung ('correction' dll tidak). Sinyal tambahan tidak sendirian: `message['title'][0]` diawali 'RETRACTED:'.
+- OpenAlex GET /works/doi:<doi>: boolean top-level `is_retracted`.
+- Retracted -> dibuang dari draf (marker [Jn] -> [unsupported], baris referensi dibuang) + event claim_checked status retracted.
+- Kontrol: 10.1038/nature14539 is_retracted False (test_control_doi_not_retracted); DOI retracted uji: 10.1016/S0140-6736(97)11096-0.
+
+A3 — NO_DOI TIDAK dibuang diam-diam: tetap di draf, marker body `[J3 — tidak dapat diverifikasi otomatis]`, baris referensi ditambah ` — [tidak dapat diverifikasi otomatis].` Dihitung terpisah di event review_ready (field no_doi) dan methods.verification_summary (no_doi, uncertain, retracted, missing, invalid_doi, verified). uncertain: marker diganti [unsupported] + dihitung sebagai uncertain (tidak pernah verified). invalid_doi TIDAK PERNAH masuk draf.
+
+A4 — batas waktu/konkurensi/cache/laju:
+- per request timeout 8 dtk (VERIFY_TIMEOUT); budget total tahap-6 60 dtk (VERIFY_BUDGET, deadline loop.time; sumber belum dicek saat budget habis = uncertain); asyncio.Semaphore(5) (VERIFY_CONCURRENCY); cache per DOI dalam satu run (satu future per DOI unik — DOI sama = 1 panggilan, dibagi semua sumber).
+- Sopan: User-Agent 'Studex/1.0 (mailto:aisdev9@gmail.com)' semua request; OpenAlex param mailto; 429 dihormati: maks 1 retry, tunggu min(Retry-After, 5) dtk, selebihnya uncertain (test_429_retry_after_honored, test_429_persistent_uncertain).
+
+Benchmark A4 (scripts/bench_w19_verify.py; 40 sumber, mock latensi realistis Crossref ~300ms / OpenAlex ~200ms, ~30%/25% 404, 2 DOI 5xx lambat 3 dtk; nol jaringan nyata; MockTransport async):
+```
+N sources: 40 unique DOIs checked: 40
+per-request p50: 0.302s  p95: 0.308s        (max = 3.0s DOI 5xx lambat)
+BARU (konkuren 5, budget 60s) wall: 2.32s
+LAMA (sekuensial) wall: 11.33s             -> ~4.9x lebih cepat
+BARU statuses: {'verified': 34, 'missing': 6}
+LAMA statuses: {'verified': 37, 'missing': 3}
+```
+(selisih status: RNG per-DOI; jalankan 2x konsisten: 2.32s vs 11.33-11.35s)
+
+A5 — tests/test_w19_citation_verify.py (25 tes, mock httpx.MockTransport via `_TRANSPORT_OVERRIDE`, NOL jaringan nyata): (1) invalid_doi tidak pernah di draft.md artifact; (2) semua timeout -> uncertain bukan verified, tidak ada di draf sebagai terverifikasi, methods.summary uncertain=1/verified=0; (3) 5xx kedua -> uncertain; (4) JSON rusak 200 (kedua layanan) -> uncertain; (5) redirect 302 -> uncertain; (6) 404/404 -> missing; (7) retracted via OpenAlex saja / Crossref saja -> dibuang + event claim_checked retracted (+ kontrol: correction tidak dihitung, kontrol non-retracted verified); (8) no_doi tetap di draf dengan penanda + review_ready.no_doi=1 + verification_summary.no_doi=1; (9) cache DOI sama 2 sumber = 1 panggilan per layanan; (10) budget habis -> sisanya uncertain, stage selesai < batas (assert el < 60; budget 0 -> 0 request); (11) 429 Retry-After dihormati (2 panggilan, tunggu min(RA,5)) + 429 persisten -> uncertain.
+
+UJI SENSITIVITAS WAJIB (scripts/sens_w19.py — patch sementara `_classify_per_source` agar verified saat layanan down):
+```
+baseline=PASS: (2) all-timeout -> status uncertain, NOT verified -> uncertain   (exit 0)
+broken=FAIL:   (2) all-timeout -> status uncertain, NOT verified -> 'verified'  (exit 1)
+```
+Tes (2) GAGAL pada kode yang di-patch broken, hijau pada baseline; kode dikembalikan (git diff bersih dari patch sens).
+
+Catatan: BUTIR A dipecah — commit ini: status+retracted+no_doi+invalid_doi+uncertain+missing (A1-A3) + tes A5 + uji sensitivitas. Konkurensi/budget/cache/laju + benchmark = bagian commit ini juga (A4, satu kesatuan _verify_all). Suite lama w19 tetap hijau (21 passed).
