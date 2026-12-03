@@ -22,6 +22,7 @@ from sqlalchemy import (
     UniqueConstraint,
     create_engine,
     inspect as sa_inspect,
+    text as sa_text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
@@ -507,7 +508,11 @@ _COLUMN_ADDITIONS = [
     ("workspaces", "type", "TEXT"),
     ("projects", "purpose", "TEXT"),
     ("projects", "status", "VARCHAR(32)"),
-    ("projects", "last_opened_at", "TIMESTAMP"),
+    # TIMESTAMP WITH TIME ZONE (dialek-aware: 'TIMESTAMP' SQLite tetap jalan;
+    # naive != timestamptz menyebabkan drift skema di Postgres — lihat
+    # .lead/w19/pg-report.md §3a). DB lama yang sudah naive di-ALTER oleh
+    # _ensure_timestamptz() di bawah.
+    ("projects", "last_opened_at", "TIMESTAMP WITH TIME ZONE"),
     # Wave 10: paper source metadata on workspace_files (nullable, no default)
     ("workspace_files", "paper_title", "TEXT"),
     ("workspace_files", "paper_authors", "TEXT"),
@@ -521,7 +526,7 @@ _COLUMN_ADDITIONS = [
     # W20: level/field_of_study/last_opened_at (nullable, no default)
     ("workspaces", "level", "VARCHAR(32)"),
     ("workspaces", "field_of_study", "VARCHAR(80)"),
-    ("workspaces", "last_opened_at", "TIMESTAMP"),
+    ("workspaces", "last_opened_at", "TIMESTAMP WITH TIME ZONE"),
     # W13: score v2 + discovery fields on topic_journals (nullable, no default)
     ("topic_journals", "score_breakdown", "JSON"),
     ("topic_journals", "score_tier", "VARCHAR(16)"),
@@ -587,6 +592,34 @@ def _ensure_unique_project_sources() -> None:
             " ON project_sources(project_id, doi) WHERE doi IS NOT NULL")
 
 
+def _ensure_timestamptz() -> None:
+    """W19 butir 3 (D): kolom last_opened_at yang SUDAH naive (hasil ALTER
+    lama dengan 'TIMESTAMP') diubah jadi timestamptz di Postgres.
+
+    ASUMSI (diverifikasi pg-report.md §2/§3a): nilai naive lama = UTC, karena
+    app selalu menulis _utcnow() (datetime.now(timezone.utc)) dan offset
+    dibuang oleh kolom naive. Tidak ada server_default/CURRENT_TIMESTAMP di
+    app (default semua sisi Python) -> migrasi ini aman.
+    Idempoten: deteksi via information_schema.columns
+    data_type = 'timestamp without time zone'; SQLite: no-op (dialect bukan
+    postgresql — SQLite tidak punya tipe tz, tetap jalan).
+    """
+    if engine.dialect.name != "postgresql":
+        return
+    with engine.begin() as conn:
+        for table in ("projects", "workspaces"):
+            row = conn.execute(sa_text(
+                "SELECT 1 FROM information_schema.columns"
+                " WHERE table_name = :t AND column_name = 'last_opened_at'"
+                "   AND data_type = 'timestamp without time zone'"), {"t": table}
+            ).first()
+            if row is not None:
+                # nilai naive lama ditafsir UTC (asumsi di atas)
+                conn.exec_driver_sql(
+                    f"ALTER TABLE {table} ALTER COLUMN last_opened_at"
+                    " TYPE timestamptz USING last_opened_at AT TIME ZONE 'UTC'")
+
+
 def init_db() -> None:
     """create_all on startup — no migrations framework (per lead decision).
 
@@ -596,4 +629,5 @@ def init_db() -> None:
     """
     Base.metadata.create_all(engine)
     _ensure_columns()
+    _ensure_timestamptz()
     _ensure_unique_project_sources()

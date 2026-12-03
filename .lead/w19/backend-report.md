@@ -82,3 +82,26 @@ Bukti RED→GREEN di Postgres 14.18 lokal @127.0.0.1:55432 (DB sementara studex_
 - KODE TANPA flush() + DATABASE_URL=postgresql://...: `tests/test_w14_f6_grounding.py + test_w14_f7_synthesis.py` → 12 failed, 17 passed; error: `psycopg.errors.ForeignKeyViolation: insert or update on table "documents" violates foreign key constraint "documents_file_id_fkey"` (contoh: file_id=75f01917... tidak ada di workspace_files).
 - KODE DENGAN flush() (fix) + PG yang sama: 29 passed.
 - Tes baru di SQLite (repo): 1 passed; suite terdampak `test_w15_library_workspace.py + test_wave10.py`: 11 passed.
+
+## 5. Butir 3 (D) — kolom naive -> timestamptz + migrasi (commit 4)
+
+Perubahan `backend/app/db.py`:
+- `_COLUMN_ADDITIONS`: `("projects","last_opened_at","TIMESTAMP")` dan `("workspaces","last_opened_at","TIMESTAMP")` -> `"TIMESTAMP WITH TIME ZONE"` (dialek-aware: SQLite menerima nama tipe apa pun, tetap jalan; Postgres tidak lagi drift vs hasil create_all).
+- Fungsi baru `_ensure_timestamptz()` dipanggil dari `init_db()`: migrasi idempoten untuk kolom yang SUDAH naive di Postgres — deteksi via `information_schema.columns data_type='timestamp without time zone'`, lalu `ALTER TABLE {t} ALTER COLUMN last_opened_at TYPE timestamptz USING last_opened_at AT TIME ZONE 'UTC'`. SQLite = no-op (dialect != postgresql). ASUMSI DITULIS di komentar kode: nilai naive lama = UTC, karena app selalu menulis `_utcnow()` (aware UTC) dan kolom naive membuang offset; tidak ada server_default/now()/CURRENT_TIMESTAMP di backend/app (semua default sisi Python — pemeriksaan OWL, pg-report.md §3b).
+
+Tes repo (sqlite): `tests/test_w19_tz_migration.py` — ADD COLUMN "TIMESTAMP WITH TIME ZONE" diterima SQLite, init_db 2x idempoten, _ensure_timestamptz no-op. 1 passed.
+
+Uji migrasi Postgres 14.18 lokal @127.0.0.1:55432 (DB sementara `studex_mig_w19`, skrip scratch `mig_w19_tz.py`, repo asli tidak diubah):
+```
+before: [('projects','timestamp without time zone'), ('workspaces','timestamp without time zone')]
+value before: [('w1', datetime(2026,12,3,2,0))]           # naive 02:00 (= UTC, offset dibuang)
+run1:   [('projects','timestamp with time zone'), ('workspaces','timestamp with time zone')]
+value run1: [('w1', datetime(2026,12,3,10,0, tzinfo KL))]  # sesi server TZ=KL -> 02:00Z = 10:00+08 ✓ nilai TERJAGA
+run2 (init_db kedua): sama -> IDEMPOTEN
+KL session read (SET TimeZone='Asia/Kuala_Lumpur'): 10:00+08 (aware) — instan waktu identik dengan UTC 02:00
+as-UTC: 2026-12-03 02:00:00+00:00 | if old value had been KL local: 2026-12-03 10:00:00+00:00
+aware write readback ('2026-12-03 02:00:00+00'): 2026-12-03 10:00:00+08:00 aware: True
+```
+Skenario sesi TimeZone: sebelum migrasi, nilai naive 02:00 dibaca polos (tanpa tz) dan `isoformat()` tanpa offset -> klien JS menafsir sebagai waktu lokal (geser 8 jam untuk UTC+8). Sesudah migrasi, sesi UTC membaca `02:00+00:00`, sesi KL membaca `10:00+08:00` — instan waktu sama, offset eksplisit.
+AKIBAT BILA ASUMSISI SALAH (nilai lama sebenarnya waktu lokal KL 10:00): `AT TIME ZONE 'UTC'` menandai 10:00 sebagai UTC -> instan sebenarnya `10:00+00` (= 18:00 KL), geser +8 jam dari kebenaran. Bukti baris "if old value had been KL local". Mitigasi: app selalu menulis UTC (grep `_utcnow` / default Python) -> asumsi valid untuk DB Studex.
+DB uji studex_mig_w19 di-drop setelah selesai (lihat §10).
