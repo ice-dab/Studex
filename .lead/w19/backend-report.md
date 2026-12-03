@@ -147,3 +147,12 @@ broken=FAIL:   (2) all-timeout -> status uncertain, NOT verified -> 'verified'  
 Tes (2) GAGAL pada kode yang di-patch broken, hijau pada baseline; kode dikembalikan (git diff bersih dari patch sens).
 
 Catatan: BUTIR A dipecah — commit ini: status+retracted+no_doi+invalid_doi+uncertain+missing (A1-A3) + tes A5 + uji sensitivitas. Konkurensi/budget/cache/laju + benchmark = bagian commit ini juga (A4, satu kesatuan _verify_all). Suite lama w19 tetap hijau (21 passed).
+
+## 7. Butir B — state run di DB, tanpa disk lokal (commit 'test')
+
+Verifikasi (kode sudah benar dari butir 0/1; tes baru memakuinya):
+- Semua state = kolom DB: autopilot_runs.state (JSON), run_events (RunEvent, LargeBinary payload JSON), draft_versions (content Text), artifacts (content LargeBinary). TIDAK ada file state run di disk (grep open/write/json.dump di autopilot_worker/stages/routes = hanya csv StringIO + hashlib).
+- tests/test_w19_state_db_only.py:
+  - test_no_local_state_files: run completed -> baris DB (run.state non-null, >=8 events, >=2 versions, >=4 artifacts) + walk STUDX_WORKSPACE_DIR: 0 file run/event/artifact/draft.
+  - test_running_without_worker_interrupted_on_startup: run 'running' (3 tahap di state DB) tanpa worker -> startup worker baru: notice 'run interrupted (process restart)', resume dari tahap ke-4, selesai 8 tahap, tanpa re-run plan/search.
+- 2 passed (sqlite).
