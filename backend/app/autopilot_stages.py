@@ -118,7 +118,24 @@ async def _stage_search(run_id: str) -> dict[str, Any]:
                     "title": p.title, "credibility": rubric.score,
                     "reason": "passed credibility screening"}))
 
+        # W19 butir 1: check-before-insert — re-run search (retry/restart/2nd
+        # run) must not duplicate sources. Key = (project_id, doi); sources
+        # without DOI are deduped on (title, year).
+        existing_dois = {doi for (doi,) in db.query(ProjectSource.doi).filter(
+            ProjectSource.project_id == run.project_id,
+            ProjectSource.doi.isnot(None))}
+        existing_pairs = {(t, y) for (t, y) in db.query(
+            ProjectSource.title, ProjectSource.year).filter(
+            ProjectSource.project_id == run.project_id)}
+        deduped: list = []
         for p in chosen:
+            if p.doi and p.doi in existing_dois:
+                continue
+            if not p.doi and (p.title, p.year) in existing_pairs:
+                continue
+            deduped.append(p)
+
+        for p in deduped:
             db.add(ProjectSource(
                 project_id=run.project_id, run_id=run.id,
                 origin=_corpus_key(p.source), title=p.title, authors=p.authors,

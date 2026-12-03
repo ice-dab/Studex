@@ -556,6 +556,37 @@ def _ensure_columns() -> None:
             conn.exec_driver_sql(f'ALTER TABLE {table} ADD COLUMN {column} {ddl_type}')
 
 
+def _ensure_unique_project_sources() -> None:
+    """W19 butir 1: sumber per project tidak boleh duplikat.
+
+    Kunci stabil = (project_id, doi) — partial unique index (doi IS NOT NULL
+    supaya sumber tanpa DOI tetap bisa lebih dari satu). Migrasi aditif
+    idempoten untuk DB lama: dedupe dulu (simpan baris TERTUA per
+    project_id+doi), baru CREATE UNIQUE INDEX IF NOT EXISTS. SQLite & Postgres
+    keduanya mendukung partial index.
+    """
+    insp = sa_inspect(engine)
+    if "project_sources" not in insp.get_table_names():
+        return
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "DELETE FROM project_sources WHERE doi IS NOT NULL AND id IN ("
+            " SELECT p.id FROM project_sources p JOIN ("
+            "  SELECT project_id, doi, MIN(created_at) AS keep_at"
+            "  FROM project_sources WHERE doi IS NOT NULL"
+            "  GROUP BY project_id, doi HAVING COUNT(*) > 1"
+            " ) d ON p.project_id = d.project_id AND p.doi = d.doi"
+            "   AND (p.created_at > d.keep_at"
+            "        OR (p.created_at = d.keep_at AND p.id >"
+            "            (SELECT MIN(p2.id) FROM project_sources p2"
+            "             WHERE p2.project_id = d.project_id AND p2.doi = d.doi"
+            "               AND p2.created_at = d.keep_at)))"
+            ")")
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_project_sources_project_doi"
+            " ON project_sources(project_id, doi) WHERE doi IS NOT NULL")
+
+
 def init_db() -> None:
     """create_all on startup — no migrations framework (per lead decision).
 
@@ -565,3 +596,4 @@ def init_db() -> None:
     """
     Base.metadata.create_all(engine)
     _ensure_columns()
+    _ensure_unique_project_sources()
