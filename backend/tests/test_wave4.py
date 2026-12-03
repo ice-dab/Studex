@@ -580,13 +580,27 @@ def test_save_paper_pdf_direct(client, monkeypatch):
     paper = [j for j in journals if j["prisma_stage"] == "included"][0]
 
     import app.pdfstudio as pdf_mod
+    import socket
+
+    monkeypatch.setattr(socket, "getaddrinfo",
+                        lambda *a, **k: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))])
 
     class FakeResp:
         content = tiny_pdf(["saved paper body"])
         headers = {"content-type": "application/pdf"}
+        is_redirect = False
 
         def raise_for_status(self):
             pass
+
+        def iter_bytes(self):
+            yield self.content
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
 
     class FakeClient:
         def __init__(self, **kw):
@@ -598,7 +612,7 @@ def test_save_paper_pdf_direct(client, monkeypatch):
         def __exit__(self, *a):
             return False
 
-        def get(self, url):
+        def stream(self, method, url):
             assert url == paper["source_url"]
             return FakeResp()
 

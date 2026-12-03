@@ -7,10 +7,13 @@ workspace file (source=generated) plus a PdfToolJob audit row.
 from __future__ import annotations
 
 import html
+import ipaddress
 import os
 import re
+import socket
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from urllib.parse import urljoin, urlparse
 
 import fitz
 import httpx
@@ -42,7 +45,58 @@ from . import workspace as ws
 router = APIRouter(prefix="/api", tags=["wave4"])
 
 PDF_MIME = "application/pdf"
-MAX_PAPER_BYTES = 25 * 1024 * 1024
+MAX_PAPER_BYTES = 15 * 1024 * 1024
+PAPER_TIMEOUT = httpx.Timeout(20.0, connect=5.0)
+MAX_REDIRECTS = 3
+
+
+def _check_public_https(url: str) -> str:
+    """SA-04: allow only https to hosts whose every resolved IP is public. Returns host."""
+    u = urlparse(url)
+    host = (u.hostname or "").lower()
+    if u.scheme != "https" or not host or u.username or u.password:
+        raise HTTPException(status_code=400, detail="Paper URL must be a public https URL")
+    try:
+        infos = socket.getaddrinfo(host, u.port or 443, proto=socket.IPPROTO_TCP)
+    except (socket.gaierror, UnicodeError):
+        raise HTTPException(status_code=400, detail="Paper URL host does not resolve")
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        ip = getattr(ip, "ipv4_mapped", None) or ip
+        if not ip.is_global or ip.is_multicast:  # private/loopback/link-local(169.254 metadata)/reserved
+            raise HTTPException(status_code=400, detail="Paper URL host is not allowed")
+    return host
+
+
+def _fetch_paper_pdf(url: str) -> bytes:
+    """Fetch with SSRF guard: https+public IP, same-host redirects only, size cap, timeout.
+
+    ponytail: DNS is re-resolved by httpx after our check (rebinding TOCTOU window);
+    upgrade to an IP-pinned transport or egress proxy if this endpoint becomes a target.
+    """
+    host = _check_public_https(url)
+    with httpx.Client(timeout=PAPER_TIMEOUT, follow_redirects=False) as client:
+        for _ in range(MAX_REDIRECTS + 1):
+            with client.stream("GET", url) as r:
+                if r.is_redirect:
+                    nxt = urljoin(url, r.headers.get("location", ""))
+                    if _check_public_https(nxt) != host:
+                        raise HTTPException(status_code=400, detail="Redirect to another host refused")
+                    url = nxt
+                    continue
+                r.raise_for_status()
+                if int(r.headers.get("content-length") or 0) > MAX_PAPER_BYTES:
+                    raise HTTPException(status_code=413, detail="Paper PDF exceeds 15MB")
+                buf = bytearray()
+                for chunk in r.iter_bytes():
+                    buf += chunk
+                    if len(buf) > MAX_PAPER_BYTES:
+                        raise HTTPException(status_code=413, detail="Paper PDF exceeds 15MB")
+                ctype = r.headers.get("content-type", "").lower()
+                if "pdf" not in ctype and not buf[:5] == b"%PDF-":
+                    raise ValueError("not a pdf")
+                return bytes(buf)
+    raise ValueError("too many redirects")
 
 
 def _db() -> OrmSession:
@@ -158,15 +212,7 @@ def save_paper(req: SavePaperRequest, user: User = Depends(current_user)) -> Sav
         url = paper.source_url or ""
         if url.lower().endswith(".pdf") or "://arxiv.org/pdf/" in url:
             try:
-                with httpx.Client(timeout=30, follow_redirects=True) as client:
-                    r = client.get(url)
-                    r.raise_for_status()
-                ctype = r.headers.get("content-type", "").lower()
-                if len(r.content) > MAX_PAPER_BYTES:
-                    raise HTTPException(status_code=413, detail="Paper PDF exceeds 25MB")
-                if "pdf" not in ctype and not r.content[:5] == b"%PDF-":
-                    raise ValueError("not a pdf")
-                data = r.content
+                data = _fetch_paper_pdf(url)
             except HTTPException:
                 raise
             except Exception:
