@@ -207,7 +207,7 @@ def compose_extractive(question: str, chunks: list[Chunk]) -> dict[str, Any]:
     return {"answer": "\n".join(lines), "citations": citations}
 
 
-def _ilmu_messages(question: str, chunks: list[Chunk]) -> list[dict[str, str]]:
+def _ilmu_messages(question: str, chunks: list[Chunk], personal: str = "") -> list[dict[str, str]]:
     ctx = "\n\n".join(
         f"--- PAGE {c.page} SEGMENT {c.segment_index} ---\n{c.text[:2000]}"
         for c in chunks
@@ -221,6 +221,8 @@ def _ilmu_messages(question: str, chunks: list[Chunk]) -> list[dict[str, str]]:
         "number from the SEGMENT markers>, \"snippet\": <short verbatim quote "
         "from that segment>}. Cite 1-3 segments; never cite anything not provided."
     )
+    if personal:  # W17: konteks opt-in pengguna (tanpa tanggal lahir mentah)
+        system += " " + personal
     user = f"Question (data): {question[:1000]}\n\nDocument segments (data):\n{ctx}"
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
@@ -268,9 +270,9 @@ def _extract_json_array(answer: str) -> Any:
     return None
 
 
-def compose_ilmu(question: str, chunks: list[Chunk]) -> dict[str, Any]:
+def compose_ilmu(question: str, chunks: list[Chunk], personal: str = "") -> dict[str, Any]:
     """ILMU composer. Raises on any failure — caller decides the fallback."""
-    answer = asyncio.run(ilmu_chat(_ilmu_messages(question, chunks), max_tokens=700))
+    answer = asyncio.run(ilmu_chat(_ilmu_messages(question, chunks, personal), max_tokens=700))
     citations = _validate_ilmu_citations(_extract_json_array(answer), chunks)
     if not citations:
         citations = [_citation(chunks[0])]
@@ -287,14 +289,14 @@ def _provider() -> str:
     return v if v in ("ilmu", "extractive", "auto") else "auto"
 
 
-def ask_question(question: str, chunks: list[Chunk]) -> dict[str, Any]:
+def ask_question(question: str, chunks: list[Chunk], personal: str = "") -> dict[str, Any]:
     """Route to the selected composer; auto = ILMU then extractive fallback.
     Never raises on ILMU failure — always returns an answer."""
     top = bm25_rank(chunks, question)
     provider = _provider()
     if provider in ("ilmu", "auto"):
         try:
-            return {**compose_ilmu(question, top), "mode": "ilmu"}
+            return {**compose_ilmu(question, top, personal), "mode": "ilmu"}
         except Exception:
             if provider == "ilmu":
                 # explicit ilmu with a dead endpoint degrades, never 503
@@ -324,6 +326,7 @@ def ask(req: AskRequest, user: User = Depends(current_user)) -> AskResponse:
     chunks = doc_chunks(r)
     if not chunks:
         raise HTTPException(status_code=400, detail="File has no extractable text")
-    result = ask_question(req.question, chunks)
+    from .me import build_personal_context
+    result = ask_question(req.question, chunks, build_personal_context(user))
     return AskResponse(answer=result["answer"], mode=result["mode"],
                        citations=result["citations"])

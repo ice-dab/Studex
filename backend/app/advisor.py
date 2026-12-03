@@ -267,7 +267,7 @@ def advisor_grounded(db: OrmSession, user: User, question: str, lang: str) -> di
         # LLM path (best-effort; validated markers only)
         llm_text: str | None = None
         if os.environ.get("ILMU_API_KEY"):
-            llm_text = _llm_grounded(question, supported, rows, lang)
+            llm_text = _llm_grounded(question, supported, rows, lang, user)
         if llm_text:
             mode = "ilmu"
             answer_lines.append(llm_text)
@@ -317,7 +317,8 @@ def advisor_grounded(db: OrmSession, user: User, question: str, lang: str) -> di
     }
 
 
-def _llm_grounded(question: str, chunks: list[Chunk], rows: list[WorkspaceFile], lang: str) -> str | None:
+def _llm_grounded(question: str, chunks: list[Chunk], rows: list[WorkspaceFile], lang: str,
+                  profile_user: User | None = None) -> str | None:
     src = "\n".join(f"--- LIB N {c.page} ---\n{c.text[:2500]}" for c in chunks)
     lang_note = ("Answer in English." if lang == "en" else "Jawab dalam Bahasa Melayu.")
     system = (
@@ -329,6 +330,11 @@ def _llm_grounded(question: str, chunks: list[Chunk], rows: list[WorkspaceFile],
         "search. Never invent references or DOIs. End with the exact line: "
         "'AI-assisted draft - review before use'."
     )
+    if profile_user is not None:  # W17: opt-in; kosong bila tanpa data
+        from .me import build_personal_context
+        pc = build_personal_context(profile_user)
+        if pc:
+            system += " " + pc
     user = f"Question (data): <<<{question[:1000]}>>>\n\nLibrary excerpts (data):\n{src}"
     try:
         text = asyncio.run(ilmu_chat([

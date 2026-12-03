@@ -7,11 +7,12 @@ from __future__ import annotations
 
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import (
     JSON,
     Boolean,
+    Date,
     DateTime,
     ForeignKey,
     Integer,
@@ -46,6 +47,15 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(255), default="")
     password_hash: Mapped[str] = mapped_column(String(512), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    # W17: profil personalisasi (semua nullable; umur dihitung, tidak disimpan)
+    display_name: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    birth_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    education_level: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    field_of_study: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    avatar_path: Mapped[str | None] = mapped_column(String(512), nullable=True)  # nama file server uuid.ext
+    avatar_mime: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    onboarding_done: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # None = belum
+    personalize_ai: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # opt-in
 
     profile: Mapped["Profile | None"] = relationship(back_populates="user", uselist=False)
     topics: Mapped[list["ResearchTopic"]] = relationship(back_populates="user")
@@ -388,6 +398,15 @@ _COLUMN_ADDITIONS = [
     ("topic_journals", "oa_url", "TEXT"),
     # W14 F5: abstract persisted for per-paper AI (nullable, no default)
     ("topic_journals", "abstract", "TEXT"),
+    # W17: profil pengguna (nullable, tanpa default)
+    ("users", "display_name", "VARCHAR(60)"),
+    ("users", "birth_date", "DATE"),
+    ("users", "education_level", "VARCHAR(80)"),
+    ("users", "field_of_study", "VARCHAR(80)"),
+    ("users", "avatar_path", "VARCHAR(512)"),
+    ("users", "avatar_mime", "VARCHAR(32)"),
+    ("users", "onboarding_done", "BOOLEAN"),
+    ("users", "personalize_ai", "BOOLEAN"),
 ]
 
 
