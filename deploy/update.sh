@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Update backend dari origin/production. Tanpa migrasi DB otomatis.
-# Override untuk uji: STUDEX_DIR, HEALTH_URL, GIT_BRANCH, VENV, RESTART_CMD, HEALTH_TIMEOUT, LOCK_FILE.
+# Update backend dari origin/production + migrasi Alembic (gagal -> rollback).
+# Override untuk uji: STUDEX_DIR, HEALTH_URL, GIT_BRANCH, VENV, RESTART_CMD, HEALTH_TIMEOUT, LOCK_FILE, ALEMBIC_CMD.
 set -euo pipefail
 
 DIR="${STUDEX_DIR:-/opt/studex}"
@@ -8,8 +8,13 @@ BRANCH="${GIT_BRANCH:-production}"
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8000/health}"
 VENV="${VENV:-$DIR/venv}"
 RESTART_CMD="${RESTART_CMD:-systemctl restart studex-backend}"
+ALEMBIC_CMD="${ALEMBIC_CMD:-}"  # kosong -> $VENV/bin/alembic bila ada, else `alembic`
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-30}"
 LOCK="${LOCK_FILE:-/tmp/studex-update.lock}"
+
+if [ -z "$ALEMBIC_CMD" ]; then
+  if [ -x "$VENV/bin/alembic" ]; then ALEMBIC_CMD="$VENV/bin/alembic"; else ALEMBIC_CMD="alembic"; fi
+fi
 
 log() { echo "[update $(date +%H:%M:%S)] $*"; }
 
@@ -51,7 +56,9 @@ rollback() {
 }
 
 "$VENV/bin/pip" install -q -r backend/requirements.txt || rollback "pip install"
-# ponytail: migrasi DB tidak dijalankan; app memakai create_all saat startup (db.py).
+# migrasi DB sebelum restart; alembic stamp/upgrade aman untuk DB yang sudah ada skema
+cd backend && $ALEMBIC_CMD -c alembic.ini upgrade head || { cd ..; rollback "alembic upgrade"; }
+cd ..
 $RESTART_CMD || rollback "restart"
 wait_health || rollback "health $HEALTH_URL tidak OK dalam ${HEALTH_TIMEOUT}s"
 log "OK $NEW sehat"

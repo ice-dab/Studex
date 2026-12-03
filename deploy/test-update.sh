@@ -13,10 +13,11 @@ git add .; git commit -qm v1; git branch -M production; git push -q origin produ
 cd ..
 git clone -q -b production bare.git opt
 mkdir -p venv/bin; printf '#!/bin/sh\nexit 0\n' > venv/bin/pip; chmod +x venv/bin/pip
+printf '#!/bin/sh\necho "alembic $* (fake venv)"\nexit 0\n' > venv/bin/alembic; chmod +x venv/bin/alembic
 mkdir -p www; echo ok > www/health
 PORT=18765
 export STUDEX_DIR="$T/opt" VENV="$T/venv" HEALTH_URL="http://127.0.0.1:$PORT/health" \
-  RESTART_CMD="echo restart-called" HEALTH_TIMEOUT=4 LOCK_FILE="$T/lock"
+  RESTART_CMD="echo restart-called" ALEMBIC_CMD="$T/venv/bin/alembic" HEALTH_TIMEOUT=4 LOCK_FILE="$T/lock"
 head_sha() { git -C "$T/opt" rev-parse --short HEAD; }
 
 echo "== (a) SHA sama"; echo "HEAD=$(head_sha)"
