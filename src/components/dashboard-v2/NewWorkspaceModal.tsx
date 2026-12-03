@@ -1,85 +1,52 @@
-// RUN_ID=e01a9337-c756-4ecb-8559-67193795949d
+// RUN_ID=a7597e79-9dce-4669-8094-32d5ecdb4879
 "use client";
-/* "New workspace" modal per docs/MODAL-NEW-WORKSPACE-SPEC.md — persis spec:
-   header mono eyebrow + judul serif + sub 1 baris + X; title input (max 80,
-   counter >60); 4 kartu type grid 2x2 (radio + arrow-key); textarea 3 baris
-   (max 400, counter selalu); disclosure "More options" (output language
-   segmented + citation style select); footer ghost Cancel + primary hijau.
-   Desktop centered, 390px bottom sheet (slide-up). Motion CSS murni
-   (w11-modal-* di globals.css), prefers-reduced-motion → opacity saja.
-   Dialog pattern a11y mengikuti MobileDrawer Sidebar.tsx (role=dialog). */
+/* "New workspace" modal — W20 (docs/.lead/w20/spec.md §2,§4,§5):
+   - SATU-SATUNYA pintu create workspace: POST /api/workspaces nyata
+     (createWorkspace di src/lib/workspace.ts). createWorkspaceMock DIHAPUS.
+   - Layout: header fixed, body scrollable, footer fixed — Cancel/Create selalu
+     kanan bawah; "More options" accordion di body tidak mendorong footer.
+   - Kartu type 5 (Others terakhir, wajib "Describe your work").
+   - More options: language combobox (cari+ketik bebas, quick pick EN/BM),
+     citation style (portal), level, field of study.
+   - Validasi inline, disabled+spinner saat submit, gagal: modal tetap terbuka.
+   - Desktop centered 640px, 390px bottom sheet. Motion CSS murni (globals.css),
+     reduced-motion → opacity saja. Dialog a11y seperti sebelumnya (W11). */
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { COPY, pick, type Lang } from "./i18n";
 import {
   CITATION_STYLES,
   MODAL_COPY,
   WORKSPACE_TYPES,
+  WS_LEVELS,
+  levelValue,
   type CitationStyle,
   type WorkspaceType,
+  type WsLevel,
 } from "./modal-i18n";
 import { V2Icon } from "./icons";
-
-/** Kontrak API locked (POST /api/workspaces) — dipakai mock handler di komponen. */
-export interface ApiWorkspace {
-  id: string;
-  name: string;
-  type: "research_paper" | "assignment" | "journal" | "essay" | string;
-  project_count: number;
-  description: string | null;
-  output_language: string | null;
-  citation_style: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-/** Data shape siap (spec §CONTEXT FOR LATER) — map dari respons API. */
-export interface WorkspaceShape {
-  id: string;
-  title: string;
-  type: WorkspaceType;
-  description: string;
-  outputLanguage: "en" | "ms";
-  citationStyle: CitationStyle;
-  createdAt: string;
-  projects: never[];
-}
-
-export function mapApiWorkspace(r: ApiWorkspace): WorkspaceShape {
-  return {
-    id: r.id,
-    title: r.name, // kontrak: API pakai "name", UI "title"
-    type: (WORKSPACE_TYPES as string[]).includes(r.type) ? (r.type as WorkspaceType) : "research_paper",
-    description: r.description ?? "",
-    outputLanguage: r.output_language === "ms" ? "ms" : "en",
-    citationStyle: (CITATION_STYLES as readonly string[]).includes(r.citation_style ?? "")
-      ? (r.citation_style as CitationStyle)
-      : "APA 7",
-    createdAt: r.created_at,
-    projects: [],
-  };
-}
+import { LanguageCombobox } from "./LanguageCombobox";
+import { CitationSelect } from "./CitationSelect";
+import { createWorkspace, type WsWorkspace } from "@/lib/workspace";
+import { ApiError } from "@/lib/api";
 
 export interface NewWorkspaceModalProps {
   open: boolean;
   onClose: () => void;
-  /** dipanggil saat mock submit sukses — modal sudah tertutup, parent navigasi */
-  onCreated: (ws: WorkspaceShape) => void;
+  /** dipanggil setelah POST sukses + modal tertutup — parent navigasi ke detail. */
+  onCreated: (ws: WsWorkspace) => void;
   lang: Lang;
-  /** daftar title existing untuk cek duplicate (mock) */
-  existingTitles: string[];
 }
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 function TypeIcon({ type }: { type: WorkspaceType }) {
-  // ikon garis kecil (stroke 1.4), 24 viewBox — search/doc/clock/fileText sudah ada
   const name = type === "research_paper" ? "search" : type === "assignment" ? "doc" : type === "journal" ? "clock" : "fileText";
   return <V2Icon name={name} size={16} strokeWidth={1.4} />;
 }
 
-export function NewWorkspaceModal({ open, onClose, onCreated, lang, existingTitles }: NewWorkspaceModalProps) {
+export function NewWorkspaceModal({ open, onClose, onCreated, lang }: NewWorkspaceModalProps) {
   const t = (pair: readonly [string, string]) => pick(lang, pair);
   const uid = useId();
 
@@ -87,19 +54,23 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang, existingTitl
   const [title, setTitle] = useState("");
   const [type, setType] = useState<WorkspaceType | null>(null);
   const [description, setDescription] = useState("");
-  const [outputLang, setOutputLang] = useState<"en" | "ms">(lang === "en" ? "en" : "ms");
-  const [citationStyle, setCitationStyle] = useState<CitationStyle>("APA 7");
+  const [outputLang, setOutputLang] = useState("English");
+  const [citationStyle, setCitationStyle] = useState<CitationStyle>("apa7");
+  const [level, setLevel] = useState<WsLevel | "">("");
+  const [fieldOfStudy, setFieldOfStudy] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errTitle, setErrTitle] = useState("");
   const [errType, setErrType] = useState("");
+  const [errDesc, setErrDesc] = useState("");
+  const [submitErr, setSubmitErr] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const titleRef = useRef<HTMLInputElement | null>(null);
   const confirmDialogRef = useRef<HTMLDivElement | null>(null);
 
-  const dirty = title.trim() !== "" || type !== null || description.trim() !== "" || moreOpen;
+  const dirty = title.trim() !== "" || type !== null || description.trim() !== "" || fieldOfStudy.trim() !== "" || level !== "" || moreOpen;
 
   // reset saat open; initial focus ke title input
   useEffect(() => {
@@ -107,12 +78,16 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang, existingTitl
     setTitle("");
     setType(null);
     setDescription("");
-    setOutputLang(lang === "en" ? "en" : "ms");
-    setCitationStyle("APA 7");
+    setOutputLang(lang === "bm" ? "Bahasa Melayu" : "English");
+    setCitationStyle("apa7");
+    setLevel("");
+    setFieldOfStudy("");
     setMoreOpen(false);
     setSubmitting(false);
     setErrTitle("");
     setErrType("");
+    setErrDesc("");
+    setSubmitErr("");
     setConfirmOpen(false);
     const id = window.setTimeout(() => titleRef.current?.focus(), 30);
     return () => window.clearTimeout(id);
@@ -140,7 +115,7 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang, existingTitl
       const active = confirmOpen ? confirmDialogRef.current : dialogRef.current;
       if (!active) return;
       const els = Array.from(active.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-        (el) => el.offsetParent !== null,
+        (el) => el.offsetParent !== null || el.closest("[role='combobox']") !== null,
       );
       if (els.length === 0) return;
       const first = els[0]!;
@@ -167,7 +142,7 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang, existingTitl
     else onClose();
   }
 
-  const valid = title.trim() !== "" && type !== null;
+  const valid = title.trim() !== "" && type !== null && (type !== "others" || description.trim() !== "");
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -175,29 +150,49 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang, existingTitl
     // error inline (aria-live polite di bawah field masing-masing)
     const eT = title.trim() === "" ? t(MODAL_COPY.errors.title) : "";
     const eTy = type === null ? t(MODAL_COPY.errors.type) : "";
+    const eD = type === "others" && description.trim() === "" ? t(MODAL_COPY.errors.descOthers) : "";
     setErrTitle(eT);
     setErrType(eTy);
-    if (eT || eTy) { if (eT) titleRef.current?.focus(); return; }
+    setErrDesc(eD);
+    setSubmitErr("");
+    if (eT || eTy || eD) {
+      if (eT) titleRef.current?.focus();
+      return;
+    }
 
     setSubmitting(true);
     try {
-      const ws = await createWorkspaceMock({
+      // POST nyata — kontrak backend: output_language en|ms, sitaan apa7|…
+      const ws = await createWorkspace({
         name: title.trim(),
         type: type!,
         description: description.trim() || undefined,
-        output_language: outputLang,
+        output_language: normLang(outputLang),
         citation_style: citationStyle,
-      }, existingTitles);
+        level: level ? levelValue(level) : undefined,
+        field_of_study: fieldOfStudy.trim() || undefined,
+      });
       onClose();
-      // marker type utk empty state workspace page (Journal → Entries/Entry)
-      try { window.localStorage.setItem(`w11-ws-type-${ws.id}`, ws.type); } catch { /* noop */ }
       onCreated(ws);
     } catch (err) {
+      // gagal: modal TETAP terbuka + pesan spesifik
       setSubmitting(false);
-      if (err instanceof Error && err.message === "duplicate") setErrTitle(t(MODAL_COPY.errors.duplicate));
-      else setErrTitle(t(COPY.misc.errorTitle));
-      titleRef.current?.focus();
+      if (err instanceof ApiError) {
+        if (err.status === 0) setSubmitErr(t(MODAL_COPY.errors.offline));
+        else if (err.status === 409) { setErrTitle(t(MODAL_COPY.errors.duplicate)); titleRef.current?.focus(); }
+        else setSubmitErr(t(MODAL_COPY.errors.server));
+      } else {
+        setSubmitErr(t(MODAL_COPY.errors.server));
+      }
     }
+  }
+
+  /** Bahasa apa pun → kunci API bila EN/BM, else simpan label (bebas, global product). */
+  function normLang(v: string): string {
+    const s = v.trim().toLowerCase();
+    if (s === "en" || s === "english") return "en";
+    if (s === "ms" || s === "bm" || s === "bahasa melayu" || s === "malay") return "ms";
+    return v.trim().slice(0, 8);
   }
 
   // arrow-key navigasi kartu type (radio semantics)
@@ -218,10 +213,9 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang, existingTitl
 
   const titleCount = title.length;
   const showTitleCounter = titleCount > 60;
-  const journalAdapt = type === "journal";
+  const isOthers = type === "others";
 
-  // hindari mismatch SSR: modal digambar server-side saat open=true (preview).
-  // Render dialog hanya setelah mount client (layout/fixed position beda SSR).
+  // hindari mismatch SSR: render dialog hanya setelah mount client.
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
   if (!open || !mounted) return null;
@@ -234,18 +228,19 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang, existingTitl
         onClick={() => requestClose()}
         aria-hidden="true"
       />
-      {/* desktop centered / mobile bottom sheet (slide-up) */}
+      {/* desktop centered / mobile bottom sheet — W20: kolom flex; header+footer
+          shrink-0, body flex-1 overflow-y-auto (footer TIDAK ikut scroll). */}
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${uid}-title`}
         aria-describedby={`${uid}-sub`}
-        className="w11-modal absolute inset-x-0 bottom-0 max-h-[92dvh] flex flex-col overflow-y-auto bg-[#F6F5F0] outline-none min-[900px]:relative min-[900px]:bottom-auto min-[900px]:max-h-[88vh] min-[900px]:w-[640px] min-[900px]:rounded-[10px] min-[900px]:border min-[900px]:border-[#DCDAD0]"
+        className="w11-modal absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col bg-[#F6F5F0] outline-none min-[900px]:relative min-[900px]:bottom-auto min-[900px]:max-h-[88vh] min-[900px]:w-[640px] min-[900px]:rounded-[10px] min-[900px]:border min-[900px]:border-[#DCDAD0]"
       >
-        <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-col">
-          {/* ---- Header ---- */}
-          <div className="flex items-start justify-between gap-4 border-b border-[#E6E4DA] px-6 pb-5 pt-6 min-[900px]:px-8">
+        <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
+          {/* ---- Header (fixed) ---- */}
+          <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#E6E4DA] px-6 pb-5 pt-6 min-[900px]:px-8">
             <div>
               <p className="w9-eyebrow">{t(MODAL_COPY.eyebrow)}</p>
               <h2 id={`${uid}-title`} style={{ fontFamily: "var(--font-newsreader), Georgia, serif" }} className="mt-2 text-[28px] leading-[1.15] tracking-[-0.01em] text-[#1A1A18]">
@@ -265,8 +260,9 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang, existingTitl
             </button>
           </div>
 
-          <div className="flex min-h-0 flex-col gap-6 px-6 py-6 min-[900px]:px-8">
-            {/* ---- 1. Title ---- */}
+          {/* ---- Body (scrollable) ---- */}
+          <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-6 min-[900px]:px-8">
+            {/* 1. Title */}
             <div>
               <div className="mb-1.5 flex items-baseline justify-between gap-3">
                 <label htmlFor={`${uid}-title-input`} className="text-[13.5px] font-medium text-[#1A1A18]">
@@ -300,7 +296,7 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang, existingTitl
               )}
             </div>
 
-            {/* ---- 2. Type: 4 kartu 2x2, radio semantics ---- */}
+            {/* 2. Type: 5 kartu (Others terakhir) */}
             <div
               role="radiogroup"
               aria-labelledby={`${uid}-type-label`}
@@ -311,7 +307,6 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang, existingTitl
                 <span id={`${uid}-type-label`} className="text-[13.5px] font-medium text-[#1A1A18]">
                   {t(MODAL_COPY.fields.typeLabel)}
                 </span>
-                {/* counter live utk SR */}
                 <span className="sr-only" aria-live="polite">
                   {type ? t(MODAL_COPY.types[type].title) : ""}
                 </span>
@@ -330,12 +325,12 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang, existingTitl
                       aria-describedby={`${uid}-type-${ty}-hint`}
                       tabIndex={selected ? 0 : -1}
                       disabled={submitting}
-                      onClick={() => { setType(ty); setErrType(""); }}
+                      onClick={() => { setType(ty); setErrType(""); setErrDesc(""); }}
                       className={`w11-card flex cursor-pointer items-start gap-2.5 rounded-[8px] border p-3.5 text-left transition-colors duration-[120ms] focus-visible:w9-focus disabled:cursor-not-allowed disabled:opacity-60 ${
                         selected
                           ? "border-[#0E6F59] bg-[#EAF4F0]"
                           : "border-[#DCDAD0] bg-[#FFFFFF] hover:border-[#1A1A18]"
-                      }`}
+                      } ${ty === "others" ? "col-span-2" : ""}`}
                     >
                       <span aria-hidden="true" className={selected ? "text-[#0E6F59]" : "text-[#5C5B53]"}>
                         <TypeIcon type={ty} />
@@ -357,23 +352,20 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang, existingTitl
                   );
                 })}
               </div>
-              {/* helper + error: aria-live polite */}
               <p className="sr-only" aria-live="polite">{errType}</p>
               {errType && (
                 <p id={`${uid}-type-err`} role="alert" className="mt-1.5 text-[13px] leading-[1.4] text-[#A3291F]">
                   {errType}
                 </p>
               )}
-              {journalAdapt && !errType && (
-                <p className="mt-1.5 text-[12.5px] leading-[1.4] text-[#5C5B53]">{t(MODAL_COPY.fields.typeHint)}</p>
-              )}
             </div>
 
-            {/* ---- 3. Description ---- */}
+            {/* 3. Description (WAJIB bila Others) */}
             <div>
               <div className="mb-1.5 flex items-baseline justify-between gap-3">
                 <label htmlFor={`${uid}-desc`} className="text-[13.5px] font-medium text-[#1A1A18]">
-                  {t(MODAL_COPY.fields.descLabel)}
+                  {t(isOthers ? MODAL_COPY.fields.descLabelOthers : MODAL_COPY.fields.descLabel)}
+                  {!isOthers && <span className="font-normal text-[#5C5B53]"> · {lang === "bm" ? "pilihan" : "optional"}</span>}
                 </label>
                 <span aria-hidden="true" className="font-mono text-[11px] text-[#5C5B53]">
                   {description.length} / 400
@@ -384,14 +376,23 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang, existingTitl
                 rows={3}
                 value={description}
                 maxLength={400}
-                placeholder={t(MODAL_COPY.fields.descPlaceholder)}
+                placeholder={t(isOthers ? MODAL_COPY.fields.descPlaceholderOthers : MODAL_COPY.fields.descPlaceholder)}
+                aria-invalid={errDesc ? "true" : undefined}
+                aria-describedby={errDesc ? `${uid}-desc-err` : undefined}
                 disabled={submitting}
-                onChange={(e) => setDescription(e.target.value)}
-                className="w-full resize-none cursor-text rounded-[6px] border border-[#DCDAD0] bg-[#FFFFFF] px-3 py-2.5 text-[14px] leading-[1.5] text-[#1A1A18] transition-colors duration-[120ms] placeholder:text-[#5C5B53] hover:border-[#B9B7AB] focus:w9-focus focus:border-[#0E6F59] disabled:cursor-not-allowed disabled:opacity-60"
+                onChange={(e) => { setDescription(e.target.value); if (errDesc) setErrDesc(""); }}
+                className={`w-full resize-none cursor-text rounded-[6px] border bg-[#FFFFFF] px-3 py-2.5 text-[14px] leading-[1.5] text-[#1A1A18] transition-colors duration-[120ms] placeholder:text-[#5C5B53] hover:border-[#B9B7AB] focus:w9-focus focus:border-[#0E6F59] disabled:cursor-not-allowed disabled:opacity-60 ${
+                  errDesc ? "border-[#A3291F]" : "border-[#DCDAD0]"
+                }`}
               />
+              {errDesc && (
+                <p id={`${uid}-desc-err`} role="alert" className="mt-1.5 text-[13px] leading-[1.4] text-[#A3291F]">
+                  {errDesc}
+                </p>
+              )}
             </div>
 
-            {/* ---- 4. More options disclosure ---- */}
+            {/* 4. More options disclosure (di body — membesar mendorong scroll, bukan footer) */}
             <div className="border-t border-[#E6E4DA] pt-4">
               <button
                 type="button"
@@ -412,61 +413,97 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang, existingTitl
                     <span id={`${uid}-outlang-label`} className="mb-1.5 block text-[13.5px] font-medium text-[#1A1A18]">
                       {t(MODAL_COPY.fields.outLangLabel)}
                     </span>
+                    <LanguageCombobox
+                      lang={lang}
+                      value={outputLang}
+                      onChange={setOutputLang}
+                      disabled={submitting}
+                      placeholder={t(MODAL_COPY.fields.outLangPlaceholder)}
+                      note={t(MODAL_COPY.fields.outLangNote)}
+                      quickPickLabel={t(MODAL_COPY.fields.outLangLabel)}
+                    />
+                  </div>
+                  <div>
+                    <label id={`${uid}-cite-label`} htmlFor={`${uid}-cite`} className="mb-1.5 block text-[13.5px] font-medium text-[#1A1A18]">
+                      {t(MODAL_COPY.fields.citeLabel)}
+                    </label>
+                    <CitationSelect
+                      value={citationStyle}
+                      onChange={setCitationStyle}
+                      disabled={submitting}
+                      label={t(MODAL_COPY.fields.citeLabel)}
+                    />
+                    <p className="mt-1.5 text-[12.5px] leading-[1.4] text-[#5C5B53]">{t(MODAL_COPY.fields.citeNote)}</p>
+                  </div>
+                  <div>
+                    <span id={`${uid}-level-label`} className="mb-1.5 block text-[13.5px] font-medium text-[#1A1A18]">
+                      {t(MODAL_COPY.fields.levelLabel)}
+                    </span>
                     <div
                       role="radiogroup"
-                      aria-labelledby={`${uid}-outlang-label`}
-                      className="flex w-fit overflow-hidden rounded-[6px] border border-[#DCDAD0]"
+                      aria-labelledby={`${uid}-level-label`}
+                      className="flex flex-wrap gap-2"
                     >
-                      {(["en", "ms"] as const).map((l) => (
-                        <button
-                          key={l}
-                          type="button"
-                          role="radio"
-                          aria-checked={outputLang === l}
-                          tabIndex={outputLang === l ? 0 : -1}
-                          disabled={submitting}
-                          onClick={() => setOutputLang(l)}
-                          onKeyDown={(e) => {
-                            if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-                              e.preventDefault();
-                              setOutputLang(l === "en" ? "ms" : "en");
-                            }
-                          }}
-                          className={`flex h-9 min-w-[120px] cursor-pointer items-center justify-center px-3 text-[13px] transition-colors duration-[120ms] focus-visible:w9-focus disabled:cursor-not-allowed ${
-                            outputLang === l
-                              ? "bg-[#1A1A18] font-medium text-white"
-                              : "bg-[#FFFFFF] text-[#1A1A18] hover:bg-[#ECEBE4]"
-                          }`}
-                        >
-                          {t(MODAL_COPY.langOpt[l])}
-                        </button>
-                      ))}
+                      {WS_LEVELS.map((l) => {
+                        const sel = level === l;
+                        return (
+                          <button
+                            key={l}
+                            type="button"
+                            role="radio"
+                            aria-checked={sel}
+                            tabIndex={sel ? 0 : -1}
+                            disabled={submitting}
+                            onClick={() => setLevel(sel ? "" : l)}
+                            onKeyDown={(e) => {
+                              if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                                e.preventDefault();
+                                const i = WS_LEVELS.indexOf(level === "" ? l : (level as WsLevel));
+                                const next = (i + (e.key === "ArrowRight" ? 1 : -1) + WS_LEVELS.length) % WS_LEVELS.length;
+                                setLevel(WS_LEVELS[next]!);
+                              }
+                            }}
+                            className={`flex h-11 min-w-[110px] cursor-pointer items-center justify-center rounded-[6px] border px-3 text-[13.5px] transition-colors duration-[120ms] focus-visible:w9-focus disabled:cursor-not-allowed ${
+                              sel
+                                ? "border-[#1A1A18] bg-[#1A1A18] font-medium text-white"
+                                : "border-[#DCDAD0] bg-[#FFFFFF] text-[#1A1A18] hover:bg-[#ECEBE4]"
+                            }`}
+                          >
+                            {t(MODAL_COPY.levels[l])}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                   <div>
-                    <label htmlFor={`${uid}-cite`} className="mb-1.5 block text-[13.5px] font-medium text-[#1A1A18]">
-                      {t(MODAL_COPY.fields.citeLabel)}
+                    <label htmlFor={`${uid}-field`} className="mb-1.5 block text-[13.5px] font-medium text-[#1A1A18]">
+                      {t(MODAL_COPY.fields.fieldLabel)}
                     </label>
-                    <select
-                      id={`${uid}-cite`}
-                      value={citationStyle}
+                    <input
+                      id={`${uid}-field`}
+                      type="text"
+                      value={fieldOfStudy}
+                      maxLength={80}
+                      placeholder={t(MODAL_COPY.fields.fieldPlaceholder)}
                       disabled={submitting}
-                      onChange={(e) => setCitationStyle(e.target.value as CitationStyle)}
-                      className="h-11 w-full max-w-[280px] cursor-pointer rounded-[6px] border border-[#DCDAD0] bg-[#FFFFFF] px-3 text-[14px] text-[#1A1A18] transition-colors duration-[120ms] hover:border-[#B9B7AB] focus:w9-focus focus:border-[#0E6F59] disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {CITATION_STYLES.map((s) => (
-                        <option key={s} value={s}>{s}</option>
-                      ))}
-                    </select>
-                    <p className="mt-1.5 text-[12.5px] leading-[1.4] text-[#5C5B53]">{t(MODAL_COPY.fields.citeNote)}</p>
+                      onChange={(e) => setFieldOfStudy(e.target.value)}
+                      className="h-11 w-full max-w-[280px] cursor-text rounded-[6px] border border-[#DCDAD0] bg-[#FFFFFF] px-3 text-[14px] text-[#1A1A18] transition-colors duration-[120ms] placeholder:text-[#5C5B53] hover:border-[#B9B7AB] focus:w9-focus focus:border-[#0E6F59] disabled:cursor-not-allowed disabled:opacity-60"
+                    />
                   </div>
                 </div>
               </div>
             </div>
+
+            {/* error submit (offline/server) — aria-live, modal tetap terbuka */}
+            {submitErr && (
+              <p role="alert" className="rounded-[6px] border border-[#A3291F] bg-[#FBECEA] px-3.5 py-2.5 text-[13.5px] leading-[1.4] text-[#A3291F]">
+                {submitErr}
+              </p>
+            )}
           </div>
 
-          {/* ---- Footer ---- */}
-          <div className="flex items-center justify-end gap-3 border-t border-[#E6E4DA] px-6 py-4 min-[900px]:px-8">
+          {/* ---- Footer (fixed) — Cancel/Create kanan bawah ---- */}
+          <div className="flex shrink-0 items-center justify-end gap-3 border-t border-[#E6E4DA] px-6 py-4 min-[900px]:px-8">
             <button
               type="button"
               onClick={requestClose}
@@ -531,35 +568,4 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang, existingTitl
       )}
     </div>
   );
-}
-
-// ---- MOCK HANDLER ----
-// Duplicate cek terhadap daftar workspace termuat (case-insensitive trim).
-// TODO sambung nyata: ganti body createWorkspaceMock dengan POST /api/workspaces
-// (src/lib/workspace.ts sudah punya wrapper request) lalu mapApiWorkspace(res).
-export interface CreateWorkspaceInput {
-  name: string;
-  type: WorkspaceType;
-  description?: string;
-  output_language: "en" | "ms";
-  citation_style: CitationStyle;
-}
-
-async function createWorkspaceMock(
-  input: CreateWorkspaceInput,
-  existingTitles: string[],
-): Promise<WorkspaceShape> {
-  await new Promise((r) => setTimeout(r, 800)); // spinner ~800ms (spec)
-  const exists = existingTitles.some((t2) => t2.trim().toLowerCase() === input.name.trim().toLowerCase());
-  if (exists) throw new Error("duplicate");
-  return {
-    id: `ws-mock-${Date.now().toString(36)}`,
-    title: input.name,
-    type: input.type,
-    description: input.description ?? "",
-    outputLanguage: input.output_language,
-    citationStyle: input.citation_style,
-    createdAt: new Date().toISOString(),
-    projects: [],
-  };
 }

@@ -14,12 +14,22 @@ import { AskPanel } from "@/components/AskPanel";
 import { AdvisorPanel } from "@/components/AdvisorPanel";
 import {
   detachProjectFile,
+  errorKind,
   getProjectDetail,
   renameProject,
   uploadProjectFile,
   type WsDocument,
   type WsProject,
 } from "@/lib/workspace";
+
+function errKey(kind: "not_found" | "forbidden" | "server" | "offline"): string {
+  switch (kind) {
+    case "not_found": return "workspace.errNotFound";
+    case "forbidden": return "workspace.errForbidden";
+    case "offline": return "workspace.errOffline";
+    default: return "workspace.errServer";
+  }
+}
 
 const ACCEPTED_EXTS = ["pdf", "md", "txt", "docx", "pptx"] as const;
 const MAX_MB = 25;
@@ -49,7 +59,7 @@ export default function ProjectViewPage() {
   const pid = params?.pid ?? "";
   const [project, setProject] = useState<WsProject | null>(null);
   const [documents, setDocuments] = useState<WsDocument[] | null>(null);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [busyUpload, setBusyUpload] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
@@ -78,7 +88,7 @@ export default function ProjectViewPage() {
       setProject(r.project);
       setDocuments(r.documents);
     } catch (e) {
-      if (!handleAuthErr(e)) setError(true);
+      if (!handleAuthErr(e)) setError(errKey(errorKind(e)));
     }
   }, [wid, pid, handleAuthErr]);
 
@@ -112,7 +122,7 @@ export default function ProjectViewPage() {
     detachProjectFile(wid, pid, doc.id)
       .then(() => load())
       .catch((e) => {
-        if (!handleAuthErr(e)) setError(true);
+        if (!handleAuthErr(e)) setError(errKey(errorKind(e)));
       })
       .finally(() => setRemovingId(null));
   };
@@ -200,7 +210,7 @@ export default function ProjectViewPage() {
           )}
         </div>
 
-        {error && <ErrorBlock message={t("workspace.errLoad")} />}
+        {error && <ErrorBlock message={t(error)} onRetry={() => void load()} retryLabel={t("v2.retry")} />}
 
         {project === null && !error && <SkeletonRows n={2} label={t("common.loading")} />}
 

@@ -22,7 +22,7 @@ import type { DashUser } from "./shared";
 import { Avatar } from "@/components/profile/Avatar";
 import { useSharedProfile } from "@/lib/profile";
 
-export type SidebarView = "dashboard" | "rubric";
+export type SidebarView = "dashboard";
 
 // dot 6px tinggi; posisi vertikal = center elemen aktif, via offsetTop.
 const DOT_H = 6;
@@ -62,11 +62,10 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
     if (activeResearch) setResearchOpen(true);
   }, [activeResearch]);
 
-  // key aktif: rubric internal, opsi dropdown via route, else nav item
+  // key aktif: opsi dropdown via route, else nav item
   const activeNavKey: string | null | undefined =
-    view === "rubric" ? "rubric"
-        : activeResearch ? "research"
-          : pathname && !pathname.startsWith("/dashboard")
+    activeResearch ? "research"
+      : pathname && !pathname.startsWith("/dashboard")
             ? NAV.find((n) => n.key !== "research" && n.href && (pathname === n.href || pathname.startsWith(`${n.href}/`)))?.key ?? null
             : "dashboard";
 
@@ -254,7 +253,7 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
                   type="button"
                   data-nav-key={n.key}
                   aria-current={active ? "true" : undefined}
-                  onClick={() => { onView(n.key === "rubric" ? "rubric" : "dashboard"); onNavigate?.(); }}
+                  onClick={() => { onView("dashboard"); onNavigate?.(); }}
                   className={`mt-2 flex min-h-[44px] w-full cursor-pointer items-center rounded-[6px] border px-3 py-[9px] text-[14px] transition-colors duration-[120ms] focus-visible:w9-focus ${
                     active ? "border-[#DCDAD0] bg-[#FFFFFF] font-semibold text-[#1A1A18]" : "border border-transparent text-[#3F3E38] hover:bg-[#ECEBE4]"
                   }`}
@@ -281,7 +280,9 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
             )}
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13.5px] font-semibold leading-tight text-[#1A1A18]">
-                {userReady ? first ?? user?.email ?? "Student" : <span className="v2-skeleton block h-[16px] w-[92px]" />}
+                {userReady
+                  ? first ?? shownName ?? ((user?.email ?? "").split("@")[0] || user?.email || "Student")
+                  : <span className="v2-skeleton block h-[16px] w-[92px]" />}
               </span>
               <span className="block truncate font-mono text-[11px] text-[#5C5B53]">Student · Free plan</span>
             </span>

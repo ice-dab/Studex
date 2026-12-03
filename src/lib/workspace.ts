@@ -12,8 +12,21 @@ import { ApiError } from "./api";
 export interface WsWorkspace {
   id: string;
   name: string;
+  type: string | null;
+  description: string | null;
+  output_language: string | null;
+  citation_style: string | null;
+  level: string | null;
+  field_of_study: string | null;
+  last_opened_at: string | null;
   created_at: string;
+  updated_at: string;
   project_count: number;
+}
+
+/** W20: template saran project per tipe workspace (GET /api/workspaces/{wid}/templates). */
+export interface WsTemplateItem {
+  name: string;
 }
 
 export interface WsProject {
@@ -82,16 +95,29 @@ function authHeaders(): Record<string, string> {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const jsonBody = typeof init?.body === "string";
-  const res = await fetch(`${BASE_URL}${path}`, {
-    ...init,
-    headers: {
-      ...(jsonBody ? { "Content-Type": "application/json" } : {}),
-      ...authHeaders(),
-      ...(init?.headers as Record<string, string> | undefined),
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, {
+      ...init,
+      headers: {
+        ...(jsonBody ? { "Content-Type": "application/json" } : {}),
+        ...authHeaders(),
+        ...(init?.headers as Record<string, string> | undefined),
+      },
+    });
+  } catch {
+    // network gagal (offline / server tidak terjangkau) — bukan error parse
+    throw new ApiError(0, "network");
+  }
   if (!res.ok) {
-    throw new ApiError(res.status, `API error ${res.status}: ${await res.text()}`);
+    let code = "";
+    try {
+      const body = (await res.json()) as { detail?: unknown; code?: string };
+      code = body.code ?? (typeof body.detail === "string" ? body.detail : "");
+    } catch {
+      /* body bukan JSON */
+    }
+    throw new ApiError(res.status, `API error ${res.status}: ${code}`);
   }
   return res.json() as Promise<T>;
 }
@@ -100,10 +126,47 @@ export function getWorkspaces(): Promise<{ workspaces: WsWorkspace[] }> {
   return request<{ workspaces: WsWorkspace[] }>("/api/workspaces");
 }
 
-export function createWorkspace(name: string): Promise<WsWorkspace> {
+/** W20: detail workspace (backend men-touch last_opened_at). */
+export function getWorkspace(wid: string): Promise<WsWorkspace> {
+  return request<WsWorkspace>(`/api/workspaces/${wid}`);
+}
+
+/** W20: touch eksplisit last_opened_at workspace (preselect "New Project" global). */
+export function openWorkspace(wid: string): Promise<WsWorkspace> {
+  return request<WsWorkspace>(`/api/workspaces/${wid}/open`, { method: "POST" });
+}
+
+/** W20: template saran project per tipe workspace. */
+export function getWorkspaceTemplates(wid: string): Promise<{ workspace_id: string; type: string; templates: WsTemplateItem[] }> {
+  return request<{ workspace_id: string; type: string; templates: WsTemplateItem[] }>(`/api/workspaces/${wid}/templates`);
+}
+
+/** Kategori error spesifik (spec §3): not found / no permission / server / offline. */
+export function errorKind(e: unknown): "not_found" | "forbidden" | "server" | "offline" {
+  if (e instanceof ApiError) {
+    if (e.status === 0) return "offline";
+    if (e.status === 404) return "not_found";
+    if (e.status === 401 || e.status === 403) return "forbidden";
+    return "server";
+  }
+  return "server";
+}
+
+export interface CreateWorkspaceInput {
+  name: string;
+  type: string;
+  description?: string;
+  output_language?: string;
+  citation_style?: string;
+  level?: string;
+  field_of_study?: string;
+}
+
+/** W20: satu-satunya pintu create workspace — modal "Start a workspace". */
+export function createWorkspace(input: CreateWorkspaceInput): Promise<WsWorkspace> {
   return request<WsWorkspace>("/api/workspaces", {
     method: "POST",
-    body: JSON.stringify({ name }),
+    body: JSON.stringify(input),
   });
 }
 

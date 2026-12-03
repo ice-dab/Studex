@@ -46,8 +46,6 @@ export function useDashboard(): { state: LoadState; data: DashData | null; unaut
   const [data, setData] = useState<DashData | null>(null);
   const [unauthorized, setUnauthorized] = useState(false);
   const [nonce, setNonce] = useState(0);
-  const mounted = useRef(true);
-  useEffect(() => () => { mounted.current = false; }, []);
 
   const refetch = useCallback(() => setNonce((n) => n + 1), []);
 
@@ -55,6 +53,12 @@ export function useDashboard(): { state: LoadState; data: DashData | null; unaut
     const token = typeof window !== "undefined" ? window.localStorage.getItem("studex-token") : null;
     if (!token) { setUnauthorized(true); return; }
     const ctrl = new AbortController();
+    // w20 race fix (dbg3): "mounted" ref lintas-mount salah di React 18
+    // StrictMode (double-mount dev) — cleanup mount pertama mematikan flag
+    // permanen sehingga fetch ke-2 yang 200 tidak pernah setState → dashboard
+    // stuck "Loading". Guard per-eksekusi effect: hanya abaikan setState bila
+    // EFEK INI yang dibatalkan (abort fetch, unmount, atau refetch baru).
+    let cancelled = false;
     (async () => {
       setState("loading");
       try {
@@ -67,13 +71,13 @@ export function useDashboard(): { state: LoadState; data: DashData | null; unaut
           throw new ApiError(res.status, `API ${res.status}`);
         }
         const json = (await res.json()) as DashData;
-        if (mounted.current) { setData(json); setState("ok"); }
+        if (!cancelled) { setData(json); setState("ok"); }
       } catch (e) {
         if ((e as Error).name === "AbortError") return;
-        if (mounted.current) setState("error");
+        if (!cancelled) setState("error");
       }
     })();
-    return () => ctrl.abort();
+    return () => { cancelled = true; ctrl.abort(); };
   }, [nonce]);
 
   return { state, data, unauthorized, refetch };

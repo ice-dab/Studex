@@ -1,38 +1,80 @@
+// RUN_ID=a7597e79-9dce-4669-8094-32d5ecdb4879
 "use client";
+/* W20: /workspace/[id] — detail workspace.
+   - Judul = NAMA workspace (bukan "Workspace"); eyebrow = tipe (RESEARCH PAPER).
+   - GET /api/workspaces/{id} (nyata; touch last_opened_at di backend).
+   - Empty state: "Add your first project" + template saran per tipe
+     (GET /api/workspaces/{id}/templates), boleh edit/skip.
+   - New Project: dari dalam workspace — tanpa picker (NewProjectModal).
+   - Error spesifik (not found / no permission / server / offline) + Retry. */
 
-// RUN_ID=b3461dc8-bd2e-44f2-b513-5ee211eca2d9
-// Wave 7: /workspace/[id] — workspace view: project list + workspace-mode ask.
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { fmt, useLang } from "@/i18n";
 import { ApiError } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
-import { useT } from "@/i18n/w12b";
 import { ErrorBlock, PageHead, PageShell, SkeletonRows } from "@/components/v2/PageShell";
 import { AskPanel } from "@/components/AskPanel";
-import { getProjects, type WsProject } from "@/lib/workspace";
-import { WorkspaceEmptyState } from "@/components/dashboard-v2/WorkspaceEmptyState";
+import { NewProjectModal } from "@/components/dashboard-v2/NewProjectModal";
+import {
+  errorKind,
+  getProjects,
+  getWorkspace,
+  getWorkspaceTemplates,
+  type WsProject,
+  type WsTemplateItem,
+  type WsWorkspace,
+} from "@/lib/workspace";
+import { MODAL_COPY, pick } from "@/components/dashboard-v2/modal-i18n";
+import type { Lang } from "@/components/dashboard-v2/i18n";
+
+function wsTypeLabel(type: string | null): string {
+  switch (type) {
+    case "research_paper": return "RESEARCH PAPER";
+    case "assignment": return "ASSIGNMENT";
+    case "journal": return "JOURNAL";
+    case "essay": return "ESSAY";
+    case "others": return "OTHERS";
+    default: return "WORKSPACE";
+  }
+}
+
+function errKey(kind: "not_found" | "forbidden" | "server" | "offline"): string {
+  switch (kind) {
+    case "not_found": return "workspace.errNotFound";
+    case "forbidden": return "workspace.errForbidden";
+    case "offline": return "workspace.errOffline";
+    default: return "workspace.errServer";
+  }
+}
+
+const EMPTY_CPY = {
+  heading: ["Add your first project.", "Tambah projek pertama anda."],
+  headingJournal: ["Add your first entry.", "Tambah entri pertama anda."],
+  body: [
+    "Projects can be chapters of a long work — Chapter 1, Chapter 2, Chapter 3 — or separate tasks and assignments inside this workspace.",
+    "Projek boleh jadi bab bagi kerja panjang — Bab 1, Bab 2, Bab 3 — atau tugasan berasingan di dalam ruang kerja ini.",
+  ],
+  bodyJournal: [
+    "Entries are dated pieces of ongoing work — reflections, notes, or drafts added over time inside this journal.",
+    "Entri ialah kerja berterusan bertarikh — refleksi, nota atau draf yang ditambah dari masa ke semasa dalam jurnal ini.",
+  ],
+  suggested: ["Suggested sections — edit or skip", "Saranan bahagian — edit atau langkau"],
+} as const;
 
 export default function WorkspaceViewPage() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const router = useRouter();
-  const { t: x } = useT();
+  const v2Lang: Lang = lang === "ms" ? "bm" : "en";
+  const tp = (pair: readonly [string, string]) => pick(v2Lang, pair);
   const params = useParams<{ id: string }>();
   const wid = params?.id ?? "";
+  const [ws, setWs] = useState<WsWorkspace | null>(null);
   const [projects, setProjects] = useState<WsProject[] | null>(null);
-  const [error, setError] = useState(false);
-  // w11: type workspace (Journal → Entries) — marker localStorage dari modal
-  // create (mock). TODO nyata: ambil dari GET /api/workspaces/<id> bila backend
-  // sudah expose type per workspace.
-  const [isJournal, setIsJournal] = useState(false);
-
-  useEffect(() => {
-    if (!wid) return;
-    try {
-      setIsJournal(window.localStorage.getItem(`w11-ws-type-${wid}`) === "journal");
-    } catch { /* private mode — fallback Add project */ }
-  }, [wid]);
+  const [templates, setTemplates] = useState<WsTemplateItem[] | null>(null);
+  const [errKind, setErrKind] = useState<"not_found" | "forbidden" | "server" | "offline" | null>(null);
+  const [projModalOpen, setProjModalOpen] = useState(false);
 
   const handleAuthErr = useCallback(
     (e: unknown) => {
@@ -46,14 +88,33 @@ export default function WorkspaceViewPage() {
     [router],
   );
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!wid) return;
-    getProjects(wid)
-      .then((r) => setProjects(r.projects))
+    setErrKind(null);
+    setWs(null);
+    setProjects(null);
+    setTemplates(null);
+    getWorkspace(wid)
+      .then((w) => {
+        setWs(w);
+        return getProjects(wid);
+      })
+      .then((r) => {
+        setProjects(r.projects);
+        return getWorkspaceTemplates(wid);
+      })
+      .then((r) => setTemplates(r.templates))
       .catch((e) => {
-        if (!handleAuthErr(e)) setError(true);
+        if (!handleAuthErr(e)) setErrKind(errorKind(e));
       });
   }, [wid, handleAuthErr]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const isJournal = ws?.type === "journal";
+  const empty = projects !== null && projects.length === 0;
 
   return (
     <PageShell>
@@ -61,52 +122,122 @@ export default function WorkspaceViewPage() {
         <Link href="/workspace" className="v2-backlink">
           ← {t("workspace.backToWorkspaces")}
         </Link>
-        <PageHead eyebrow={x("eyebrow.ws")} title={t("workspace.title")} />
 
-        {projects === null && !error && <SkeletonRows n={3} label={t("common.loading")} />}
+        {ws === null && !errKind && <SkeletonRows n={3} label={t("common.loading")} />}
 
-        {error && <ErrorBlock message={t("workspace.errLoad")} />}
+        {errKind && <ErrorBlock message={t(errKey(errKind))} onRetry={load} retryLabel={t("v2.retry")} />}
 
-        {projects !== null && (
-          <div className="flex flex-col gap-8 lg:flex-row lg:gap-8">
-            <div className="min-w-0 flex-1 flex flex-col gap-8">
-              <section aria-labelledby="wv-projects-heading" className="flex flex-col gap-3">
-                <h2 id="wv-projects-heading" className="v2-h3">
-                  {t("workspace.projects")}
-                </h2>
-                {projects.length === 0 && (
-                  <WorkspaceEmptyState
-                    lang={(typeof window !== "undefined" && document.documentElement.lang === "ms") ? "bm" : "en"}
-                    isJournal={isJournal}
-                    onAdd={() => {/* placeholder — form project out of scope (spec) */}}
-                  />
-                )}
-                <ul className="flex flex-col gap-2">
-                  {projects.map((p) => (
-                    <li key={p.id}>
-                      <Link
-                        href={`/workspace/${wid}/project/${p.id}`}
-                        className="v2-card flex flex-col gap-1 p-5"
-                      >
-                        <span className="font-[family-name:var(--font-serif-v2)] text-[20px] leading-[1.25]">{p.name}</span>
-                        <span className="v2-meta">
-                          {fmt(t("workspace.docCount"), { n: p.document_count })} ·{" "}
-                          {fmt(t("workspace.sessionCount"), { n: p.ask_session_count })}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-                <Link href="/workspace" className="v2-btn-secondary w-fit">
-                  {t("workspace.newProject")}
-                </Link>
-              </section>
+        {ws !== null && (
+          <>
+            <PageHead
+              eyebrow={wsTypeLabel(ws.type)}
+              title={ws.name}
+              lead={ws.description || undefined}
+              actions={
+                <button type="button" className="v2-btn" onClick={() => setProjModalOpen(true)}>
+                  {isJournal ? tp(MODAL_COPY.ctaJournal) : t("workspace.newProject")}
+                </button>
+              }
+            />
 
-              <AskPanel mode={{ kind: "workspace", wid }} onAuthError={handleAuthErr} ariaTitleId="wv-ask-heading" />
-            </div>
-          </div>
+            {projects !== null && (
+              <div className="flex flex-col gap-8 lg:flex-row lg:gap-8">
+                <div className="min-w-0 flex-1 flex flex-col gap-8">
+                  <section aria-labelledby="wv-projects-heading" className="flex flex-col gap-3">
+                    <h2 id="wv-projects-heading" className="v2-h3">
+                      {isJournal ? (lang === "ms" ? "Entri" : "Entries") : t("workspace.projects")}
+                    </h2>
+
+                    {empty && (
+                      <div className="rounded-[8px] border border-dashed border-[#B9B7AB] bg-[#FFFFFF]/40 px-6 py-8">
+                        <p className="font-serif text-[24px] leading-[1.2] text-[#1A1A18]">
+                          {tp(isJournal ? EMPTY_CPY.headingJournal : EMPTY_CPY.heading)}
+                        </p>
+                        <p className="mt-2 max-w-[520px] text-[14.5px] leading-[1.5] text-[#3F3E38]">
+                          {tp(isJournal ? EMPTY_CPY.bodyJournal : EMPTY_CPY.body)}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setProjModalOpen(true)}
+                          className="focus-visible:w9-focus mt-5 flex h-11 cursor-pointer items-center gap-2 rounded-[6px] border border-[#0E6F59] bg-[#0E6F59] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:border-[#0B594A] hover:bg-[#0B594A]"
+                        >
+                          {isJournal ? tp(MODAL_COPY.ctaJournal) : tp(MODAL_COPY.cta)}
+                        </button>
+
+                        {/* template saran per tipe (backend /templates) — edit/skip */}
+                        {templates !== null && templates.length > 0 && (
+                          <div className="mt-6">
+                            <p className="v2-eyebrow">{tp(EMPTY_CPY.suggested)}</p>
+                            <ul className="mt-3 flex flex-wrap gap-2">
+                              {templates.map((tpl) => (
+                                <li key={tpl.name}>
+                                  <button
+                                    type="button"
+                                    className="v2-focus flex min-h-[44px] cursor-pointer items-center rounded-[6px] border border-[#DCDAD0] bg-[#FFFFFF] px-3.5 text-[13.5px] text-[#1A1A18] transition-colors duration-[120ms] hover:border-[#1A1A18]"
+                                    onClick={() => setProjModalOpen(true)}
+                                  >
+                                    {tpl.name}
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                            <p className="mt-2 text-[12.5px] text-[#5C5B53]">
+                              {lang === "ms"
+                                ? "Klik saranan untuk mula, atau langkau dan namakan sendiri."
+                                : "Tap a suggestion to start, or skip and name it yourself."}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {!empty && (
+                      <ul className="flex flex-col gap-2">
+                        {projects.map((p) => (
+                          <li key={p.id}>
+                            <Link
+                              href={`/workspace/${wid}/project/${p.id}`}
+                              className="v2-card v2-focus flex flex-col gap-1 p-5"
+                            >
+                              <span className="font-[family-name:var(--font-serif-v2)] text-[20px] leading-[1.25]">{p.name}</span>
+                              <span className="v2-meta">
+                                {fmt(t("workspace.docCount"), { n: p.document_count })} ·{" "}
+                                {fmt(t("workspace.sessionCount"), { n: p.ask_session_count })}
+                              </span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    {!empty && (
+                      <button type="button" className="v2-btn-secondary w-fit" onClick={() => setProjModalOpen(true)}>
+                        {t("workspace.newProject")}
+                      </button>
+                    )}
+                  </section>
+
+                  <AskPanel mode={{ kind: "workspace", wid }} onAuthError={handleAuthErr} ariaTitleId="wv-ask-heading" />
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
+
+      {/* New Project dari DALAM workspace — tanpa picker */}
+      {ws && (
+        <NewProjectModal
+          open={projModalOpen}
+          onClose={() => setProjModalOpen(false)}
+          onCreated={(p, w) => {
+            load();
+            router.push(`/workspace/${w}/project/${p.id}`);
+          }}
+          lang={v2Lang}
+          workspace={{ id: ws.id, name: ws.name }}
+        />
+      )}
     </PageShell>
   );
 }

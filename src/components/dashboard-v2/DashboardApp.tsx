@@ -5,20 +5,17 @@
    layout; di sini hanya konten dashboard §5.4-5.6 (tanpa strip statistik). */
 
 import { RecentResearch, Welcome, YourWorkspaces } from "./Sections";
-import { ComingSoonGeneric } from "./ComingSoon";
 import { useChrome } from "@/components/v2/AppChrome";
 
 export function DashboardApp() {
-  const { lang, view, state, data, refetch, openModal } = useChrome();
+  const { lang, state, data, refetch, openModal, openNewProject } = useChrome();
   const firstName = data?.user?.name?.trim().split(/\s+/)[0] ?? null;
 
-  return view === "dashboard" ? (
+  return (
     <>
       <Welcome lang={lang} firstName={firstName} loading={state === "loading"} />
-      <YourWorkspaces lang={lang} data={data} state={state} onRetry={refetch} creating={false} onNew={openModal} />
+      <YourWorkspaces lang={lang} data={data} state={state} onRetry={refetch} creating={false} onNew={openModal} onNewProject={openNewProject} />
       <RecentResearch lang={lang} data={data} state={state} onRetry={refetch} />
     </>
-  ) : view === "rubric" ? (
-    <ComingSoonGeneric eyebrow="Rubric" note="Rubric grading tools are on the roadmap. Until then, use workspaces and research runs from the dashboard." />
-  ) : null;
+  );
 }

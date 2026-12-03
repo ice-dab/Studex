@@ -16,7 +16,9 @@ import type { SidebarView } from "@/components/dashboard-v2/Sidebar";
 import { TopBar } from "@/components/dashboard-v2/TopBar";
 import { QuizModal } from "@/components/profile/QuizModal";
 import { NewWorkspaceModal } from "@/components/dashboard-v2/NewWorkspaceModal";
+import { NewProjectModal } from "@/components/dashboard-v2/NewProjectModal";
 import { useDashboard } from "@/components/dashboard-v2/shared";
+import { getWorkspaces, type WsWorkspace } from "@/lib/workspace";
 import type { DashData } from "@/components/dashboard-v2/shared";
 import type { Lang as V2Lang } from "@/components/dashboard-v2/i18n";
 
@@ -39,6 +41,10 @@ interface ChromeCtx {
   data: DashData | null;
   refetch: () => void;
   openModal: () => void;
+  /** W20: buka modal New Project global (dropdown workspace + preselect recency). */
+  openNewProject: () => void;
+  /** W20: daftar workspace nyata utk picker New Project global. */
+  workspaces: WsWorkspace[] | null;
 }
 const Ctx = createContext<ChromeCtx | null>(null);
 export function useChrome(): ChromeCtx {
@@ -61,10 +67,23 @@ function AppChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [projModalOpen, setProjModalOpen] = useState(false);
+  const [wsList, setWsList] = useState<WsWorkspace[] | null>(null);
   const [view, setView] = useState<SidebarView>("dashboard");
   const { state, data, unauthorized, refetch } = useDashboard();
   const v2Lang: V2Lang = lang === "ms" ? "bm" : "en";
   const isDash = pathname === "/dashboard";
+
+  // W20: daftar workspace nyata untuk picker New Project global (refresh saat
+  // modal dibuka supaya workspace baru langsung muncul).
+  useEffect(() => {
+    if (!projModalOpen) return;
+    let alive = true;
+    getWorkspaces()
+      .then((r) => { if (alive) setWsList(r.workspaces); })
+      .catch(() => { if (alive) setWsList([]); });
+    return () => { alive = false; };
+  }, [projModalOpen]);
 
   useEffect(() => {
     if (ready && !token) router.replace("/login");
@@ -78,7 +97,8 @@ function AppChrome({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
-  // keluar dari /dashboard -> view internal (rubric) kembali ke dashboard
+  // keluar dari /dashboard -> view internal kembali ke dashboard
+  // w20: satu-satunya view internal "rubric" sudah tidak ada (Rubric keluar dari nav)
   useEffect(() => {
     if (!isDash) setView("dashboard");
   }, [isDash]);
@@ -87,13 +107,17 @@ function AppChrome({ children }: { children: ReactNode }) {
     setMenuOpen(false);
     setModalOpen(true);
   };
+  const openNewProject = () => {
+    setMenuOpen(false);
+    setProjModalOpen(true);
+  };
   const onView = (v: SidebarView) => {
     setView(v);
     if (!isDash) router.push("/dashboard");
   };
   const user = data?.user ?? null;
   const common = { lang: v2Lang, user, userReady: state === "ok", view, onView, onNewWorkspace: openModal };
-  const ctx = useMemo<ChromeCtx>(() => ({ lang: v2Lang, view, state, data, refetch, openModal }), [v2Lang, view, state, data, refetch]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ctx = useMemo<ChromeCtx>(() => ({ lang: v2Lang, view, state, data, refetch, openModal, openNewProject, workspaces: wsList }), [v2Lang, view, state, data, refetch, wsList]); // eslint-disable-line react-hooks/exhaustive-deps
   const mainId = isDash ? "w9-main" : "v2-main";
 
   return (
@@ -132,10 +156,22 @@ function AppChrome({ children }: { children: ReactNode }) {
         onClose={() => setModalOpen(false)}
         onCreated={(ws) => {
           refetch();
+          setModalOpen(false);
           router.push(`/workspace/${ws.id}`);
         }}
         lang={v2Lang}
-        existingTitles={(data?.workspaces ?? []).map((w) => w.name)}
+      />
+      {/* W20: New Project global — dropdown workspace wajib + preselect terakhir dibuka */}
+      <NewProjectModal
+        open={projModalOpen}
+        onClose={() => setProjModalOpen(false)}
+        onCreated={(p, w) => {
+          refetch();
+          setProjModalOpen(false);
+          router.push(`/workspace/${w}/project/${p.id}`);
+        }}
+        lang={v2Lang}
+        workspaces={wsList ?? undefined}
       />
     </div>
   );

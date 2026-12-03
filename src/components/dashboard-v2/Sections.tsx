@@ -28,13 +28,14 @@ export function Welcome({ lang, firstName, loading }: { lang: Lang; firstName: s
 }
 
 // ---- §5.5 Your workspaces ----
-export function YourWorkspaces({ lang, data, state, onRetry, creating, onNew }: {
+export function YourWorkspaces({ lang, data, state, onRetry, creating, onNew, onNewProject }: {
   lang: Lang;
   data: DashData | null;
   state: "loading" | "ok" | "error";
   onRetry: () => void;
   creating: boolean;
   onNew: () => void;
+  onNewProject?: () => void;
 }) {
   const revealRef = useReveal();
   const visible = data ? data.workspaces.slice(0, 3) : [];
@@ -43,6 +44,15 @@ export function YourWorkspaces({ lang, data, state, onRetry, creating, onNew }: 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="ws-h" className="font-serif text-[28px] leading-[1.2] tracking-[-0.01em] text-[#1A1A18]">{pick(lang, COPY.ws.title)}</h2>
         <div className="flex items-center gap-5">
+          {onNewProject && (
+            <button
+              type="button"
+              onClick={onNewProject}
+              className="cursor-pointer text-[13.5px] font-medium text-[#0E6F59] underline-offset-2 hover:underline focus-visible:w9-focus"
+            >
+              {pick(lang, COPY.ws.newProject)}
+            </button>
+          )}
           <button
             type="button"
             onClick={onNew}

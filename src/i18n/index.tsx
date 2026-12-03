@@ -68,7 +68,7 @@ const dict: Record<Lang, Record<string, string>> = {
     "nav.transcriber": "Media Transcriber",
     "nav.research": "Research Assistant",
     "nav.workspace": "Workspace",
-    "workspace.title": "Workspace",
+    "workspace.title": "Workspaces",
     "workspace.sub": "Your workspaces and research projects. Each project groups documents; ask questions across one project or a whole workspace.",
     "workspace.newWs": "New Workspace",
     "workspace.emptyWs": "No workspace yet. Create one to start grouping research projects.",
@@ -117,6 +117,11 @@ const dict: Record<Lang, Record<string, string>> = {
     "workspace.questionRequired": "Enter a question about your documents.",
     "workspace.nameRequired": "Enter a name.",
     "workspace.errLoad": "Could not load workspace data. Please try again.",
+    "workspace.errNotFound": "This workspace or project no longer exists.",
+    "workspace.errForbidden": "You don't have access to this workspace or project.",
+    "workspace.errServer": "Something went wrong on our side. Please try again.",
+    "workspace.errOffline": "You appear to be offline. Check your connection and try again.",
+    "workspace.projCount": "{n} project",
     "workspace.errAsk": "That question could not be processed. Check your documents and question, then try again.",
     "workspace.errUpload": "Upload failed. Check the file and try again.",
     "workspace.modeWorkspaceLabel": "Asked across workspace",
@@ -618,6 +623,7 @@ const dict: Record<Lang, Record<string, string>> = {
     "nav.research": "Pembantu Penyelidikan",
     "nav.workspace": "Ruang Kerja",
     "workspace.title": "Ruang Kerja",
+    "workspace.titlePlural": "Ruang Kerja",
     "workspace.sub": "Ruang kerja dan projek penyelidikan anda. Setiap projek mengumpulkan dokumen; ajukan soalan pada satu projek atau seluruh ruang kerja.",
     "workspace.newWs": "Ruang Kerja Baharu",
     "workspace.emptyWs": "Belum ada ruang kerja. Cipta satu untuk mula mengumpulkan projek penyelidikan.",
@@ -666,6 +672,11 @@ const dict: Record<Lang, Record<string, string>> = {
     "workspace.questionRequired": "Masukkan soalan tentang dokumen anda.",
     "workspace.nameRequired": "Masukkan nama.",
     "workspace.errLoad": "Tidak dapat memuatkan data ruang kerja. Sila cuba lagi.",
+    "workspace.errNotFound": "Ruang kerja atau projek ini tidak lagi wujud.",
+    "workspace.errForbidden": "Anda tidak mempunyai akses kepada ruang kerja atau projek ini.",
+    "workspace.errServer": "Ada yang tidak kena di pihak kami. Sila cuba lagi.",
+    "workspace.errOffline": "Nampaknya anda di luar talian. Semak sambungan dan cuba lagi.",
+    "workspace.projCount": "{n} projek",
     "workspace.errAsk": "Soalan itu tidak dapat diproses. Semak dokumen dan soalan, lalu cuba lagi.",
     "workspace.errUpload": "Muat naik gagal. Semak fail dan cuba lagi.",
     "workspace.modeWorkspaceLabel": "Ditanya merentas ruang kerja",
@@ -1108,7 +1119,13 @@ const dict: Record<Lang, Record<string, string>> = {
 
 // ponytail: tiny {placeholder} formatter, args optional; no ICU library needed at this scale.
 export function fmt(template: string, vars: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+  // W20: plural EN benar: "{n} projects" + n===1 -> "1 project" (EN saja;
+  // BM tak berbentuk jamak — template BM tidak berubah).
+  let tpl = template;
+  if (vars.n === 1 && /\{n\}\s+[A-Za-zÀ-ÿ'’-]+s\b/.test(tpl)) {
+    tpl = tpl.replace(/\{n\}\s+([A-Za-zÀ-ÿ'’-]+)s\b/, "{n} $1");
+  }
+  return tpl.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
 }
 
 export function t(lang: Lang, key: string): string {
