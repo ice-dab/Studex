@@ -206,8 +206,12 @@ def current_user(
     db = SessionLocal()
     try:
         from .auth import user_for_token
+        from .neon_auth import NeonAuthError, resolve_token
 
-        user = user_for_token(db, creds.credentials)
+        try:
+            user = resolve_token(db, creds.credentials)
+        except NeonAuthError as e:
+            raise HTTPException(status_code=401, detail=str(e))
         if user is None:
             raise HTTPException(status_code=401, detail="Invalid or expired token")
         db.add(user)  # re-attach for request lifetime

@@ -58,6 +58,8 @@ class User(Base):
     avatar_mime: Mapped[str | None] = mapped_column(String(32), nullable=True)
     onboarding_done: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # None = belum
     personalize_ai: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # opt-in
+    # W1 Neon Auth: identitas Neon (sub claim); nullable, unik via partial index
+    neon_user_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     profile: Mapped["Profile | None"] = relationship(back_populates="user", uselist=False)
     topics: Mapped[list["ResearchTopic"]] = relationship(back_populates="user")
@@ -544,6 +546,8 @@ _COLUMN_ADDITIONS = [
     ("users", "avatar_mime", "VARCHAR(32)"),
     ("users", "onboarding_done", "BOOLEAN"),
     ("users", "personalize_ai", "BOOLEAN"),
+    # W1 Neon Auth: kolom identitas Neon (nullable, unik)
+    ("users", "neon_user_id", "VARCHAR(64)"),
 ]
 
 
@@ -620,6 +624,19 @@ def _ensure_timestamptz() -> None:
                     " TYPE timestamptz USING last_opened_at AT TIME ZONE 'UTC'")
 
 
+def _ensure_neon_user_id_unique() -> None:
+    """W1 Neon Auth: unik bila memungkinkan. DB lama dengan duplikat neon_user_id
+    NULL-safe: partial unique index (WHERE neon_user_id IS NOT NULL) — nilai NULL
+    tetap boleh berulang (semua user legacy)."""
+    insp = sa_inspect(engine)
+    if "users" not in insp.get_table_names():
+        return
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_neon_user_id"
+            " ON users(neon_user_id) WHERE neon_user_id IS NOT NULL")
+
+
 def init_db() -> None:
     """create_all on startup — no migrations framework (per lead decision).
 
@@ -631,3 +648,4 @@ def init_db() -> None:
     _ensure_columns()
     _ensure_timestamptz()
     _ensure_unique_project_sources()
+    _ensure_neon_user_id_unique()
