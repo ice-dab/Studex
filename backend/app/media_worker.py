@@ -220,7 +220,9 @@ def _child_cmd(path: str) -> list[str]:
         import shlex
 
         return shlex.split(override) + [path]
-    return [os.environ.get("STT_PYTHON", "python3"), "-m", "app.stt_child", path]
+    import sys
+
+    return [os.environ.get("STT_PYTHON", sys.executable), "-m", "app.stt_child", path]
 
 
 def _dispatch_transcribe(path: str, media) -> list[dict]:

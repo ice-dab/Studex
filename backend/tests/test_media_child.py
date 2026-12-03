@@ -185,3 +185,12 @@ def test_child_cmd_default(monkeypatch):
     cmd = mw._child_cmd("/tmp/a.wav")
     assert any("stt_child" in tok for tok in cmd)
     assert "/tmp/a.wav" in cmd
+
+
+def test_child_cmd_default_uses_current_interpreter(monkeypatch):
+    # prod: child harus pakai venv yang menjalankan API, bukan python3 sistem
+    import sys
+    from app import media_worker as w
+    monkeypatch.delenv("STT_CHILD_CMD", raising=False)
+    monkeypatch.delenv("STT_PYTHON", raising=False)
+    assert w._child_cmd("/x.wav")[0] == sys.executable
