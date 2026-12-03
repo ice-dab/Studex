@@ -264,12 +264,12 @@ def test_recovery_processing_back_to_queued(client, monkeypatch):
 
 # ---- limits: 25MB handled by upload path (existing); STT_MAX_SECONDS ----
 
-def test_stt_max_seconds_default_1800():
+def test_stt_max_seconds_default_600():
     import os
 
     import app.media_worker as mw
 
-    assert mw._max_seconds_env() == 1800
+    assert mw._max_seconds_env() == 600
 
 
 def test_stt_max_seconds_env_override(monkeypatch):

@@ -10,7 +10,7 @@ Guarantees:
 - status queued/processing/done/failed + progress + eta_seconds persisted.
 - Service restart: 'processing' jobs with no live worker -> back to 'queued'
   (or 'failed' if the source file is gone).
-- STT_MAX_SECONDS (default 1800) audio-duration cap; ffmpeg-probed.
+- STT_MAX_SECONDS (default 600) audio-duration cap; ffmpeg-probed.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ log = logging.getLogger(__name__)
 
 WORKER_POLL_INTERVAL = 0.001 if os.environ.get("STUDEX_TEST_WORKER_FAST") else 0.5
 
-STT_MAX_SECONDS_DEFAULT = 1800
+STT_MAX_SECONDS_DEFAULT = 600
 
 # real-time factor estimate: whisper small int8 CPU ~0.3-0.5x on EC2 c6i.
 # progress/ETA derive from elapsed / (duration * factor); benchmark pending.
