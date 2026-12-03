@@ -71,3 +71,14 @@ kept created_at: 2020-01-01 00:00:00+00:00
 dup insert rejected OK: duplicate key value violates unique constraint "uq_project_sources_project_doi"
 db dropped
 ```
+
+## 4. Butir 2 (C) — flush() induk sebelum anak di projects.py (commit 3)
+
+Fix: `backend/app/projects.py` `add_document_from_paper` (titik :611-612): `db.add(row)` (WorkspaceFile) diikuti `db.flush()` EKSKLISIT sebelum `db.add(Document(file_id=row.id, ...))`. Tanpa relationship() SQLAlchemy tidak menjamin urutan INSERT; Postgres menolak anak duluan (ForeignKeyViolation documents_file_id_fkey), SQLite tidak menegakkan FK sehingga bug tersembunyi.
+
+Tes regresi: `tests/test_w19_from_paper_flush.py` — listener `before_cursor_execute` membuktikan urutan INSERT `workspace_files` SEBELUM `documents` + Document benar tertaut (201, file_id cocok).
+
+Bukti RED→GREEN di Postgres 14.18 lokal @127.0.0.1:55432 (DB sementara studex_mig_w19; salinan scratch, repo tidak diubah saat uji):
+- KODE TANPA flush() + DATABASE_URL=postgresql://...: `tests/test_w14_f6_grounding.py + test_w14_f7_synthesis.py` → 12 failed, 17 passed; error: `psycopg.errors.ForeignKeyViolation: insert or update on table "documents" violates foreign key constraint "documents_file_id_fkey"` (contoh: file_id=75f01917... tidak ada di workspace_files).
+- KODE DENGAN flush() (fix) + PG yang sama: 29 passed.
+- Tes baru di SQLite (repo): 1 passed; suite terdampak `test_w15_library_workspace.py + test_wave10.py`: 11 passed.

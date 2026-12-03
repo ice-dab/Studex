@@ -609,6 +609,11 @@ def add_document_from_paper(pid: str, req: PaperDocumentRequest,
         row.paper_venue = req.venue or None
         row.paper_url = req.url or None
         db.add(row)
+        # flush parent BEFORE adding the child Document: without a
+        # relationship() SQLAlchemy does not order the INSERTs, so Postgres
+        # rejects the child first (ForeignKeyViolation) — SQLite hides it
+        # because it does not enforce FK by default. See .lead/w19/pg-report.md.
+        db.flush()
         db.add(Document(file_id=row.id, project_id=pid))
         db.commit()
         db.refresh(row)
