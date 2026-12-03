@@ -1,8 +1,0 @@
-.env*
-*.db
-__pycache__
-*.egg-info
-tests
-workspace
-scripts
-.pytest_cache
