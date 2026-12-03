@@ -259,64 +259,26 @@
     order: 1;
     grid-column: 2;
   }
-  .ax-login .ax-form-col { order: 0; grid-column: 1; }
+  .ax-brand, .ax-form-col { grid-row: 1; }
+  /* brand cell follows shell side class; form cell follows data-form (swapped behind the curtain) */
   .ax-signup .ax-brand { order: 0; grid-column: 1; }
-  .ax-signup .ax-form-col { order: 1; grid-column: 2; }
+  .ax-shell[data-form="sign-in"] .ax-form-col { grid-column: 1; }
+  .ax-shell[data-form="sign-up"] .ax-form-col { grid-column: 2; }
   .ax-stage { display: flex; }
   .ax-brand-footer { display: block; }
   .ax-form-col { padding: 48px 32px; }
 }
 
-/* Route transition §10 Rev2: curtain sweep. Brand column travels above both
-   forms; the OLD form is parked absolutely in its old half and unmounts after
-   the sweep; the NEW form reveals (fade+rise) as the column passes center. */
+/* Route transition §10 Rev2: curtain sweep. One timeline in AuthShell. Brand is
+   always above the form (z-index); the form is a single node swapped behind it. */
+.ax-brand { z-index: 30; }
+.ax-form-col { position: relative; z-index: 10; }
 @media (min-width: 761px) {
-  .ax-shell[data-phase="to-signup"] .ax-brand {
-    /* Curtain fix: during login->signup the shell grid already says ax-signup
-       (brand left). Park the brand in its OLD cell (right half) for the sweep
-       so the WAAPI keyframes x[0, +32, -100%] start from the right edge. */
-    order: 1;
-    grid-column: 2;
-    border-left: 1px solid var(--hairline);
-    border-right: 0;
-  }
-  .ax-shell[data-phase="to-login"] .ax-brand {
-    /* Mirror: signup->login parks the brand in its OLD left cell. */
-    order: 0;
-    grid-column: 1;
-    border-left: 0;
-    border-right: 1px solid var(--hairline);
-  }
-  .ax-shell[data-phase="to-signup"] .ax-form-col {
-    order: 0;
-    grid-column: 1;
-  }
-  .ax-shell[data-phase="to-login"] .ax-form-col {
-    order: 1;
-    grid-column: 2;
-  }
   .ax-sweeping .ax-brand {
-    z-index: 30;
     will-change: transform;
     pointer-events: none;
   }
-  .ax-sweeping .ax-form-col,
-  .ax-sweeping .ax-form-old {
-    pointer-events: none;
-  }
-  .ax-form-old {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 48px 32px;
-    z-index: 10;
-  }
-  .ax-form-old-left { left: 0; }
-  .ax-form-old-right { right: 0; }
+  .ax-sweeping .ax-form-col { pointer-events: none; }
 }
 
 .ax-brand-top { display: flex; flex-direction: column; gap: 8px; }
@@ -354,10 +316,9 @@
 }
 .ax-orbit-tilt { transform: rotate(-24deg); }
 .ax-orbit-tilt-b { transform: rotate(32deg); }
-/* Continuous slow rotation 90s; login clockwise, signup reversed (§10.3). */
+/* Orbit spin: one direction in both modes (a reversed direction jumped the angle on mode flip). */
 @media (prefers-reduced-motion: no-preference) {
-  .ax-login .ax-orbit-spin { animation: ax-spin 90s linear infinite; }
-  .ax-signup .ax-orbit-spin { animation: ax-spin 90s linear infinite reverse; }
+  .ax-orbit-spin { animation: ax-spin 90s linear infinite; }
 }
 @keyframes ax-spin {
   from { transform: rotate(0deg); }
@@ -371,8 +332,7 @@
   border: 1px solid var(--ink);
   padding: 24px;
 }
-.ax-card-login { transform: rotate(-4deg); }
-.ax-card-signup { transform: rotate(4deg); }
+.ax-card { transform: rotate(-4deg); } /* constant tilt, both modes */
 .ax-card-eyebrow {
   font-family: var(--font-jetbrains), ui-monospace, monospace;
   font-size: 11px;
@@ -646,41 +606,9 @@
   margin: 0;
 }
 
-/* §10.4 mobile <=760px: brand header stays; only the form crossfades 250ms. */
-@media (max-width: 760px) {
-  @media (prefers-reduced-motion: no-preference) {
-    .ax-form-col { animation: ax-form-crossfade 250ms ease-out; }
-  }
-}
-/* §10.4 reduced motion: swap instantly, crossfade forms over 150ms. */
+/* Transitions are driven by AuthShell (WAAPI). First load / refresh: NO animation. */
+/* §10 reduced motion: no slide, no rise, no rotation. */
 @media (prefers-reduced-motion: reduce) {
-  .ax-form-col { animation: ax-form-crossfade 150ms ease-out; }
-}
-@keyframes ax-form-crossfade {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-/* §10.3 first load: brand column content fades in 600ms (no slide), form
-   fades+rise 16px 600ms with 150ms delay. Only transform+opacity. */
-@media (prefers-reduced-motion: no-preference) {
-  .ax-brand { animation: ax-brand-fade 600ms ease-out; }
-  .ax-panel { animation: ax-form-rise 600ms ease-out 150ms backwards; }
-}
-@keyframes ax-brand-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes ax-form-rise {
-  from { opacity: 0; transform: translateY(16px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-/* §10 reduced motion: no slide, no rise, no rotation; instant state changes. */
-@media (prefers-reduced-motion: reduce) {
-  .ax-login .ax-brand,
-  .ax-signup .ax-brand,
-  .ax-panel,
   .ax-orbits,
   .ax-orbit-spin { animation: none !important; }
   .ax-brand, .ax-form-col, .ax-submit, .ax-input-wrap { transition: none !important; }

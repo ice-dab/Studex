@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useLang } from "@/i18n";
 import { ApiError, postLogin, postSignup } from "@/lib/api";
 import { saveSession } from "@/lib/auth";
@@ -30,13 +30,15 @@ function IconEye({ off = false }: { off?: boolean }) {
 }
 
 interface AuthPanelProps {
-  initialMode: AuthMode;
+  mode: AuthMode;
+  locked: boolean; // transition running: ignore switch + language toggle
+  onSwitch: (next: AuthMode) => void;
 }
 
-export function AuthPanel({ initialMode }: AuthPanelProps) {
+// AuthShell keys this component by mode, so field/error state resets on every switch.
+export function AuthPanel({ mode, locked, onSwitch }: AuthPanelProps) {
   const { t, lang, setLang } = useLang();
   const router = useRouter();
-  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -53,24 +55,9 @@ export function AuthPanel({ initialMode }: AuthPanelProps) {
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [termsError, setTermsError] = useState<string | null>(null);
 
-  // Keep local state in sync if the route changes elsewhere (e.g. Header link).
-  useEffect(() => setMode(initialMode), [initialMode]);
-
-  // §10.4 settle: focus the new form's headline after a mode switch.
-  useEffect(() => {
-    if (mode === "sign-up") {
-      document.getElementById("ax-signup-name")?.focus();
-    } else {
-      document.getElementById("ax-login-id")?.focus();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
-
   const switchMode = (next: AuthMode) => {
-    if (busy) return;
-    setError(null);
-    setMode(next);
-    router.replace(next === "sign-in" ? "/login" : "/signup", { scroll: false });
+    if (busy || locked) return;
+    onSwitch(next); // shell pushes URL + runs the timeline; focus is set after it ends
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -357,7 +344,7 @@ export function AuthPanel({ initialMode }: AuthPanelProps) {
           type="button"
           className={`ax-lang-btn ${lang === "en" ? "ax-lang-on" : ""}`}
           aria-pressed={lang === "en"}
-          onClick={() => setLang("en")}
+          onClick={() => !locked && setLang("en")}
         >
           EN
         </button>
@@ -365,7 +352,7 @@ export function AuthPanel({ initialMode }: AuthPanelProps) {
           type="button"
           className={`ax-lang-btn ${lang === "ms" ? "ax-lang-on" : ""}`}
           aria-pressed={lang === "ms"}
-          onClick={() => setLang("ms")}
+          onClick={() => !locked && setLang("ms")}
         >
           BM
         </button>

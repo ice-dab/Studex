@@ -1,119 +1,171 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLang } from "@/i18n";
+import { AuthPanel, type AuthMode } from "@/components/AuthPanel";
 
 /**
- * Persistent auth shell (design.md §6, §7, §10 Rev2).
- * Route group (auth): this layout stays mounted across /login <-> /signup,
- * so the brand column is NEVER unmounted during the curtain transition.
- * Rev2: login = form LEFT / brand RIGHT; signup = brand LEFT / form RIGHT.
+ * Persistent auth shell. ONE timeline (~700ms) owned here; the brand column
+ * never unmounts and only moves via transform. A single form wrapper holds
+ * <AuthPanel key={mode}>.
+ *   0-150    old form fades out + 8px; brand anticipates 80px toward the screen edge
+ *   150-550  brand sweeps across (cubic-bezier(0.76,0,0.24,1))
+ *   350      form content + form side swap (opacity 0, behind the curtain)
+ *   450-700  new form fades in + rises 8px on the newly opened side
+ *   550      brand lands in its mirrored grid cell (transform dropped in the same task)
  */
-type Phase = null | "to-signup" | "to-login";
+const modeOf = (p: string | null): AuthMode => (p === "/signup" ? "sign-up" : "sign-in");
+const pathOf = (m: AuthMode) => (m === "sign-up" ? "/signup" : "/login");
+const FIRST_ID: Record<AuthMode, string> = { "sign-in": "ax-login-id", "sign-up": "ax-signup-name" };
+const EASE = "cubic-bezier(0.76, 0, 0.24, 1)";
 
-export function AuthShell({ children }: { children: React.ReactNode }) {
+export function AuthShell({ children }: { children?: React.ReactNode }) {
+  void children; // pages render null; the form lives here so nothing remounts
   const pathname = usePathname();
   const { t } = useLang();
+  const initial = modeOf(pathname);
+  const [mode, setMode] = useState<AuthMode>(initial); // form content + form side
+  const [side, setSide] = useState<AuthMode>(initial); // brand grid side
+  const [locked, setLocked] = useState(false);
+
   const brandRef = useRef<HTMLElement | null>(null);
-  const cardRef = useRef<HTMLDivElement | null>(null);
-  const newFormRef = useRef<HTMLDivElement | null>(null);
+  const formRef = useRef<HTMLDivElement | null>(null);
+  const targetRef = useRef<AuthMode>(initial);
+  const runningRef = useRef(false);
+  const timers = useRef<number[]>([]);
+  const anims = useRef<Animation[]>([]);
+  const pathModeRef = useRef<AuthMode>(initial);
+  pathModeRef.current = modeOf(pathname);
 
-  const prevPathRef = useRef<string | null>(null);
-  const prevChildrenRef = useRef<React.ReactNode>(children);
-  const [phase, setPhase] = useState<Phase>(null);
+  useEffect(
+    () => () => {
+      timers.current.forEach(clearTimeout);
+      anims.current.forEach((a) => a.cancel());
+    },
+    []
+  );
 
-  const isSignIn = pathname === "/login";
-  // The form being LEFT is the OLD form while a sweep is running.
-  const oldChildren = phase ? prevChildrenRef.current : null;
+  const at = (ms: number, fn: () => void) => {
+    timers.current.push(window.setTimeout(fn, ms));
+  };
 
-  useEffect(() => {
-    const prev = prevPathRef.current;
-    if (!prev) {
-      prevPathRef.current = pathname;
-      prevChildrenRef.current = children;
-      return;
-    }
-    if (prev === pathname) return;
-    prevChildrenRef.current = children; // park the form we are LEAVING
-    prevPathRef.current = pathname;
+  const go = useCallback((to: AuthMode) => {
+    if (runningRef.current || to === targetRef.current) return;
+    runningRef.current = true;
+    targetRef.current = to;
+    setLocked(true);
+    document.title = to === "sign-up" ? "Sign up — Studex" : "Log in — Studex";
 
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const mobile = !window.matchMedia("(min-width: 761px)").matches;
-    prevPathRef.current = pathname;
-    // Reduced motion and mobile get a plain CSS crossfade; no curtain (§10.4).
-    if (reduced || mobile) return;
-    // JS animation unavailable -> plain route change, no animation (§10.4).
-    if (typeof (document.documentElement as any).animate !== "function") return;
-
-    const dir: Phase = pathname === "/signup" ? "to-signup" : "to-login";
-    setPhase(dir);
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!phase) return;
     const brand = brandRef.current;
-    const card = cardRef.current;
-    const newForm = newFormRef.current;
-    if (!brand) {
-      setPhase(null);
+    const form = formRef.current;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const desktop = window.matchMedia("(min-width: 761px)").matches;
+    const toSignup = to === "sign-up";
+
+    const cancelAll = () => {
+      anims.current.forEach((a) => a.cancel());
+      anims.current = [];
+    };
+    const done = () => {
+      timers.current = [];
+      cancelAll();
+      runningRef.current = false;
+      setLocked(false);
+      document.getElementById(FIRST_ID[to])?.focus({ preventScroll: true });
+      // back/forward arrived mid-transition -> follow the URL
+      if (pathModeRef.current !== targetRef.current) go(pathModeRef.current);
+    };
+    const fadeIn = (dur: number, dy: number) => {
+      const a = form?.animate(
+        [
+          { opacity: 0, transform: `translateY(${dy}px)` },
+          { opacity: 1, transform: "translateY(0)" },
+        ],
+        { duration: dur, easing: "ease-out", fill: "both" }
+      );
+      if (a) anims.current.push(a);
+    };
+    const fadeOut = (dur: number, dy: number) => {
+      const a = form?.animate(
+        [
+          { opacity: 1, transform: "translateY(0)" },
+          { opacity: 0, transform: `translateY(${dy}px)` },
+        ],
+        { duration: dur, easing: "ease-in", fill: "forwards" } // ease-in: stays visible until the curtain is about to cover it
+      );
+      if (a) anims.current.push(a);
+    };
+    const swapAll = () =>
+      flushSync(() => {
+        setMode(to);
+        setSide(to);
+      });
+
+    if (!form || typeof form.animate !== "function") {
+      swapAll();
+      done();
+      return;
+    }
+    // prefers-reduced-motion: no curtain, 150ms fade only
+    if (reduced) {
+      swapAll();
+      fadeIn(150, 0);
+      at(150, done);
+      return;
+    }
+    // mobile (<=760px): brand is a compact header; simple fade/slide of the form
+    if (!desktop || !brand) {
+      fadeOut(120, 8);
+      at(120, () => {
+        swapAll();
+        cancelAll();
+        fadeIn(180, 8);
+      });
+      at(300, done);
       return;
     }
 
-    const toSignup = phase === "to-signup";
-    // §10.1 login->signup: brand (right half) pulls +32px right, sweeps LEFT
-    //   across the screen to cover the left half: x [0, 32, -100%].
-    // §10.2 signup->login: brand (left half) pulls -32px left, sweeps RIGHT:
-    //   x [0, -32, +100%]. Times [0, 0.23, 1]; pull ease-out 0-220ms,
-    //   sweep cubic-bezier(0.76,0,0.24,1) 220-870ms. Only transform+opacity.
-    const anim = brand.animate(
+    fadeOut(150, 8);
+    const sweep = brand.animate(
       [
-        { transform: "translateX(0px)" },
-        { transform: `translateX(${toSignup ? 32 : -32}px)`, offset: 0.23, easing: "cubic-bezier(0.76, 0, 0.24, 1)" },
+        { transform: "translateX(0px)", easing: "ease-out" },
+        { transform: `translateX(${toSignup ? 80 : -80}px)`, offset: 150 / 550, easing: EASE },
         { transform: `translateX(${toSignup ? "-100%" : "100%"})` },
       ],
-      { duration: 870, fill: "forwards", easing: "ease-out" }
+      { duration: 550, fill: "forwards" }
     );
+    anims.current.push(sweep);
+    at(350, () => flushSync(() => setMode(to))); // behind the curtain; form holds opacity 0
+    at(450, () => {
+      form.getAnimations().forEach((a) => a.cancel());
+      anims.current = anims.current.filter((a) => a === sweep);
+      fadeIn(250, 8);
+    });
+    // brand lands in the mirrored cell; drop the transform in the same task (no paint between)
+    at(550, () => {
+      flushSync(() => setSide(to));
+      sweep.cancel();
+    });
+    at(700, done);
+  }, []);
 
-    // Card tilt interpolates -4deg <-> +4deg across the sweep (§10.1 settle).
-    card?.animate(
-      [
-        { transform: `rotate(${toSignup ? -4 : 4}deg)` },
-        { transform: `rotate(${toSignup ? 4 : -4}deg)` },
-      ],
-      { duration: 870, fill: "forwards" }
-    );
+  // URL -> mode (back/forward)
+  useEffect(() => {
+    if (pathModeRef.current !== targetRef.current) go(pathModeRef.current);
+  }, [pathname, go]);
 
-    // Reveal: the new form fades in + rises 16px, 300ms, starting as the
-    // column passes the screen center (~450ms into the sweep).
-    newForm?.animate(
-      [
-        { opacity: 0, transform: "translateY(16px)" },
-        { opacity: 1, transform: "translateY(0px)" },
-      ],
-      { duration: 300, delay: 450, fill: "backwards", easing: "ease-out" }
-    );
-
-    const finish = () => {
-      anim.cancel(); // drop fill, brand returns to its grid cell
-      setPhase(null);
-    };
-    anim.onfinish = finish;
-    anim.oncancel = finish;
-    return () => {
-      anim.onfinish = null;
-      anim.oncancel = null;
-      anim.cancel();
-    };
-  }, [phase]);
-
-  // During a sweep the form region is inert (§10.4): aria-busy + pointer-events.
-  const busy = phase !== null;
+  const switchMode = (next: AuthMode) => {
+    if (runningRef.current || next === targetRef.current) return;
+    window.history.pushState(null, "", pathOf(next));
+    go(next);
+  };
 
   return (
     <div
-      className={`ax-shell ${isSignIn ? "ax-login" : "ax-signup"} ${busy ? "ax-sweeping" : ""}`}
-      data-phase={phase ?? undefined}
+      className={`ax-shell ${side === "sign-in" ? "ax-login" : "ax-signup"} ${locked ? "ax-sweeping" : ""}`}
+      data-form={mode}
     >
       <aside className="ax-brand" ref={brandRef} aria-label="Studex">
         <div className="ax-brand-top">
@@ -146,7 +198,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
               </g>
             </g>
           </svg>
-          <div className={`ax-card ${isSignIn ? "ax-card-login" : "ax-card-signup"}`} ref={cardRef}>
+          <div className="ax-card">
             <p className="ax-card-eyebrow">{t("auth.brandNote")}</p>
             <p className="ax-card-line">{t("auth.cardLine")}</p>
             <div className="ax-card-rules">
@@ -161,22 +213,9 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         <p className="ax-brand-footer">{t("auth.brandFooter")}</p>
       </aside>
 
-      {/* New form: its grid cell follows the NEW route (left on login, right on signup). */}
-      <div
-        className={`ax-form-col ${busy ? "ax-form-new" : ""}`}
-        ref={newFormRef}
-        aria-busy={busy || undefined}
-      >
-        {children}
+      <div className="ax-form-col" ref={formRef} aria-busy={locked || undefined}>
+        <AuthPanel key={mode} mode={mode} locked={locked} onSwitch={switchMode} />
       </div>
-
-      {/* Old form: absolutely positioned in its OLD half, covered by the sweep,
-          unmounted when the transition ends. */}
-      {oldChildren !== null && (
-        <div className={`ax-form-old ax-form-old-${isSignIn ? "right" : "left"}`} aria-busy="true" aria-hidden="true">
-          {oldChildren}
-        </div>
-      )}
     </div>
   );
 }
