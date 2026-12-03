@@ -9,6 +9,9 @@ from __future__ import annotations
 import asyncio
 import os
 import re
+import shutil
+import subprocess
+import tempfile
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -30,22 +33,73 @@ router = APIRouter(prefix="/api/media", tags=["wave4"])
 
 MEDIA_EXTS = {"mp3", "wav", "m4a", "mp4"}
 
+_FFMPEG = shutil.which("ffmpeg")
 
-def transcribe_audio(path: str) -> list[dict]:
-    """Run Whisper on a media file -> [{start,end,text}]. Swappable in tests."""
+# Audio-only containers go straight to whisper; video (mp4) is decoded to
+# 16kHz mono wav first because whisper expects raw audio, not a video file.
+_AUDIO_EXTS = {"mp3", "wav", "m4a"}
+
+
+def _extract_wav_16k_mono(src: str) -> str:
+    """ffmpeg mp4 -> temp wav 16kHz mono. Caller must delete the temp file."""
+    fd, tmp = tempfile.mkstemp(suffix=".wav")
+    os.close(fd)
     try:
-        import mlx_whisper
+        subprocess.run(
+            [_FFMPEG, "-y", "-i", src, "-ar", "16000", "-ac", "1", tmp],
+            check=True, capture_output=True)
+        return tmp
+    except Exception:
+        os.unlink(tmp)
+        raise
 
-        result = mlx_whisper.transcribe(path)
-    except ImportError:
-        import whisper
 
-        result = whisper.transcribe(path)
+def _segs(result) -> list[dict]:
     return [
         {"start": float(s.get("start", 0.0)), "end": float(s.get("end", 0.0)),
          "text": str(s.get("text", "")).strip()}
         for s in result.get("segments", []) if str(s.get("text", "")).strip()
     ]
+
+
+def transcribe_audio(path: str) -> list[dict]:
+    """Run Whisper on a media file -> [{start,end,text}]. Swappable in tests.
+
+    Backend chain: mlx_whisper (macOS) -> faster_whisper (CPU int8, EC2
+    deploy target) -> openai-whisper. ImportError moves to the next backend;
+    RuntimeError/model-load failure on faster_whisper also falls through.
+    """
+    wav_tmp = None
+    if _FFMPEG and os.path.splitext(path)[1].lstrip(".").lower() not in _AUDIO_EXTS:
+        wav_tmp = _extract_wav_16k_mono(path)
+        path = wav_tmp
+    try:
+        try:
+            try:
+                import mlx_whisper
+
+                result = mlx_whisper.transcribe(path)
+            except ImportError:
+                try:
+                    from faster_whisper import WhisperModel
+
+                    model = WhisperModel(os.environ.get("STT_MODEL", "small"),
+                                         device=os.environ.get("STT_DEVICE", "cpu"),
+                                         compute_type="int8")
+                    segments, _info = model.transcribe(path)
+                    return _segs({"segments": [
+                        {"start": s.start, "end": s.end, "text": s.text} for s in segments]})
+                except (ImportError, RuntimeError, OSError):
+                    import whisper
+
+                    result = whisper.transcribe(path)
+            return _segs(result)
+        finally:
+            if wav_tmp:
+                os.unlink(wav_tmp)
+    except FileNotFoundError:
+        os.unlink(wav_tmp)
+        raise
 
 
 def diarize(segments: list[dict]) -> list[dict]:
