@@ -1,0 +1,17 @@
+# W20 console + network audit, butir QA 2-5. BE 8277 (sqlite temp), FE next dev 3113, Playwright /usr/local/bin/python3, 1440x900.
+# Listener: console(error|warning), pageerror, requestfailed, response>=400. Skrip: scratch qa-w20-console/console-audit.py
+# Rekap: console.error=0 console.warning=0 pageerror=0 http>=400=0 (401 pra-login: tidak terjadi) requestfailed=23 (semua net::ERR_ABORTED)
+butir | jenis | pesan | URL | status | klasifikasi
+pra-login | requestfailed | net::ERR_ABORTED | http://127.0.0.1:8277/api/dashboard | - | diharapkan (abort cleanup, shared.ts:80)
+2 | requestfailed x3 | net::ERR_ABORTED | http://127.0.0.1:8277/api/dashboard | - | diharapkan (abort saat navigasi/StrictMode dev)
+2 | requestfailed x1 | net::ERR_ABORTED | http://127.0.0.1:3113/workspace/<wid>?_rsc=* | - | noise dev (prefetch RSC dibatalkan navigasi)
+3 | requestfailed x4 | net::ERR_ABORTED | http://127.0.0.1:8277/api/dashboard | - | diharapkan
+3 | requestfailed x1 | net::ERR_ABORTED | http://127.0.0.1:3113/workspace/<wid>/project/<pid>?_rsc=* | - | noise dev (prefetch RSC)
+4 | requestfailed x5 | net::ERR_ABORTED | http://127.0.0.1:8277/api/dashboard | - | diharapkan
+5 | requestfailed x4 | net::ERR_ABORTED | http://127.0.0.1:8277/api/dashboard | - | diharapkan
+5 | requestfailed x4 | net::ERR_ABORTED | http://127.0.0.1:3113/workspace/<wid>?_rsc=* | - | noise dev (prefetch RSC)
+2,3,4,5 | console.error/warning | (tidak ada) | - | - | -
+2,3,4,5 | pageerror | (tidak ada) | - | - | -
+2,3,4,5 | http>=400 | (tidak ada; BE log 79x GET /api/dashboard semua 2xx) | - | - | -
+# Hasil fungsional ikut: 3B opsi dropdown [Economics(preselect), Sociology]; 5 Others tanpa deskripsi -> Create disabled=True; 4 Recent: setelah buka Essay Soc -> urutan [Essay Soc, BAB 1 Econ].
+# Catatan butir 4: setelah buka BAB 1 Econ urutan tetap [BAB 1 Econ, Essay Soc] (sudah teratas karena dibuat/dibuka terakhir) - bukan kegagalan.
