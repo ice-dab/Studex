@@ -298,10 +298,20 @@ export function translatePdf(
   });
 }
 
+export interface SttJobResponse {
+  job_id: string;
+  status: "queued" | "processing" | "done" | "failed";
+  progress: number;
+  eta_seconds: number | null;
+  transcript_id: string | null;
+  segments: { start: number; end: number; text: string; speaker: string }[] | null;
+  error: string | null;
+}
+
 export function transcribeMedia(
   file?: File,
   fileId?: string,
-): Promise<{ transcript_id: string; segments: { start: number; end: number; text: string; speaker: string }[] }> {
+): Promise<{ job_id: string }> {
   const query = fileId ? `?file_id=${encodeURIComponent(fileId)}` : "";
   if (file) {
     if (file.size > MAX_UPLOAD) {
@@ -318,19 +328,20 @@ export function transcribeMedia(
       if (!res.ok) {
         throw new ApiError(res.status, `API error ${res.status}: ${await res.text()}`);
       }
-      return res.json() as Promise<{
-        transcript_id: string;
-        segments: { start: number; end: number; text: string; speaker: string }[];
-      }>;
+      return res.json() as Promise<{ job_id: string }>;
     })();
   }
   if (!fileId) {
     throw new ApiError(400, "Provide a file or a workspace file_id");
   }
-  return request<{ transcript_id: string; segments: { start: number; end: number; text: string; speaker: string }[] }>(
-    `/api/media/transcribe${query}`,
-    { method: "POST", body: "{}" },
-  );
+  return request<{ job_id: string }>(`/api/media/transcribe${query}`, {
+    method: "POST",
+    body: "{}",
+  });
+}
+
+export function getSttJob(jobId: string): Promise<SttJobResponse> {
+  return request<SttJobResponse>(`/api/media/jobs/${jobId}`);
 }
 
 export function summarizeTranscript(
