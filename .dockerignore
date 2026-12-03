@@ -1,0 +1,13 @@
+node_modules
+.next*
+.agents
+.git
+.env*
+!.env.example
+*.db
+__pycache__
+shots
+docs
+.lead
+backend
+*.tsbuildinfo

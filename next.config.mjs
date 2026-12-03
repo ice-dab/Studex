@@ -5,7 +5,6 @@ const apiOrigin = (() => {
 const connectSrc = [
   "'self'",
   apiOrigin,
-  "https://studex-backend-ke9e.onrender.com",
   "http://localhost:8210",
   "http://localhost:8000",
   "http://127.0.0.1:8210",
@@ -34,6 +33,7 @@ const securityHeaders = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  output: "standalone", // image Docker: .next/standalone
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
