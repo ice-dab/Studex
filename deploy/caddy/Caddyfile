@@ -1,0 +1,4 @@
+# Caddy hanya untuk TLS. API_DOMAIN dari env (lihat deploy/README.md).
+{$API_DOMAIN} {
+	reverse_proxy 127.0.0.1:8000
+}

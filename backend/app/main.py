@@ -225,6 +225,12 @@ def _profile_of(db: OrmSession, user: User) -> ProfileRow:
 
 # ---- Wave 1 routes (retained) ----
 
+@app.get("/health")
+def health_root() -> dict:
+    """Liveness untuk deploy/update.sh (tanpa auth, tanpa DB)."""
+    return {"status": "ok"}
+
+
 @app.get("/api/health")
 def health() -> HealthResponse:
     return HealthResponse(status="ok")

@@ -1,0 +1,7 @@
+[Unit]
+Description=Studex pull origin/production dan restart backend
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/opt/studex/deploy/update.sh
