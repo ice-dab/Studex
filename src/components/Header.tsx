@@ -28,7 +28,7 @@ export function Header() {
   return (
     <header className="flex min-h-[56px] items-center justify-between border-b border-ink/10 bg-white px-4 py-2 sm:px-6">
       <Link href="/" className="flex min-h-[44px] items-center font-serif text-lg font-bold text-ink">
-        Studex
+        Situdex
       </Link>
       <nav className="flex items-center gap-2 sm:gap-4" aria-label="Main">
         {!authed ? (

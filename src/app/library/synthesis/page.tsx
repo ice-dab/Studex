@@ -164,7 +164,7 @@ export default function SynthesisPage() {
     try {
       const r = await postLibraryExport(Array.from(selected), style as "apa7");
       const text = r.references.join(style === "bibtex" || style === "ris" ? "\n\n" : "\n");
-      downloadBlob(text, `studex-citations-${style}.${STYLE_EXT[style] ?? "txt"}`);
+      downloadBlob(text, `situdex-citations-${style}.${STYLE_EXT[style] ?? "txt"}`);
       setNotice(fmt(t("w14.f7.exported"), { n: r.references.length }));
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {

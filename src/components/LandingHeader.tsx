@@ -32,14 +32,14 @@ export function LangToggle({ compact = false }: { compact?: boolean }) {
 
 export function Logo({ height = "h-9" }: { height?: string }) {
   return (
-      <Link href="/" className="flex min-h-[44px] items-center gap-2" aria-label="Studex — home">
+      <Link href="/" className="flex min-h-[44px] items-center gap-2" aria-label="Situdex — home">
       <span aria-hidden="true" className={`flex ${height} w-9 items-center justify-center rounded-lg bg-teal`}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
           <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
           <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
         </svg>
       </span>
-      <span className="font-sans text-[16px] font-semibold text-ink">Studex</span>
+      <span className="font-sans text-[16px] font-semibold text-ink">Situdex</span>
     </Link>
   );
 }

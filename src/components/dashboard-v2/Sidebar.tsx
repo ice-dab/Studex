@@ -133,7 +133,7 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
         <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-[6px] border border-[#1A1A18]">
           <span className="font-serif text-[16px] leading-none text-[#0E6F59]">S</span>
         </span>
-        <span className="font-serif text-[24px] leading-none tracking-[-0.01em] text-[#1A1A18]">Studex</span>
+        <span className="font-serif text-[24px] leading-none tracking-[-0.01em] text-[#1A1A18]">Situdex</span>
       </Link>
 
       <nav ref={navRef} aria-label="Main" className="relative min-h-0 flex-1 overflow-y-auto">

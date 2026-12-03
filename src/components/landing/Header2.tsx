@@ -26,7 +26,7 @@ export function Header2() {
   return (
     <header className="fixed inset-x-0 top-0 z-50 border-b border-line bg-[#FAFAF8]">
       <div className="mx-auto flex h-16 max-w-[1320px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-        <a href="#top" onClick={(e) => { e.preventDefault(); scrollToId("top"); }} className="flex min-h-[44px] items-center gap-2.5" aria-label="Studex — home">
+        <a href="#top" onClick={(e) => { e.preventDefault(); scrollToId("top"); }} className="flex min-h-[44px] items-center gap-2.5" aria-label="Situdex — home">
           <Logo />
         </a>
 
