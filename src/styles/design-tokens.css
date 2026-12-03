@@ -32,7 +32,7 @@
 .v2-h2 { font-family: var(--font-serif-v2); font-weight: 400; font-size: 28px; line-height: 1.2; letter-spacing: -.01em; color: var(--ink); overflow-wrap: anywhere; }
 .v2-h3 { font-family: var(--font-serif-v2); font-weight: 400; font-size: 22px; line-height: 1.2; color: var(--ink); overflow-wrap: anywhere; }
 @media (min-width: 900px) { .v2-h1 { font-size: 48px; } }
-.v2-lead { font-size: 16px; line-height: 1.5; color: var(--ink-2); max-width: 560px; }
+.v2-lead { font-size: 16px; line-height: 1.5; color: var(--ink-2); max-width: 560px; overflow-wrap: anywhere; }
 .v2-meta { font-family: var(--font-mono-v2); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .v2-skeleton { background: var(--line-soft); animation: w9-pulse 1.4s ease-in-out infinite; border-radius: 4px; }
 @media (prefers-reduced-motion: reduce) { .v2-skeleton { animation: none; } }
@@ -93,6 +93,8 @@ a.v2-card:hover { border-color: var(--ink); }
 .v2-chip:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 textarea.v2-input { min-height: 160px; resize: vertical; line-height: 1.6; }
 .v2-marker { display: inline-block; margin: 0 2px; padding: 0 5px; border: 1px solid var(--ok-border); border-radius: 4px; background: var(--ok-bg); color: var(--ok-fg); font-family: var(--font-mono-v2); font-size: 12px; font-weight: 500; text-decoration: none; }
+a.v2-marker { position: relative; }
+a.v2-marker::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 a.v2-marker:hover { text-decoration: underline; }
 a.v2-marker:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .v2-bar { background: var(--accent); border-radius: 2px 2px 0 0; }
@@ -100,5 +102,10 @@ a.v2-marker:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .v2-backlink:hover { text-decoration: underline; text-underline-offset: 2px; }
 .v2-backlink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .v2-mark { background: var(--warn-bg); color: var(--ink); border-radius: 3px; padding: 1px 4px; }
-.v2-body { font-size: 16px; line-height: 1.6; color: var(--ink-2); }
+.v2-body { font-size: 16px; line-height: 1.6; color: var(--ink-2); overflow-wrap: anywhere; }
 .v2-check { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+
+/* w12b: area sentuh >=44px tanpa mengubah visual (padding + margin negatif). */
+.v2-hit { display: flex; width: 44px; height: 44px; margin: -12px; flex: none; align-items: center; justify-content: center; cursor: pointer; }
+.v2-hit-sm { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+.v2-link-hit { display: inline-flex; min-height: 44px; align-items: center; }

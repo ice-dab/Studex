@@ -65,7 +65,7 @@ export default function TranscriberPage() {
           router.replace("/login");
           return;
         }
-        setUploadError(e instanceof Error ? e.message : x("tr.errTranscribe"));
+        setUploadError(e instanceof ApiError && e.status >= 500 ? x("tr.unavail") : e instanceof ApiError && e.status !== 413 && e.status !== 400 ? x("tr.errTranscribe") : e instanceof Error ? e.message : x("tr.errTranscribe"));
       } finally {
         setBusy(false);
       }
@@ -105,7 +105,7 @@ export default function TranscriberPage() {
         router.replace("/login");
         return;
       }
-      setAiError(e instanceof ApiError ? e.message : x("tr.errSummarize"));
+      setAiError(e instanceof ApiError && e.status >= 500 ? x("tr.unavail") : x("tr.errSummarize"));
     } finally {
       setAiBusy(false);
     }

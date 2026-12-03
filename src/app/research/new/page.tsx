@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLang } from "@/i18n";
 import { useT } from "@/i18n/w12b";
-import { ApiError, postResearchRun, postResearchStart } from "@/lib/api";
+import { ApiError, getHealth, postResearchRun, postResearchStart } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { ErrorBlock, PageHead, PageShell } from "@/components/v2/PageShell";
 
@@ -24,6 +24,11 @@ export default function NewResearchPage() {
   const [error, setError] = useState<string | null>(null);
   const [topicId, setTopicId] = useState<string | null>(null);
 
+  useEffect(() => {
+    getHealth().catch(() => setError(x("new.offline")));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const start = async (e: React.FormEvent) => {
     e.preventDefault();
     setPhase("starting");
@@ -39,6 +44,7 @@ export default function NewResearchPage() {
         return;
       }
       if (err instanceof ApiError && err.status === 400) setError(t("res.errProfile"));
+      else if (!(err instanceof ApiError)) setError(x("new.offline"));
       else setError(t("res.errGeneric"));
       setPhase("choose");
     }

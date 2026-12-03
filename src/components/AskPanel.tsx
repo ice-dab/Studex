@@ -5,6 +5,7 @@
 // Citation UI adapted from src/app/tools/research/page.tsx (project_name added).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fmt, useLang } from "@/i18n";
+import { useT } from "@/i18n/w12b";
 import {
   askProject,
   askWorkspace,
@@ -27,6 +28,7 @@ export function AskPanel({
   ariaTitleId: string;
 }) {
   const { t } = useLang();
+  const { t: x } = useT();
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -180,7 +182,7 @@ export function AskPanel({
                   tabIndex={-1}
                   role="region"
                   aria-live="polite"
-                  aria-label={`Citation ${activeCitation + 1}`}
+                  aria-label={`${x("ask.cite")} ${activeCitation + 1}`}
                   className="v2-card p-4"
                 >
                   <p className="v2-eyebrow">
@@ -253,11 +255,12 @@ function SessionList({
   openSession: WsSessionDetail | null;
 }) {
   const { t } = useLang();
+  const { t: x } = useT();
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <h3 className="v2-eyebrow">{t("workspace.history")}</h3>
-        <button className="text-sm text-[var(--accent)] hover:underline" onClick={loadSessions}>
+        <button className="v2-hit-sm text-sm text-[var(--accent)] hover:underline" onClick={loadSessions} aria-label={x("ask.refresh")}>
           ↻
         </button>
       </div>

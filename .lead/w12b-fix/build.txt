@@ -1,0 +1,57 @@
+  ▲ Next.js 14.2.35
+  - Environments: .env.local
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully
+   Linting and checking validity of types ...
+
+./src/components/dashboard-v2/Sidebar.tsx
+104:6  Warning: React Hook useLayoutEffect has a missing dependency: 'dotY'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+info  - Need to disable some ESLint rules? Learn more here: https://nextjs.org/docs/basic-features/eslint#disabling-rules
+   Collecting page data ...
+   Generating static pages (0/22) ...
+   Generating static pages (5/22) 
+   Generating static pages (10/22) 
+   Generating static pages (16/22) 
+ ✓ Generating static pages (22/22)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                              Size     First Load JS
+┌ ○ /                                    139 B           118 kB
+├ ○ /_not-found                          873 B          88.2 kB
+├ ○ /dashboard                           2.87 kB         128 kB
+├ ○ /dashboard2                          146 B          87.5 kB
+├ ƒ /drafts/[id]                         2.18 kB         112 kB
+├ ○ /history                             3.74 kB         116 kB
+├ ○ /landing                             139 B           118 kB
+├ ○ /library                             4.45 kB         117 kB
+├ ○ /library/synthesis                   5.29 kB         117 kB
+├ ○ /login                               146 B          87.5 kB
+├ ○ /onboarding                          3.61 kB         107 kB
+├ ƒ /research/[id]                       7.75 kB         126 kB
+├ ƒ /research/[id]/draft                 2.53 kB         121 kB
+├ ○ /research/advisor                    4.04 kB         116 kB
+├ ○ /research/new                        1.48 kB         111 kB
+├ ○ /rubric                              1.06 kB        88.4 kB
+├ ○ /search                              31.1 kB         143 kB
+├ ƒ /search/[id]                         2.88 kB         115 kB
+├ ○ /settings                            3.31 kB         107 kB
+├ ○ /signup                              146 B          87.5 kB
+├ ○ /tools/pdf                           2.76 kB         112 kB
+├ ○ /tools/research                      2.99 kB         113 kB
+├ ○ /transcriber                         2.37 kB         121 kB
+├ ○ /workspace                           4.18 kB         116 kB
+├ ƒ /workspace/[id]                      3.98 kB         125 kB
+└ ƒ /workspace/[id]/project/[pid]        3.44 kB         125 kB
++ First Load JS shared by all            87.3 kB
+  ├ chunks/117-9b763f70f7141884.js       31.7 kB
+  ├ chunks/fd9d1056-71fef5521bc18aa9.js  53.6 kB
+  └ other shared chunks (total)          1.96 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+exit=0

@@ -158,7 +158,7 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
                   aria-expanded={researchOpen}
                   aria-current={triggerActive ? "true" : undefined}
                   onClick={() => setResearchOpen((o) => !o)}
-                  className={`mt-2 flex w-full cursor-pointer items-center gap-2.5 rounded-[6px] border px-3 py-[9px] text-left text-[14px] transition-colors duration-[120ms] focus-visible:w9-focus ${
+                  className={`mt-2 flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-[6px] border px-3 py-[9px] text-left text-[14px] transition-colors duration-[120ms] focus-visible:w9-focus ${
                     triggerActive
                       ? "border-[#DCDAD0] bg-[#FFFFFF] font-semibold text-[#1A1A18]"
                       : "border border-transparent text-[#3F3E38] hover:bg-[#ECEBE4]"
@@ -181,7 +181,7 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
                       const inner = (
                         <span
                           data-nav-key={opt.key}
-                          className={`block rounded-[6px] border border-transparent px-3 pb-[7px] pl-10 pt-[7px] text-[13.5px] leading-[1.2] transition-colors duration-[120ms] ${
+                          className={`flex min-h-[44px] items-center rounded-[6px] border border-transparent px-3 pb-[7px] pl-10 pt-[7px] text-[13.5px] leading-[1.2] transition-colors duration-[120ms] ${
                             active ? "bg-[#ECEBE4] font-medium text-[#0E6F59]" : "text-[#3F3E38] hover:bg-[#ECEBE4] hover:text-[#0E6F59]"
                           }`}
                         >
@@ -201,7 +201,7 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
                               {inner}
                             </button>
                           ) : opt.href ? (
-                            <Link href={opt.href} aria-current={active ? "page" : undefined} className="focus-visible:w9-focus" onClick={onNavigate}>
+                            <Link href={opt.href} aria-current={active ? "page" : undefined} className="block focus-visible:w9-focus" onClick={onNavigate}>
                               {inner}
                             </Link>
                           ) : (
@@ -238,7 +238,7 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
                   data-nav-key={n.key}
                   aria-current={active ? "page" : undefined}
                   onClick={onNavigate}
-                  className={`mt-2 flex w-full items-center rounded-[6px] border px-3 py-[9px] text-[14px] transition-colors duration-[120ms] focus-visible:w9-focus ${
+                  className={`mt-2 flex min-h-[44px] w-full items-center rounded-[6px] border px-3 py-[9px] text-[14px] transition-colors duration-[120ms] focus-visible:w9-focus ${
                     active ? "border-[#DCDAD0] bg-[#FFFFFF] font-semibold text-[#1A1A18]" : "border border-transparent text-[#3F3E38] hover:bg-[#ECEBE4]"
                   }`}
                 >
@@ -250,7 +250,7 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
                   data-nav-key={n.key}
                   aria-current={active ? "true" : undefined}
                   onClick={() => { onView(n.key === "rubric" ? "rubric" : "dashboard"); onNavigate?.(); }}
-                  className={`mt-2 flex w-full cursor-pointer items-center rounded-[6px] border px-3 py-[9px] text-[14px] transition-colors duration-[120ms] focus-visible:w9-focus ${
+                  className={`mt-2 flex min-h-[44px] w-full cursor-pointer items-center rounded-[6px] border px-3 py-[9px] text-[14px] transition-colors duration-[120ms] focus-visible:w9-focus ${
                     active ? "border-[#DCDAD0] bg-[#FFFFFF] font-semibold text-[#1A1A18]" : "border border-transparent text-[#3F3E38] hover:bg-[#ECEBE4]"
                   }`}
                 >

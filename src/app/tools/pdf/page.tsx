@@ -281,7 +281,7 @@ export default function PdfConverterPage() {
       <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--line)] pt-5">
         <p className="v2-meta">
           {x("pdf.footer")}{" "}
-          <a href="/library" className="v2-link">
+          <a href="/library" className="v2-link v2-link-hit">
             {x("pdf.library")}
           </a>
           .

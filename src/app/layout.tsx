@@ -9,7 +9,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 const poppins = Poppins({ weight: ["400", "500", "600", "700"], subsets: ["latin"], variable: "--font-poppins", display: "swap" });
 const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
 // Auth redesign (design.md §5): Newsreader 400 headline/serif; fallback stack in CSS.
-const newsreader = Newsreader({ weight: ["400"], style: ["normal"], subsets: ["latin"], variable: "--font-newsreader", display: "swap" });
+const newsreader = Newsreader({ weight: ["400"], style: ["normal"], subsets: ["latin"], variable: "--font-newsreader", display: "swap", adjustFontFallback: false });
 
 export const metadata = { title: "Studex — Credibility you can see" };
 

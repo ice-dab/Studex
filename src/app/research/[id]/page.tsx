@@ -172,7 +172,13 @@ export default function TopicPage() {
               <h2 id="summary-heading" className="v2-h3">
                 {t("topic.summary")}
               </h2>
-              {summary ? (
+              {summary === null && summaryReason === null ? (
+                <div role="status" aria-busy="true" className="v2-card flex flex-col gap-2 p-5">
+                  <span className="v2-skeleton block h-[14px] w-[90%]" />
+                  <span className="v2-skeleton block h-[14px] w-[75%]" />
+                  <span className="sr-only">{t("common.loading")}</span>
+                </div>
+              ) : summary ? (
                 <div className="v2-card p-5 text-[16px] leading-[1.7]">{renderSummary(summary)}</div>
               ) : (
                 <p className="v2-empty v2-body p-5">{t("topic.summaryPending")}</p>

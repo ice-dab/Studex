@@ -290,7 +290,7 @@ export default function ResearchAssistantPage() {
       <footer className="border-t border-[var(--line)] pt-5">
         <p className="v2-meta">
           {x("ra.foot")}{" "}
-          <a href="/library" className="v2-link">
+          <a href="/library" className="v2-link v2-link-hit">
             {x("pdf.library")}
           </a>
           .

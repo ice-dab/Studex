@@ -7,6 +7,7 @@
 
 import { useState } from "react";
 import { ApiError } from "@/lib/api";
+import { useT } from "@/i18n/w12b";
 import {
   evaluateAdvisor,
   type AdvisorCriterion,
@@ -23,6 +24,7 @@ export function AdvisorPanel({
   onAuthError: (e: unknown) => boolean;
   ariaTitleId?: string;
 }) {
+  const { t } = useT();
   const [selectedId, setSelectedId] = useState<string>("");
   const [result, setResult] = useState<AdvisorResponse | null>(null);
   const [busy, setBusy] = useState(false);
@@ -38,7 +40,7 @@ export function AdvisorPanel({
     evaluateAdvisor(selectedId)
       .then(setResult)
       .catch((e) => {
-        if (!onAuthError(e)) setError("Advisor check failed. Please try again.");
+        if (!onAuthError(e)) setError(t("adv.err"));
       })
       .finally(() => setBusy(false));
   };
@@ -47,26 +49,25 @@ export function AdvisorPanel({
     <section aria-labelledby={ariaTitleId} className="flex flex-col gap-3">
       <div>
         <h2 id={ariaTitleId} className="v2-h3">
-          Proposal advisor
+          {t("adv.title")}
         </h2>
         <p className="v2-body">
-          Check a proposal document against a 6-criterion research structure checklist.
+          {t("adv.lead")}
         </p>
       </div>
 
       <p className="v2-ok px-4 py-3">
-        <strong>Rule-based checklist (English only).</strong> This evaluates document{" "}
-        <em>structure</em>, not the quality of your proposal.
+        <strong>{t("adv.note")}</strong> {t("adv.noteB")}
       </p>
 
       {eligible.length === 0 ? (
         <p className="v2-empty p-6 v2-body">
-          No checkable documents in this project yet. Upload a proposal (.pdf, .docx, .txt, .md or .pptx) to use the advisor.
+          {t("adv.none")}
         </p>
       ) : (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <label htmlFor="advisor-doc" className="sr-only">
-            Choose a proposal document
+            {t("adv.choose")}
           </label>
           <select
             id="advisor-doc"
@@ -74,7 +75,7 @@ export function AdvisorPanel({
             value={selectedId}
             onChange={(e) => setSelectedId(e.target.value)}
           >
-            <option value="">Choose a document…</option>
+            <option value="">{t("adv.chooseOpt")}</option>
             {eligible.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name} ({d.kind})
@@ -87,14 +88,14 @@ export function AdvisorPanel({
             disabled={!selectedId || busy}
             onClick={run}
           >
-            {busy ? "Checking…" : "Check proposal"}
+            {busy ? t("adv.checking") : t("adv.check")}
           </button>
         </div>
       )}
 
       {busy && (
         <p role="status" aria-busy="true" className="v2-body">
-          Running the checklist…
+          {t("adv.running")}
         </p>
       )}
 
@@ -112,13 +113,14 @@ export function AdvisorPanel({
 }
 
 function AdvisorResult({ result }: { result: AdvisorResponse }) {
+  const { t } = useT();
   const total = result.total_score;
   const of = result.criteria.length;
   return (
     <div className="flex flex-col gap-4">
-      <div className="v2-card flex flex-wrap items-baseline justify-between gap-2 p-4" role="group" aria-label="Advisor total score">
+      <div className="v2-card flex flex-wrap items-baseline justify-between gap-2 p-4" role="group" aria-label={t("adv.score")}>
         <span className="font-[family-name:var(--font-serif-v2)] text-[22px]">
-          {total} / {of} criteria met
+          {t("adv.met", { n: total, of })}
         </span>
         <span className="v2-meta uppercase">{result.mode}</span>
       </div>
@@ -130,17 +132,16 @@ function AdvisorResult({ result }: { result: AdvisorResponse }) {
         ))}
       </ul>
       <p className="v2-meta">
-        Checklist criteria and guidance are derived from the Leedy &amp; Ormrod undergraduate
-        research corpus (cited per criterion). This is a structure check, not a grade — a high
-        score does not mean the proposal is good.
+        {t("adv.foot")}
       </p>
     </div>
   );
 }
 
 function AdvisorCriterionCard({ c }: { c: AdvisorCriterion }) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
-  const badge = c.present ? "met" : "missing";
+  const badge = c.present ? t("adv.metTag") : t("adv.missTag");
   return (
     <div className="v2-card p-4">
       <div className="flex items-start justify-between gap-3">
@@ -160,37 +161,37 @@ function AdvisorCriterionCard({ c }: { c: AdvisorCriterion }) {
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
-          {open ? "Hide detail" : "Detail"}
+          {open ? t("adv.hide") : t("adv.detail")}
         </button>
       </div>
       {open && (
         <div className="mt-3 flex flex-col gap-3 border-t border-[var(--line-soft)] pt-3 text-sm">
           {c.quote ? (
             <div>
-              <h4 className="v2-eyebrow">Evidence in your document</h4>
+              <h4 className="v2-eyebrow">{t("adv.evidence")}</h4>
               <blockquote className="mt-1 rounded border border-[var(--line-soft)] bg-ink/5 px-3 py-2 text-sm leading-relaxed text-[var(--ink-2)]">
                 “{c.quote}”
                 {c.document_citation && (
                   <footer className="mt-1 v2-meta">
-                    — your document{c.document_citation.slide != null ? `, page ${c.document_citation.slide}` : ""}
+                    — {t("adv.yourDoc")}{c.document_citation.slide != null ? `, ${t("adv.page", { n: c.document_citation.slide })}` : ""}
                   </footer>
                 )}
               </blockquote>
             </div>
           ) : (
-            <p className="v2-body">No matching evidence found in your document.</p>
+            <p className="v2-body">{t("adv.noEvidence")}</p>
           )}
           <div>
-            <h4 className="v2-eyebrow">Guidance</h4>
+            <h4 className="v2-eyebrow">{t("adv.guidance")}</h4>
             <p className="mt-1 leading-relaxed text-[var(--ink-2)]">{c.guidance}</p>
           </div>
           {c.corpus_citations.length > 0 && (
             <div>
-              <h4 className="v2-eyebrow">Corpus citation</h4>
+              <h4 className="v2-eyebrow">{t("adv.corpus")}</h4>
               <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-5 v2-meta">
                 {c.corpus_citations.map((cc, j) => (
                   <li key={j}>
-                    {cc.source} · Slide {cc.slide}
+                    {cc.source} · {t("adv.slide")} {cc.slide}
                   </li>
                 ))}
               </ul>

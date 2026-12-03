@@ -1,0 +1,398 @@
+{
+ "overflow": {
+  "research-new@360": {
+   "doc": [
+    345,
+    360
+   ],
+   "main": [
+    345,
+    345
+   ],
+   "ok": true
+  },
+  "research-id@360": {
+   "doc": [
+    345,
+    360
+   ],
+   "main": [
+    345,
+    345
+   ],
+   "ok": true
+  },
+  "draft@360": {
+   "doc": [
+    345,
+    360
+   ],
+   "main": [
+    345,
+    345
+   ],
+   "ok": true
+  },
+  "drafts-id@360": {
+   "doc": [
+    345,
+    360
+   ],
+   "main": [
+    345,
+    345
+   ],
+   "ok": true
+  },
+  "transcriber@360": {
+   "doc": [
+    345,
+    360
+   ],
+   "main": [
+    345,
+    345
+   ],
+   "ok": true
+  },
+  "tools-pdf@360": {
+   "doc": [
+    345,
+    360
+   ],
+   "main": [
+    345,
+    345
+   ],
+   "ok": true
+  },
+  "tools-research@360": {
+   "doc": [
+    345,
+    360
+   ],
+   "main": [
+    345,
+    345
+   ],
+   "ok": true
+  },
+  "workspace-id@360": {
+   "doc": [
+    345,
+    360
+   ],
+   "main": [
+    345,
+    345
+   ],
+   "ok": true
+  },
+  "project@360": {
+   "doc": [
+    345,
+    360
+   ],
+   "main": [
+    345,
+    345
+   ],
+   "ok": true
+  },
+  "research-new@768": {
+   "doc": [
+    753,
+    768
+   ],
+   "main": [
+    753,
+    753
+   ],
+   "ok": true
+  },
+  "research-id@768": {
+   "doc": [
+    753,
+    768
+   ],
+   "main": [
+    753,
+    753
+   ],
+   "ok": true
+  },
+  "draft@768": {
+   "doc": [
+    753,
+    768
+   ],
+   "main": [
+    753,
+    753
+   ],
+   "ok": true
+  },
+  "drafts-id@768": {
+   "doc": [
+    753,
+    768
+   ],
+   "main": [
+    753,
+    753
+   ],
+   "ok": true
+  },
+  "transcriber@768": {
+   "doc": [
+    753,
+    768
+   ],
+   "main": [
+    753,
+    753
+   ],
+   "ok": true
+  },
+  "tools-pdf@768": {
+   "doc": [
+    753,
+    768
+   ],
+   "main": [
+    753,
+    753
+   ],
+   "ok": true
+  },
+  "tools-research@768": {
+   "doc": [
+    753,
+    768
+   ],
+   "main": [
+    753,
+    753
+   ],
+   "ok": true
+  },
+  "workspace-id@768": {
+   "doc": [
+    753,
+    768
+   ],
+   "main": [
+    753,
+    753
+   ],
+   "ok": true
+  },
+  "project@768": {
+   "doc": [
+    753,
+    768
+   ],
+   "main": [
+    753,
+    753
+   ],
+   "ok": true
+  },
+  "research-new@1280": {
+   "doc": [
+    1265,
+    1280
+   ],
+   "main": [
+    1017,
+    1017
+   ],
+   "ok": true
+  },
+  "research-id@1280": {
+   "doc": [
+    1265,
+    1280
+   ],
+   "main": [
+    1017,
+    1017
+   ],
+   "ok": true
+  },
+  "draft@1280": {
+   "doc": [
+    1265,
+    1280
+   ],
+   "main": [
+    1017,
+    1017
+   ],
+   "ok": true
+  },
+  "drafts-id@1280": {
+   "doc": [
+    1265,
+    1280
+   ],
+   "main": [
+    1017,
+    1017
+   ],
+   "ok": true
+  },
+  "transcriber@1280": {
+   "doc": [
+    1265,
+    1280
+   ],
+   "main": [
+    1017,
+    1017
+   ],
+   "ok": true
+  },
+  "tools-pdf@1280": {
+   "doc": [
+    1265,
+    1280
+   ],
+   "main": [
+    1017,
+    1017
+   ],
+   "ok": true
+  },
+  "tools-research@1280": {
+   "doc": [
+    1265,
+    1280
+   ],
+   "main": [
+    1017,
+    1017
+   ],
+   "ok": true
+  },
+  "workspace-id@1280": {
+   "doc": [
+    1265,
+    1280
+   ],
+   "main": [
+    1017,
+    1017
+   ],
+   "ok": true
+  },
+  "project@1280": {
+   "doc": [
+    1265,
+    1280
+   ],
+   "main": [
+    1017,
+    1017
+   ],
+   "ok": true
+  }
+ },
+ "small": {
+  "research-new": [],
+  "research-id": [],
+  "draft": [],
+  "drafts-id": [],
+  "transcriber": [],
+  "tools-pdf": [],
+  "tools-research": [],
+  "workspace-id": [],
+  "project": [],
+  "research-new@1280": [],
+  "research-id@1280": [],
+  "draft@1280": [],
+  "drafts-id@1280": [],
+  "transcriber@1280": [],
+  "tools-pdf@1280": [],
+  "tools-research@1280": [],
+  "workspace-id@1280": [],
+  "project@1280": [],
+  "drawer@360": []
+ },
+ "console": {
+  "research-new@360": [],
+  "research-id@360": [],
+  "draft@360": [],
+  "drafts-id@360": [],
+  "transcriber@360": [],
+  "tools-pdf@360": [],
+  "tools-research@360": [],
+  "workspace-id@360": [],
+  "project@360": [],
+  "research-new@768": [],
+  "research-id@768": [],
+  "draft@768": [],
+  "drafts-id@768": [],
+  "transcriber@768": [],
+  "tools-pdf@768": [],
+  "tools-research@768": [],
+  "workspace-id@768": [],
+  "project@768": [],
+  "research-new@1280": [],
+  "research-id@1280": [],
+  "draft@1280": [],
+  "drafts-id@1280": [],
+  "transcriber@1280": [],
+  "tools-pdf@1280": [],
+  "tools-research@1280": [],
+  "workspace-id@1280": [],
+  "project@1280": []
+ },
+ "i18n": {
+  "en_pre": "Proposal advisor\n\nCheck a proposal document against a 6-criterion research structure checklist.\n\nRule-based checklist (English only). This evaluates document structure, not the quality of your proposal.\n\nChoose a proposal document\nChoose a document…\nML Tutoring Study (txt)\nCheck proposal",
+  "en": "Proposal advisor\n\nCheck a proposal document against a 6-criterion research structure checklist.\n\nRule-based checklist (English only). This evaluates document structure, not the quality of your proposal.\n\nChoose a proposal document\nChoose a document…\nML Tutoring Study (txt)\nCheck proposal\n0 / 6 criteria met\nRULE-BASED ADVISOR\nResearch problem clear & feasible (CH02)\nmissing\nHide detail\nEVIDENCE IN YOUR DOCUMENT\n“The objective of this study was to evaluate tutoring. We conducted a survey of 120 participants. Results showed improvement.”\nGUIDANCE\n\nState the problem explicitly; say why it matters and for whom (CH02 Sl.5: the answer should make a difference).\n\nCORPUS CITATION\nCH02_PPT The Problem The Heart of the Research Process · Slide 5\nRQ / hypothesis measurable (CH12)\nmissing\nDetail\nLiterature review relevant (CH03)\nmissing\nDetail\nMethodology fits quant/qual/mixed/experimental (CH06-CH09)\nmissing\nDetail\nData analysis matches design (CH10)\nmissing\nDetail\nReport structure complete (CH11)\nmissing\nDetail\n\nChecklist criteria and guidance are derived from the Leedy & Ormrod undergraduate research corpus (cited per criterion). This is a structure check, not a grade — a high score does not mean the proposal is good.",
+  "en_aria": [
+   "Advisor total score",
+   "Refresh history"
+  ],
+  "ms_pre": "Penasihat cadangan\n\nSemak dokumen cadangan terhadap senarai semak struktur penyelidikan 6 kriteria.\n\nSenarai semak berasaskan peraturan (Bahasa Inggeris sahaja). Ini menilai struktur dokumen, bukan kualiti cadangan anda.\n\nPilih dokumen cadangan\nPilih dokumen…\nML Tutoring Study (txt)\nSemak cadangan",
+  "ms": "Penasihat cadangan\n\nSemak dokumen cadangan terhadap senarai semak struktur penyelidikan 6 kriteria.\n\nSenarai semak berasaskan peraturan (Bahasa Inggeris sahaja). Ini menilai struktur dokumen, bukan kualiti cadangan anda.\n\nPilih dokumen cadangan\nPilih dokumen…\nML Tutoring Study (txt)\nSemak cadangan\n0 / 6 kriteria dipenuhi\nRULE-BASED ADVISOR\nResearch problem clear & feasible (CH02)\ntiada\nSembunyi butiran\nBUKTI DALAM DOKUMEN ANDA\n“The objective of this study was to evaluate tutoring. We conducted a survey of 120 participants. Results showed improvement.”\nPANDUAN\n\nState the problem explicitly; say why it matters and for whom (CH02 Sl.5: the answer should make a difference).\n\nPETIKAN KORPUS\nCH02_PPT The Problem The Heart of the Research Process · Slaid 5\nRQ / hypothesis measurable (CH12)\ntiada\nButiran\nLiterature review relevant (CH03)\ntiada\nButiran\nMethodology fits quant/qual/mixed/experimental (CH06-CH09)\ntiada\nButiran\nData analysis matches design (CH10)\ntiada\nButiran\nReport structure complete (CH11)\ntiada\nButiran\n\nKriteria dan panduan senarai semak diperoleh daripada korpus penyelidikan prasiswazah Leedy & Ormrod (dipetik bagi setiap kriteria). Ini semakan struktur, bukan gred — skor tinggi tidak bermakna cadangan itu baik.",
+  "ms_aria": [
+   "Jumlah skor penasihat",
+   "Muat semula sejarah"
+  ]
+ },
+ "states": {
+  "dot_sticky": {
+   "dot": true,
+   "asideTop": 0,
+   "asideH": 700,
+   "vh": 700
+  },
+  "research-id_loading_early": {
+   "busy": 1,
+   "skel": 8,
+   "flash": false
+  },
+  "research-id_after_topic": {
+   "busy": 1,
+   "flash": false
+  },
+  "draft_loading_early": {
+   "busy": 1,
+   "skel": 8,
+   "flash": false
+  },
+  "drafts-id_loading_early": {
+   "busy": 1,
+   "skel": 8,
+   "flash": false
+  },
+  "new_offline": [
+   "Cannot reach the server. Check your connection and try again."
+  ],
+  "transcriber503": [
+   "Transcription service is unavailable right now. Please try again later."
+  ]
+ }
+}

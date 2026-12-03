@@ -129,6 +129,8 @@ const D: Record<"en" | "ms", Record<string, string>> = {
     "ask.cite": "Citation",
     "ask.page": "page",
     "ask.refresh": "Refresh history",
+    "tr.unavail": "Transcription service is unavailable right now. Please try again later.",
+    "new.offline": "Cannot reach the server. Check your connection and try again.",
   },
   ms: {
     "eyebrow.draft": "Penyelidikan · Draf",
@@ -255,6 +257,8 @@ const D: Record<"en" | "ms", Record<string, string>> = {
     "ask.cite": "Petikan",
     "ask.page": "halaman",
     "ask.refresh": "Muat semula sejarah",
+    "tr.unavail": "Perkhidmatan transkripsi tidak tersedia sekarang. Sila cuba lagi nanti.",
+    "new.offline": "Tidak dapat menghubungi pelayan. Semak sambungan anda dan cuba lagi.",
   },
 };
 

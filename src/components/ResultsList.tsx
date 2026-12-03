@@ -222,13 +222,13 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
           </select>
         </label>
         <div className="flex flex-col justify-end gap-2 text-sm">
-          <label className="flex min-h-[40px] items-center gap-2">
+          <label className="flex min-h-[44px] items-center gap-2">
             <input type="checkbox" checked={filters.openAccess} onChange={(e) => setF({ openAccess: e.target.checked })} />
             {t("res.openAccess")}
           </label>
         </div>
         <div className="flex flex-col justify-end gap-2 text-sm">
-          <label className="flex min-h-[40px] items-center gap-2">
+          <label className="flex min-h-[44px] items-center gap-2">
             <input type="checkbox" checked={filters.showRetracted} onChange={(e) => setF({ showRetracted: e.target.checked })} />
             {fmt(t("res.showRetracted"), { n: hiddenCount })}
           </label>
@@ -249,7 +249,7 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
       </div>
 
       <div className="v2-card flex flex-wrap items-center gap-3 px-4 py-2 text-[14px]">
-        <label className="flex min-h-[40px] items-center gap-2">
+        <label className="flex min-h-[44px] items-center gap-2">
           <input
             type="checkbox"
             checked={allOnPage}
@@ -329,8 +329,8 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
             return (
               <li key={j.id} id={`journal-${j.id}`}
                 className={`v2-card flex gap-3 p-5 ${retracted ? "!border-[var(--bad-border)]" : ""}`}>
-                <input type="checkbox" className="v2-check mt-1" checked={selected.has(j.id)}
-                  onChange={() => toggle(j.id)} aria-label={fmt(t("res.select"), { title: j.title })} />
+                <span className="v2-hit mt-0"><input type="checkbox" className="v2-check" checked={selected.has(j.id)}
+                  onChange={() => toggle(j.id)} aria-label={fmt(t("res.select"), { title: j.title })} /></span>
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <h3 className={`min-w-0 break-words font-[family-name:var(--font-serif-v2)] text-[20px] font-normal leading-[1.25] ${retracted ? "line-through decoration-[var(--bad-fg)]" : ""}`}>

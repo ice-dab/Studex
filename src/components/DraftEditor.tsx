@@ -204,7 +204,7 @@ export function DraftEditor({ draft, journals }: { draft: Draft; journals: Topic
           {citations.map((jid, i) => {
             const j = journals.find((x) => x.id === jid);
             return (
-              <li key={jid} id={`journal-${jid}`} className="v2-card scroll-mt-24 p-4 target:border-[var(--accent)]">
+              <li key={jid} id={`journal-${jid}`} className="v2-card min-w-0 scroll-mt-24 p-4 [overflow-wrap:anywhere] target:border-[var(--accent)]">
                 <span className="v2-marker mr-2">
                   [{i + 1}]
                 </span>
