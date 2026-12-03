@@ -10,6 +10,8 @@ import math
 import os
 import re
 import threading
+import time
+from collections import defaultdict, deque
 from typing import Any
 from urllib.parse import urlparse
 
@@ -239,9 +241,45 @@ def export(format: str = "md", user: User = Depends(current_user)) -> ExportResp
         db.close()
 
 
+# ---- SA-03: in-memory rate limit for login/signup ----
+# ponytail: ceiling = per-process memory (resets on restart, not shared across
+# instances/workers). Upgrade to Redis (INCR+EXPIRE) when running multi-instance.
+RATE_LIMIT_MAX = 10
+RATE_LIMIT_WINDOW = 60.0
+_hits: dict[tuple[str, str], deque] = defaultdict(deque)
+_hits_lock = threading.Lock()
+
+
+def _client_ip(request: Request) -> str:
+    # TRUSTED_PROXY_HOPS = proxies that append to X-Forwarded-For in front of us.
+    # Take the Nth entry from the right; leftmost entries are client-spoofable.
+    xff = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+    hops = max(1, int(os.environ.get("TRUSTED_PROXY_HOPS") or 1))
+    if xff:
+        return xff[max(0, len(xff) - hops)]
+    return request.client.host if request.client else "unknown"
+
+
+def auth_rate_limit(request: Request) -> None:
+    now = time.monotonic()
+    key = (_client_ip(request), request.url.path)
+    with _hits_lock:
+        if len(_hits) > 10_000:  # bound memory under IP churn
+            for k in [k for k, q in _hits.items() if not q or now - q[-1] >= RATE_LIMIT_WINDOW]:
+                del _hits[k]
+        q = _hits[key]
+        while q and now - q[0] >= RATE_LIMIT_WINDOW:
+            q.popleft()
+        if len(q) >= RATE_LIMIT_MAX:
+            wait = max(1, math.ceil(RATE_LIMIT_WINDOW - (now - q[0])))
+            raise HTTPException(status_code=429, detail="Too many requests",
+                                headers={"Retry-After": str(wait)})
+        q.append(now)
+
+
 # ---- F06: auth + profile ----
 
-@app.post("/api/auth/signup", status_code=201)
+@app.post("/api/auth/signup", status_code=201, dependencies=[Depends(auth_rate_limit)])
 def signup(req: SignupRequest) -> AuthResponse:
     if "@" not in req.email:
         raise HTTPException(status_code=422, detail="Invalid email")
@@ -256,7 +294,7 @@ def signup(req: SignupRequest) -> AuthResponse:
         db.close()
 
 
-@app.post("/api/auth/login")
+@app.post("/api/auth/login", dependencies=[Depends(auth_rate_limit)])
 def login(req: LoginRequest) -> AuthResponse:
     db = SessionLocal()
     try:
