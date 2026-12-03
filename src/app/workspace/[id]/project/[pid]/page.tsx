@@ -7,6 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fmt, useLang } from "@/i18n";
 import { ApiError } from "@/lib/api";
+import { ACCEPTED_EXTS } from "@/lib/accepted";
 import { clearSession } from "@/lib/auth";
 import { useT } from "@/i18n/w12b";
 import { ErrorBlock, PageShell, SkeletonRows } from "@/components/v2/PageShell";
@@ -31,9 +32,8 @@ function errKey(kind: "not_found" | "forbidden" | "server" | "offline"): string 
   }
 }
 
-const ACCEPTED_EXTS = ["pdf", "md", "txt", "docx", "pptx"] as const;
+// BUG5: single source — src/lib/accepted.ts (imported above).
 const MAX_MB = 25;
-
 function validateFile(name: string, sizeBytes: number): string | null {
   const i = name.lastIndexOf(".");
   const ext = i > 0 ? name.slice(i + 1).toLowerCase() : "";

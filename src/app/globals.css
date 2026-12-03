@@ -663,6 +663,14 @@
   padding: 0;
 }
 
+/* BUG1: 100vw includes the vertical scrollbar width, so a long landing page
+   overflowed ~15px -> horizontal scrollbar. Clip it at the root: the shell
+   stays full-bleed, the sub-scrollbar-width overshoot is trimmed, and
+   scrollWidth never exceeds the viewport. */
+html:has(.l2-shell) {
+  overflow-x: clip;
+}
+
 @media (max-width: 767px) {
   .l2-shell {
     margin: -1.5rem -1rem -1.5rem;
