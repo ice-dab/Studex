@@ -30,6 +30,7 @@ from .db import (
     _utcnow,
 )
 from .deps import current_user
+from .general_ask import ask_general
 from .research_assistant import ask_question, doc_chunks
 from .workspace import owned_file, save_file_handle, validate_ext
 
@@ -779,8 +780,6 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
     if wid is None:
         raise HTTPException(status_code=404, detail="Session not found")
     docs = _scope_docs(db, wid, pid)
-    if not docs:
-        raise HTTPException(status_code=400, detail="No documents in scope")
 
     all_chunks = []
     provenance: dict[int, tuple] = {}
@@ -796,7 +795,15 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
         seg_offset += len(chunks)
         all_chunks.extend(chunks)
     if not all_chunks:
-        raise HTTPException(status_code=400, detail="No documents in scope")
+        # BUG 2 (TASK-2026-12-03-BUGSITUDEX): 0 dokumen bukan error —
+        # jawab umum via ILMU/llm tanpa konteks dokumen, jangan 400.
+        result = ask_general(req.question)
+        citations: list = []
+        db.add(AskResult(session_id=sess.id, question=req.question, answer=result["answer"],
+                         mode=result["mode"], citations=citations))
+        db.commit()
+        return {"session_id": sess.id, "answer": result["answer"], "mode": result["mode"],
+                "citations": citations}
 
     result = ask_question(req.question, all_chunks)
     citations = _citations_with_provenance(result["citations"], provenance)
