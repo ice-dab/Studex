@@ -69,9 +69,10 @@ def upload(client, h, data: bytes, name: str) -> str:
 
 
 def make_ws(client, h) -> str:
-    r = client.get("/api/workspaces", headers=h)
-    assert r.status_code == 200, r.text
-    return r.json()["workspaces"][0]["id"]
+    # W20: auto-create dihapus — buat eksplisit.
+    r = client.post("/api/workspaces", json={"name": "My Workspace"}, headers=h)
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
 
 
 def make_proj(client, h, wid: str) -> str:

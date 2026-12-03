@@ -13,7 +13,8 @@ from fastapi.testclient import TestClient
 MOCK_PASSWORD = "password123"
 
 WS_KEYS = {"id", "name", "type", "project_count", "description",
-           "output_language", "citation_style", "created_at", "updated_at"}
+           "output_language", "citation_style", "level", "field_of_study",
+           "last_opened_at", "created_at", "updated_at"}
 
 
 @pytest.fixture()

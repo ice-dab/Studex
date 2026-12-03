@@ -67,9 +67,10 @@ def upload(client, h, data: bytes, name: str) -> str:
 
 
 def make_ws(client, h) -> str:
-    r = client.get("/api/workspaces", headers=h)
-    assert r.status_code == 200, r.text
-    return r.json()["workspaces"][0]["id"]
+    # W20: auto-create "My Workspace" dihapus — buat eksplisit lewat POST.
+    r = client.post("/api/workspaces", json={"name": "My Workspace"}, headers=h)
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
 
 
 def make_proj(client, h, wid: str, name: str = "Thesis") -> str:
@@ -78,19 +79,17 @@ def make_proj(client, h, wid: str, name: str = "Thesis") -> str:
     return r.json()["id"]
 
 
-# ---- W7-1: workspaces CRUD + auto-create ----
+# ---- W7-1: workspaces CRUD (W20: auto-create dihapus) ----
 
 
-def test_workspaces_autocreate_idempotent(client):
+def test_workspaces_no_autocreate_empty_list(client):
+    """W20: user baru -> list kosong, TIDAK ada row "My Workspace" dibuat."""
     h = signup(client)
     r1 = client.get("/api/workspaces", headers=h)
     assert r1.status_code == 200, r1.text
-    ws = r1.json()["workspaces"]
-    assert len(ws) == 1
-    assert ws[0]["name"] == "My Workspace"
-    assert ws[0]["project_count"] == 0
+    assert r1.json()["workspaces"] == []
     r2 = client.get("/api/workspaces", headers=h)
-    assert len(r2.json()["workspaces"]) == 1  # idempotent
+    assert r2.json()["workspaces"] == []  # tetap kosong (tidak ada side-effect)
 
 
 def test_workspace_create_and_rename(client):

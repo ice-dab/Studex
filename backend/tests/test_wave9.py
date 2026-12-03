@@ -12,7 +12,8 @@ from fastapi.testclient import TestClient
 MOCK_PASSWORD = "password123"
 
 WS_KEYS = {"id", "name", "type", "project_count", "description",
-           "output_language", "citation_style", "created_at", "updated_at"}
+           "output_language", "citation_style", "level", "field_of_study",
+           "last_opened_at", "created_at", "updated_at"}
 RP_KEYS = {"id", "workspace_id", "workspace_name", "name", "purpose", "status",
            "created_at", "updated_at", "last_opened_at"}
 
@@ -58,9 +59,10 @@ def signup(client, email: str, name: str = "W9 User") -> dict:
 
 
 def make_ws(client, h) -> str:
-    r = client.get("/api/workspaces", headers=h)
-    assert r.status_code == 200, r.text
-    return r.json()["workspaces"][0]["id"]
+    # W20: auto-create dihapus — buat eksplisit (nama sama, tetap teruji).
+    r = client.post("/api/workspaces", json={"name": "My Workspace"}, headers=h)
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
 
 
 def make_proj(client, h, wid: str, name: str) -> str:

@@ -66,9 +66,10 @@ def signup(client, email: str, name: str = "W10 User") -> dict:
 
 
 def make_proj(client, h) -> tuple[str, str]:
-    r = client.get("/api/workspaces", headers=h)
-    assert r.status_code == 200, r.text
-    wid = r.json()["workspaces"][0]["id"]
+    # W20: auto-create "My Workspace" dihapus -> buat workspace eksplisit
+    r = client.post("/api/workspaces", json={"name": "W10"}, headers=h)
+    assert r.status_code == 201, r.text
+    wid = r.json()["id"]
     r = client.post(f"/api/workspaces/{wid}/projects", json={"name": "Thesis"}, headers=h)
     assert r.status_code == 201, r.text
     return wid, r.json()["id"]
