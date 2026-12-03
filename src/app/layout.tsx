@@ -3,6 +3,7 @@ import "@/styles/design-tokens.css";
 import { Inter, Newsreader, Poppins, JetBrains_Mono } from "next/font/google";
 import { LangProvider } from "@/i18n";
 import { Header } from "@/components/Header";
+import { RootFrame } from "@/components/v2/AppChrome";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 const poppins = Poppins({ weight: ["400", "500", "600", "700"], subsets: ["latin"], variable: "--font-poppins", display: "swap" });
@@ -18,7 +19,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="bg-base font-sans text-ink antialiased">
         <LangProvider>
           <Header />
-          <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">{children}</main>
+          {/* w16: RootFrame — path app di-render dalam shell v2 (AppChrome),
+              sisanya tetap <main> lama (landing/login/onboarding/detail). */}
+          <RootFrame>{children}</RootFrame>
         </LangProvider>
       </body>
     </html>

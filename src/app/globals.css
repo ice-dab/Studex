@@ -35,16 +35,18 @@
 }
 
 @layer components {
-  /* dashboard-v2 shell: negate root layout main constraints, fill viewport edge-to-edge */
+  /* w16: shell dirender AppChrome langsung di bawah <body> (root layout), bukan
+     di dalam <main> ber-padding — trik margin-negatif/100vw dihapus.
+     100vw termasuk scrollbar vertikal: saat halaman panjang, clientWidth 15px
+     lebih kecil dari 100vw -> overflow kanan + shell tergeser kiri (x=-7.5).
+     Sekarang width:100% + gutter stabil agar sidebar tidak melompat antar
+     halaman ber-scroll/tidak. */
   .v2-shell {
-    margin: calc(-1 * (1.5rem + 0.5rem)) calc(50% - 50vw) -1.5rem;
-    width: 100vw;
+    width: 100%;
     padding: 0;
   }
-  @media (min-width: 640px) {
-    .v2-shell {
-      margin-top: calc(-1 * (1.5rem + 0.5rem));
-    }
+  html:has(.v2-shell) {
+    scrollbar-gutter: stable;
   }
   /* marquee loop honored; paused under prefers-reduced-motion */
   @media (prefers-reduced-motion: reduce) {

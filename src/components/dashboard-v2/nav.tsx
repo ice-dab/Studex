@@ -1,6 +1,8 @@
 /* Dashboard v2 nav — struktur sidebar per docs/DASHBOARD-SPEC.md §5.1/§5.2.
    5 item top: Dashboard, Research (dropdown 6 opsi), File converter, Rubric, Settings.
-   "PDF Studio" dihapus total; Rubric = coming-soon internal (pakai ComingSoon).
+   "PDF Studio" dihapus total.
+   w16v2: Rubric kini route nyata /rubric (placeholder) — sebelumnya href:null
+   yang memaksa router.push("/dashboard") dari halaman non-dashboard (bug 3).
    Route memakai href nyata yang sudah ada dari nav wave8.
    RUN_ID=213c3166-a8ed-4d02-98da-b91c5edc52a3 */
 
@@ -8,14 +10,14 @@ export interface NavItem {
   /** key i18n + identitas internal stabil */
   key: "dashboard" | "research" | "converter" | "rubric" | "settings";
   icon: string;
-  href: string | null; // null = internal view switch (Dashboard sendiri / coming-soon)
+  href: string | null; // null = internal view switch (Dashboard sendiri)
 }
 
 export const NAV: NavItem[] = [
   { key: "dashboard", icon: "grid", href: null },
   { key: "research", icon: "search", href: null }, // dropdown trigger, bukan link
   { key: "converter", icon: "fileText", href: "/tools/pdf" },
-  { key: "rubric", icon: "doc", href: null },
+  { key: "rubric", icon: "doc", href: "/rubric" },
   { key: "settings", icon: "gear", href: "/settings" },
 ];
 

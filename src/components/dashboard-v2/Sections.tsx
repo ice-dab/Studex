@@ -13,24 +13,16 @@ export function Welcome({ lang, firstName, loading }: { lang: Lang; firstName: s
   const name = firstName ?? "there";
   return (
     <section aria-labelledby="welcome-h">
-      {loading ? (
-        <div role="status" aria-busy="true" className="flex flex-col gap-3">
-          <span className="w9-skeleton block h-[11px] w-[220px]" />
-          <span className="w9-skeleton block h-[52px] w-[420px] max-w-full" />
-          <span className="w9-skeleton block h-[24px] w-[380px] max-w-full" />
-          <span className="sr-only">Loading</span>
-        </div>
-      ) : (
-        <>
-          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#5C5B53]">
-            {eyebrowDate(new Date(), lang)}
-          </p>
-          <h1 id="welcome-h" className="w9-h1 mt-2.5 mb-2 font-serif text-[36px] leading-[1.08] tracking-[-0.02em] text-[#1A1A18] min-[900px]:text-[48px]">
-            {pick(lang, COPY.welcome.title).replace("{name}", name)}
-          </h1>
-          <p className="max-w-[560px] text-[16px] leading-[1.5] text-[#3F3E38]">{pick(lang, COPY.welcome.lead)}</p>
-        </>
-      )}
+      {/* w16 bug 6: judul/eyebrow tampil LANGSUNG (skeleton hanya menggantikan
+          isi yang belum ada — nama + lead), dimensi baris sama dengan final. */}
+      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#5C5B53]">{eyebrowDate(new Date(), lang)}</p>
+      <h1 id="welcome-h" className="w9-h1 mt-2.5 mb-2 font-serif text-[36px] leading-[1.08] tracking-[-0.02em] text-[#1A1A18] min-[900px]:text-[48px]">
+        {loading ? <span className="v2-skeleton block h-[48px] w-[420px] max-w-full" /> : pick(lang, COPY.welcome.title).replace("{name}", name)}
+        {loading && <span className="sr-only">Loading</span>}
+      </h1>
+      <p className="max-w-[560px] text-[16px] leading-[1.5] text-[#3F3E38]">
+        {loading ? <span className="v2-skeleton block h-[24px] w-[380px] max-w-full" /> : pick(lang, COPY.welcome.lead)}
+      </p>
     </section>
   );
 }

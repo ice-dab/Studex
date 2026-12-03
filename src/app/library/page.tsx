@@ -7,7 +7,7 @@ import { fmt, useLang } from "@/i18n";
 import { ApiError, getFiles } from "@/lib/api";
 import type { WorkspaceFile } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
-import { ErrorBlock, PageHead, PageShell, SkeletonRows } from "@/components/v2/PageShell";
+import { ErrorBlock, PageHead, PageShell } from "@/components/v2/PageShell";
 import { PaperAiPanel } from "@/components/w14/PaperAiPanel";
 
 const KIND_ORDER: WorkspaceFile["kind"][] = ["pdf", "docx", "txt", "image", "media"];
@@ -89,7 +89,19 @@ export default function LibraryPage() {
         }
       />
 
-      {files === null && !error && <SkeletonRows n={3} label={t("lib.loading")} />}
+      {files === null && !error && (
+        /* w16 bug 6: skeleton dimensi sama dengan state final — user baru = 1
+           kartu empty (v2-empty p-6, h3 + hint + 2 tombol), bukan 3 baris list. */
+        <div role="status" aria-busy="true" className="v2-empty flex max-w-[720px] flex-col items-start gap-4 p-6">
+          <span className="v2-skeleton block h-[26px] w-[42%]" />
+          <span className="v2-skeleton block h-[22px] w-full max-w-[560px]" />
+          <div className="flex flex-wrap gap-2">
+            <span className="v2-skeleton block h-[44px] w-[150px]" />
+            <span className="v2-skeleton block h-[44px] w-[150px]" />
+          </div>
+          <span className="sr-only">{t("lib.loading")}</span>
+        </div>
+      )}
 
       {error && <ErrorBlock message={error} onRetry={load} retryLabel={t("v2.retry")} />}
 

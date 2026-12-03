@@ -74,15 +74,20 @@ export default function SettingsPage() {
       <PageHead eyebrow={t("v2.eyebrow.settings")} title={t("set.title")} />
 
       {loading && (
-        <div role="status" aria-busy="true" className="v2-card flex max-w-xl flex-col gap-4 p-5">
-          {Array.from({ length: 4 }, (_, i) => (
+        /* w16 bug 6: skeleton dimensi sama dengan form final — 6 field (label
+           11px + input 44px + gap 16px), h2 + tombol; bukan 4 baris yang lebih
+           pendek (halaman melompat saat data masuk). */
+        <form className="v2-card flex max-w-xl flex-col gap-4 p-5 min-[600px]:p-6" aria-hidden="true">
+          <h2 className="v2-h3">{t("set.profile")}</h2>
+          {Array.from({ length: 6 }, (_, i) => (
             <span key={i} className="flex flex-col gap-2">
               <span className="v2-skeleton block h-[11px] w-[120px]" />
               <span className="v2-skeleton block h-[44px] w-full" />
             </span>
           ))}
-          <span className="sr-only">{t("common.loading")}</span>
-        </div>
+          <span className="v2-skeleton block h-[44px] w-[104px]" />
+          <span className="sr-only" role="status">{t("common.loading")}</span>
+        </form>
       )}
 
       {error && !loading && (

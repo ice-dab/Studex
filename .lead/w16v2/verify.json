@@ -1,0 +1,305 @@
+{
+ "signup_reached_dashboard": true,
+ "static": {
+  "1280": {
+   "sw": 1265,
+   "cw": 1280,
+   "bodySw": 1265,
+   "sidebar": {
+    "x": 0,
+    "width": 248,
+    "height": 900
+   }
+  },
+  "1440": {
+   "sw": 1425,
+   "cw": 1440,
+   "bodySw": 1425,
+   "sidebar": {
+    "x": 0,
+    "width": 248,
+    "height": 900
+   }
+  },
+  "1596": {
+   "sw": 1581,
+   "cw": 1596,
+   "bodySw": 1581,
+   "sidebar": {
+    "x": 0,
+    "width": 248,
+    "height": 900
+   }
+  }
+ },
+ "research_new_overflow": {
+  "scrollWidth": 1581,
+  "clientWidth": 1596,
+  "hOverflow": false
+ },
+ "nav_ok": {
+  "literature": {
+   "url_ok": true,
+   "rubric_not_dashboard": true,
+   "dot_final_matches_item": true
+  },
+  "library": {
+   "url_ok": true,
+   "rubric_not_dashboard": true,
+   "dot_final_matches_item": true
+  },
+  "workspace": {
+   "url_ok": true,
+   "rubric_not_dashboard": true,
+   "dot_final_matches_item": true
+  },
+  "assistant": {
+   "url_ok": true,
+   "rubric_not_dashboard": true,
+   "dot_final_matches_item": true
+  },
+  "transcriber": {
+   "url_ok": true,
+   "rubric_not_dashboard": true,
+   "dot_final_matches_item": true
+  },
+  "history": {
+   "url_ok": true,
+   "rubric_not_dashboard": true,
+   "dot_final_matches_item": true
+  },
+  "converter": {
+   "url_ok": true,
+   "rubric_not_dashboard": true,
+   "dot_final_matches_item": true
+  },
+  "rubric": {
+   "url_ok": true,
+   "rubric_not_dashboard": true,
+   "dot_final_matches_item": true
+  },
+  "settings": {
+   "url_ok": true,
+   "rubric_not_dashboard": true,
+   "dot_final_matches_item": true
+  }
+ },
+ "dot_moves": {
+  "literature": {
+   "before": 97.5,
+   "final": 216.2,
+   "samples": [
+    97.5,
+    149.1,
+    205.4,
+    214.4,
+    215.9,
+    216.2,
+    216.2,
+    216.2,
+    216.2
+   ],
+   "moved": true,
+   "continuous": true,
+   "monotone": true
+  },
+  "library": {
+   "before": 216.2,
+   "final": 246.4,
+   "samples": [
+    216.2,
+    229.1,
+    242.3,
+    245.2,
+    246.1,
+    246.4,
+    246.4,
+    246.4,
+    246.4
+   ],
+   "moved": true,
+   "continuous": true,
+   "monotone": true
+  },
+  "workspace": {
+   "before": 246.4,
+   "final": 276.6,
+   "samples": [
+    246.4,
+    259.6,
+    270.7,
+    275.4,
+    276.3,
+    276.5,
+    276.6,
+    276.6,
+    276.6
+   ],
+   "moved": true,
+   "continuous": true,
+   "monotone": true
+  },
+  "assistant": {
+   "before": 276.6,
+   "final": 306.8,
+   "samples": [
+    276.6,
+    289.8,
+    302.7,
+    306.0,
+    306.7,
+    306.7,
+    306.8,
+    306.8,
+    306.8
+   ],
+   "moved": true,
+   "continuous": true,
+   "monotone": true
+  },
+  "transcriber": {
+   "before": 306.8,
+   "final": 336.9,
+   "samples": [
+    306.8,
+    320.0,
+    332.8,
+    335.8,
+    336.8,
+    336.9,
+    336.9,
+    336.9,
+    336.9
+   ],
+   "moved": true,
+   "continuous": true,
+   "monotone": true
+  },
+  "history": {
+   "before": 336.9,
+   "final": 367.1,
+   "samples": [
+    336.9,
+    350.2,
+    363.0,
+    366.4,
+    367.1,
+    367.1,
+    367.1,
+    367.1,
+    367.1
+   ],
+   "moved": true,
+   "continuous": true,
+   "monotone": true
+  },
+  "converter": {
+   "before": 367.1,
+   "final": 410.8,
+   "samples": [
+    367.1,
+    386.3,
+    405.0,
+    409.1,
+    410.6,
+    410.8,
+    410.8,
+    410.8,
+    410.8
+   ],
+   "moved": true,
+   "continuous": true,
+   "monotone": true
+  },
+  "rubric": {
+   "before": 410.8,
+   "final": 459.8,
+   "samples": [
+    410.8,
+    432.3,
+    453.3,
+    457.9,
+    459.6,
+    459.8,
+    459.8,
+    459.8,
+    459.8
+   ],
+   "moved": true,
+   "continuous": true,
+   "monotone": true
+  },
+  "settings": {
+   "before": 459.8,
+   "final": 508.8,
+   "samples": [
+    459.8,
+    481.3,
+    499.2,
+    506.9,
+    508.4,
+    508.8,
+    508.8,
+    508.8,
+    508.8
+   ],
+   "moved": true,
+   "continuous": true,
+   "monotone": true
+  }
+ },
+ "research_group_dot": {
+  "sub_y": 216.2,
+  "parent_y": 146.5,
+  "back_y": 216.2,
+  "moves_to_parent": true,
+  "returns_to_sub": true
+ },
+ "refresh_first_frame_dot_ok": {
+  "library": true,
+  "settings": true,
+  "rubric": true,
+  "reload_search": true
+ },
+ "rapid_click_end_on_last": true,
+ "account_card": {
+  "shots": [
+   "w16v2-acctcard-0-literature.png",
+   "w16v2-acctcard-1-history.png",
+   "w16v2-acctcard-2-dashboard.png",
+   "w16v2-acctcard-3-settings.png"
+  ],
+  "hashes_equal_after_first": true,
+  "first_vs_rest_equal": true
+ },
+ "scroll_stability": {
+  "doc_scroll_y": 0,
+  "sidebar_before": {
+   "x": 0,
+   "width": 248
+  },
+  "sidebar_after": {
+   "x": 0,
+   "width": 248
+  },
+  "stable": true,
+  "main_scrolls": true,
+  "window_scroll_stays_zero": true
+ },
+ "tablet": {
+  "hOverflow_1024": false,
+  "sidebar_visible_1024": true,
+  "drawer_button_visible": true,
+  "drawer_open_screenshot": "w16v2-tablet-899-drawer.png",
+  "drawer_nav_settings_ok": true,
+  "hOverflow_899": false
+ },
+ "mobile": {
+  "drawer_button_visible": true,
+  "drawer_open_screenshot": "w16v2-mobile-390-drawer.png",
+  "hOverflow_390": false,
+  "viewport_screenshot": "w16v2-mobile-390.png"
+ },
+ "console_errors": [],
+ "console_error_count": 0
+}

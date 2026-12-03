@@ -1,0 +1,32 @@
+├ ○ /history                             3.71 kB         116 kB
+├ ○ /landing                             138 B           118 kB
+├ ○ /library                             4.43 kB         117 kB
+├ ○ /library/synthesis                   5.27 kB         117 kB
+├ ○ /login                               138 B           107 kB
+├ ○ /onboarding                          3.6 kB          107 kB
+├ ƒ /research/[id]                       7.67 kB         126 kB
+├ ƒ /research/[id]/draft                 2.5 kB          121 kB
+├ ○ /research/advisor                    4.02 kB         116 kB
+├ ○ /research/new                        1.43 kB         111 kB
+├ ○ /rubric                              1.06 kB        88.4 kB
+├ ○ /search                              31.1 kB         143 kB
+├ ƒ /search/[id]                         2.86 kB         115 kB
+├ ○ /settings                            3.29 kB         107 kB
+├ ○ /signup                              138 B           107 kB
+├ ○ /tools/pdf                           2.75 kB         112 kB
+├ ○ /tools/research                      2.99 kB         112 kB
+├ ○ /transcriber                         2.33 kB         120 kB
+├ ○ /workspace                           4.17 kB         116 kB
+├ ƒ /workspace/[id]                      3.98 kB         125 kB
+└ ƒ /workspace/[id]/project/[pid]        3.73 kB         125 kB
++ First Load JS shared by all            87.3 kB
+  ├ chunks/291-f1096d745d217236.js       31.7 kB
+  ├ chunks/cff6ba5a-0da5bf3382b489da.js  53.6 kB
+  └ other shared chunks (total)          1.97 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+
+EXIT=0 (npx next build exit 0; salinan rsync /var/folders/x6/xbmgpp0n6p38t7rbcppsnpz40000gn/T//w16v2-build2-*)

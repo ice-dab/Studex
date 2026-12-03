@@ -3,9 +3,14 @@
 /* Sidebar v2 per spec §5.1/§5.2 + sliding dot indicator (permintaan khusus sir).
    - 248px, padding 24 16, border-right --line, tanpa fill.
    - Nav 5 item + Research dropdown (default open), dot aktif BERANIMASI BERPINDAH
-     (transform translateY 250ms ease) termasuk ke baris opsi dropdown aktif.
-   - Dot hidden sampai nav ready (layout selesai) — cegah dot nyasar saat mount.
-   - Account card pinned bottom (mt-auto): data user dari GET /api/dashboard. */
+     — w16v2 opsi B (tanpa library): SATU elemen dot absolute di container nav,
+     translateY 300ms cubic-bezier(0.22,1,0.36,1); posisi dari offsetTop item
+     aktif, re-ukur saat route berubah / grup Research buka-tutup / resize
+     (ResizeObserver). Dot ke baris induk Research saat grup tertutup dan item
+     aktif ada di dalamnya. Load pertama (mount/refresh) TANPA animasi.
+   - Sidebar dipasang AppChrome (layout bersama) — tidak unmount saat navigasi.
+   - Kolom: logo (fixed) + menu tengah overflow-y-auto + kartu akun pinned bawah
+     (flex h-full min-h-0; §5.1). Data user dari GET /api/dashboard. */
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -17,13 +22,9 @@ import type { DashUser } from "./shared";
 
 export type SidebarView = "dashboard" | "rubric";
 
-// posisi vertikal dot: center item aktif, diukur relatif container nav via
-// getBoundingClientRect (tahan layout-shift; offsetTop salah saat ada scroll
-// atau offsetParent berbeda antara drawer dan sidebar desktop).
+// dot 6px tinggi; posisi vertikal = center elemen aktif, via offsetTop.
 const DOT_H = 6;
-function dotCenterY(navEl: HTMLElement, itemEl: HTMLElement): number {
-  return itemEl.getBoundingClientRect().top - navEl.getBoundingClientRect().top + itemEl.offsetHeight / 2 - DOT_H / 2;
-}
+const DOT_TRANSITION = "transform 300ms cubic-bezier(0.22, 1, 0.36, 1)";
 
 function initialsOf(name: string | null): string {
   const src = (name ?? "").trim() || "?";
@@ -47,12 +48,19 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
   const pathname = usePathname();
   const navRef = useRef<HTMLElement | null>(null);
   const [dotY, setDotY] = useState<number | null>(null);
+  // true = dot boleh beranimasi (setelah posisi pertama terpasang TANPA animasi)
+  const [animate, setAnimate] = useState(false);
+  const initedRef = useRef(false);
 
-  // dropdown Research default open di dashboard (§5.2)
+  // dropdown Research default open di dashboard (§5.2); auto-buka saat route
+  // aktif di dalam grup (4a), status manual bertahan saat pindah antar sub-item.
   const [researchOpen, setResearchOpen] = useState(true);
-
-  // key aktif: dashboard/rubric internal, opsi dropdown via route, else nav item
   const activeResearch = researchKeyForPath(pathname ?? "");
+  useEffect(() => {
+    if (activeResearch) setResearchOpen(true);
+  }, [activeResearch]);
+
+  // key aktif: rubric internal, opsi dropdown via route, else nav item
   const activeNavKey: string | null | undefined =
     view === "rubric" ? "rubric"
         : activeResearch ? "research"
@@ -60,27 +68,39 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
             ? NAV.find((n) => n.key !== "research" && n.href && (pathname === n.href || pathname.startsWith(`${n.href}/`)))?.key ?? null
             : "dashboard";
 
-  // posisi dot = center elemen aktif relatif kolom nav; re-ukur saat resize
-  // (drawer/sidebar bisa hidden saat mount di breakpoint lain — rect 0)
+  // posisi dot = center elemen aktif relatif kolom nav (state React; transisi
+  // CSS berjalan saat transform berubah antar render). Klik cepat beruntun:
+  // element tidak remount, transition CSS selalu retarget dari posisi computed
+  // saat ini ke item aktif terakhir.
   const measureDot = useCallback(() => {
     if (activeNavKey === null || activeNavKey === undefined) { setDotY(null); return; }
     const container = navRef.current;
     if (!container) return;
+    // grup tertutup + item aktif di dalamnya -> dot ke baris induk Research
     let sel: string;
     if (activeResearch && activeNavKey === "research") {
-      sel = `[data-nav-key="${activeResearch}"]`;
-    } else if (activeNavKey === "rubric" || activeNavKey === "dashboard") {
-      sel = `[data-nav-key="${activeNavKey}"]`;
+      sel = researchOpen ? `[data-nav-key="${activeResearch}"]` : `[data-nav-key="research"]`;
     } else {
       sel = `[data-nav-key="${activeNavKey}"]`;
     }
     const el = container.querySelector(sel) as HTMLElement | null;
     if (!el) { setDotY(null); return; }
-    setDotY(dotCenterY(container, el));
-  }, [activeNavKey, activeResearch, view]);
+    // offsetTop TIDAK dipakai langsung: offsetParent tiap item = div.relative
+    // pembungkusnya (bukan nav) -> nilainya ~0. Posisi benar = jarak rect
+    // elemen ke rect nav + scroll menu (nav = container overflow-y-auto).
+    const navTop = container.getBoundingClientRect().top;
+    const elTop = el.getBoundingClientRect().top;
+    const y = elTop - navTop + container.scrollTop + el.offsetHeight / 2 - DOT_H / 2;
+    setDotY(y);
+  }, [activeNavKey, activeResearch, researchOpen]);
 
   useLayoutEffect(() => {
     measureDot();
+    // setelah posisi pertama terpasang render berikutnya boleh beranimasi
+    if (!initedRef.current && dotY !== null) {
+      initedRef.current = true;
+      setAnimate(true);
+    }
   }, [measureDot, researchOpen, lang]);
 
   const measureRef = useRef(measureDot);
@@ -88,9 +108,16 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
   useEffect(() => {
     const onResize = () => measureRef.current();
     window.addEventListener("resize", onResize);
-    // re-ukur saat font selesai load (dot bergeser pas)
+    // re-ukur saat font selesai load (dot bergeser pas) + saat layout sidebar berubah
     if ("fonts" in document) document.fonts.ready.then(() => measureRef.current());
-    return () => window.removeEventListener("resize", onResize);
+    const ro = typeof ResizeObserver !== "undefined" && navRef.current
+      ? new ResizeObserver(() => measureRef.current())
+      : null;
+    if (ro && navRef.current) ro.observe(navRef.current);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      ro?.disconnect();
+    };
   }, []);
 
   const first = (user?.name ?? "").trim().split(/\s+/)[0] || null;
@@ -98,21 +125,24 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Logo 28x28 + wordmark */}
-      <Link href="/dashboard" className="flex items-center gap-2.5 px-1 pb-5 focus-visible:w9-focus" onClick={(e) => { if (!inDrawer) { e.preventDefault(); onView("dashboard"); } onNavigate?.(); }}>
+      <Link href="/dashboard" className="flex shrink-0 items-center gap-2.5 px-1 pb-5 focus-visible:w9-focus" onClick={(e) => { if (!inDrawer) { e.preventDefault(); onView("dashboard"); } onNavigate?.(); }}>
         <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-[6px] border border-[#1A1A18]">
           <span className="font-serif text-[16px] leading-none text-[#0E6F59]">S</span>
         </span>
         <span className="font-serif text-[24px] leading-none tracking-[-0.01em] text-[#1A1A18]">Studex</span>
       </Link>
 
-      <nav ref={navRef} aria-label="Main" className="relative flex flex-col">
-        {/* sliding dot indicator — data-testid stabil untuk E2E */}
+      <nav ref={navRef} aria-label="Main" className="relative min-h-0 flex-1 overflow-y-auto">
+        {/* SATU sliding dot indicator — data-testid stabil untuk E2E.
+            Render pertama: transition none (dot langsung di posisi benar);
+            setelah itu transisi 300ms. reduced-motion: .w9-dot
+            transition:none !important di globals.css. */}
         {dotY !== null && (
           <span
             data-testid="nav-dot"
             aria-hidden="true"
             className="w9-dot absolute left-0 z-10 h-1.5 w-1.5 rounded-full bg-[#0E6F59]"
-            style={{ top: 0, transform: `translateY(${dotY}px)`, transition: "transform 250ms ease" }}
+            style={{ top: 0, transform: `translateY(${dotY}px)`, transition: animate ? DOT_TRANSITION : "none" }}
           />
         )}
 
@@ -232,16 +262,17 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
         })}
       </nav>
 
-      <div className="mt-auto pt-6">
-        {/* Account card — pinned bottom (§5.1) */}
-        <div className="rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] px-3 py-2.5">
+      <div className="shrink-0 pt-6">
+        {/* Account card — pinned bottom (§5.1); skeleton ukuran sama (2 baris,
+            tinggi kartu identik) saat data belum siap, tanpa teks "—" */}
+        <div className="rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] px-3 py-2.5" aria-label="Account">
           <div className="flex items-center gap-2.5">
             <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0E6F59] font-mono text-[12px] font-medium text-white">
               {userReady ? initialsOf(user?.name ?? null) : "··"}
             </span>
-            <span className="min-w-0">
+            <span className="min-w-0 flex-1">
               <span className="block truncate text-[13.5px] font-semibold leading-tight text-[#1A1A18]">
-                {userReady ? first ?? user?.email ?? "Student" : "··"}
+                {userReady ? first ?? user?.email ?? "Student" : <span className="v2-skeleton block h-[16px] w-[92px]" />}
               </span>
               <span className="block truncate font-mono text-[11px] text-[#5C5B53]">Student · Free plan</span>
             </span>
@@ -255,7 +286,7 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
 export function Sidebar(props: Omit<SidebarProps, "inDrawer" | "onNavigate">) {
   return (
     <aside className="hidden w-[248px] shrink-0 border-r border-[#DCDAD0] min-[900px]:block">
-      <div className="sticky top-0 h-screen overflow-y-auto p-4 py-6">
+      <div className="h-full p-4 py-6">
         <SidebarContent {...props} />
       </div>
     </aside>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useLang } from "@/i18n";
+import { isAppPath } from "@/components/v2/AppChrome";
 
 export function Header() {
   const { lang, setLang, t } = useLang();
@@ -12,14 +13,8 @@ export function Header() {
 
   // Landing (/, /landing) renders its own marketing header; hide the app chrome there.
   const isLanding = pathname === "/" || pathname === "/landing";
-  // dashboard-v2 renders its own full-bleed shell (sidebar + topbar); no app chrome.
-  // w12a: halaman batch A (PageShell v2) juga render shell sendiri.
-  const isDashboardV2 =
-    pathname === "/dashboard" ||
-    pathname === "/dashboard2" ||
-    ["/settings", "/history", "/library", "/search", "/workspace", "/transcriber"].includes(pathname ?? "") ||
-    // w12b: halaman batch B render PageShell v2 sendiri
-    ["/research", "/drafts", "/tools", "/workspace/"].some((p) => (pathname ?? "").startsWith(p));
+  // w16: daftar path shell = isAppPath (AppChrome) — satu sumber kebenaran.
+  const isDashboardV2 = isAppPath(pathname);
 
   // Sliding auth panel takes over the whole viewport; no app chrome.
   const isAuth = pathname === "/login" || pathname === "/signup";
