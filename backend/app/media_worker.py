@@ -16,13 +16,21 @@ from __future__ import annotations
 
 import logging
 import os
+import resource
 import shutil
 import subprocess
 import threading
 
+from . import media as _media
 from .db import SessionLocal, SttJob, Transcript, WorkspaceFile, _utcnow
 
 log = logging.getLogger(__name__)
+
+# DEFEK B: capture identitas fungsi asli SEKARANG (import modul), bukan di
+# _run_one pertama — job pertama bisa jalan setelah test monkeypatch
+# media.transcribe_audio, dan late-bind akan membekukan stub sebagai
+# "original" sehingga _dispatch_transcribe selalu inline.
+_ORIGINAL_TRANSCRIBE = _media.transcribe_audio
 
 WORKER_POLL_INTERVAL = 0.001 if os.environ.get("STUDEX_TEST_WORKER_FAST") else 0.5
 
@@ -105,9 +113,6 @@ def _run_one_safe(job_id: str) -> None:
 
 
 def _run_one(job_id: str) -> None:
-    # late-bind via module attribute: tests (and ops) patch media.transcribe_audio
-    # AFTER a job is queued; binding the name at import time would freeze the
-    # pre-patch function into the thread and the stub would never apply.
     from . import media  # swap point stays in media.py
 
     db = SessionLocal()
@@ -143,13 +148,21 @@ def _run_one(job_id: str) -> None:
         target=_tick_progress, args=(job_id, started, duration), daemon=True)
     ticker.start()
     try:
-        raw = media.transcribe_audio(path)
+        raw = _dispatch_transcribe(path, media)
     except ImportError:
         _update(job_id, status="failed", error="not configured",
                 finished_at=_utcnow())
         return
     except Exception as e:
-        _update(job_id, status="failed", error="failed",
+        msg = str(e) or type(e).__name__
+        low = msg.lower()
+        if "timeout" in low:
+            err = "timeout"
+        elif "memory" in low:
+            err = "server memory limit"
+        else:
+            err = "failed"
+        _update(job_id, status="failed", error=err,
                 finished_at=_utcnow())
         log.exception("stt job %s failed: %s", job_id, type(e).__name__)
         return
@@ -176,6 +189,121 @@ def _run_one(job_id: str) -> None:
 
 # ponytail: satu ticker aktif cukup (single-slot worker); dict kalau jadi multi-slot.
 _tick_stop = threading.Event()
+
+
+# ---- DEFEK B: STT in child process (OOM fix, EC2 t4g.small 1.8 GB) ----
+
+STT_CHILD_MEM_MB_DEFAULT = 1300
+
+
+def _child_mem_mb() -> int:
+    try:
+        return int(os.environ.get("STT_CHILD_MEM_MB", STT_CHILD_MEM_MB_DEFAULT))
+    except ValueError:
+        return STT_CHILD_MEM_MB_DEFAULT
+
+
+def _child_timeout_seconds() -> int:
+    """STT_MAX_SECONDS*2; test override via STT_CHILD_TIMEOUT (detik)."""
+    try:
+        return int(os.environ.get("STT_CHILD_TIMEOUT", 0)) or _max_seconds_env() * 2
+    except ValueError:
+        return _max_seconds_env() * 2
+
+
+def _child_cmd(path: str) -> list[str]:
+    """Perintah subproses STT. Override env STT_CHILD_CMD (stub test/ops)."""
+    override = os.environ.get("STT_CHILD_CMD")
+    if override:
+        # ponytail: shell-style split cukup untuk stub test; shlex kalau path
+        # berisi spasi jadi masalah nyata di field.
+        import shlex
+
+        return shlex.split(override) + [path]
+    return [os.environ.get("STT_PYTHON", "python3"), "-m", "app.stt_child", path]
+
+
+def _dispatch_transcribe(path: str, media) -> list[dict]:
+    """Swap point tetap: dev macOS mlx inline bila tersedia (cepat, aman RAM
+    dev machine); selain itu subproses child — proses API tidak pernah
+    memuat model whisper (DEFEK B OOM t4g.small).
+
+    Test/ops patch media.transcribe_audio (monkeypatch) -> inline dipakai;
+    STT_CHILD_CMD memilih stub child tanpa model.
+    """
+    # monkeypatch detector: bila transcribe_audio diganti dari original,
+    # hormati stub test (jangan spawn child).
+    if media.transcribe_audio is not _ORIGINAL_TRANSCRIBE:
+        return media.transcribe_audio(path)
+    try:
+        import mlx_whisper  # noqa: F401 — dev macOS inline fast path
+
+        return media.transcribe_audio(path)
+    except ImportError:
+        return _run_child_transcribe(path)
+
+
+def _run_child_transcribe(path: str) -> list[dict]:
+    """Jalankan STT di subproses; proses API tidak pernah memuat model.
+
+    Model faster_whisper 'small' dimuat child -> RSS ~1.5 GB -> OOM-killer
+    membunuh uvicorn di t4g.small (bug DEFEK B). Child exit setelah satu
+    job sehingga memori kembali ke OS. Child mati/OOM/timeout -> exception
+    -> job 'failed' (pesan 'server memory limit'/'timeout'), API tetap hidup.
+    """
+    cmd = _child_cmd(path)
+    env = dict(os.environ)
+    try:
+        # RLIMIT_AS hanya Linux; macOS/CI tidak didukung (child tetap jalan).
+        if hasattr(resource, "RLIMIT_AS") and os.uname().sysname == "Linux":
+            # dipasang via preexec_fn di bawah (per-proses, bukan global)
+            pass
+    except Exception:
+        pass
+
+    def _limit():
+        if hasattr(resource, "RLIMIT_AS") and os.uname().sysname == "Linux":
+            mem = _child_mem_mb() * 1024 * 1024
+            try:
+                resource.setrlimit(resource.RLIMIT_AS, (mem, mem))
+            except (ValueError, OSError):
+                pass
+
+    timeout = _child_timeout_seconds()
+    try:
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=timeout,
+            preexec_fn=_limit if os.uname().sysname == "Linux" else None,
+            cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            env=env)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"stt child timeout after {timeout}s")
+    except FileNotFoundError:
+        # binary/interpreter child hilang: 'not configured', bukan crash data
+        raise ImportError("stt child executable not found")
+    if proc.returncode != 0:
+        err = (proc.stderr or "").strip().splitlines()
+        tail = err[-1][:200] if err else "no stderr"
+        # MemoryError/RLIMIT_AS -> pesan jelas utk user
+        if "MemoryError" in (proc.stderr or "") or proc.returncode == -9:
+            raise RuntimeError("server memory limit")
+        # backend chain kosong di child (semua ImportError) -> not configured
+        if "ImportError" in (proc.stderr or "") or "ModuleNotFoundError" in (proc.stderr or ""):
+            raise ImportError(f"stt child backend missing: {tail}")
+        raise RuntimeError(f"stt child failed rc={proc.returncode}: {tail}")
+    import json
+
+    try:
+        out = json.loads(proc.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        raise RuntimeError("stt child returned invalid JSON")
+    segs = out.get("segments", [])
+    # bentuk lama (list of segs) tetap didukung
+    if isinstance(out, list):
+        segs = out
+    return [{"start": float(s.get("start", 0.0)), "end": float(s.get("end", 0.0)),
+             "text": str(s.get("text", "")).strip()}
+            for s in segs if str(s.get("text", "")).strip()]
 
 
 def stop_ticker(t: threading.Thread) -> None:

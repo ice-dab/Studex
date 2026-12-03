@@ -5,6 +5,7 @@ TDD RED-first. Monkeypatch transcribe_audio + worker internals; no model load.
 from __future__ import annotations
 
 import importlib
+import os
 import time
 import types
 from contextlib import ExitStack
@@ -35,6 +36,13 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("STUDX_WORKSPACE_DIR", str(tmp_path / "workspace"))
     monkeypatch.setenv("STUDX_CLEANUP_DISABLED", "1")
     monkeypatch.setenv("STUDEX_TEST_WORKER_FAST", "1")
+    # STT child stub (no model load): jobs tanpa monkeypatch transcribe_audio
+    # dijalankan di subproses stub, bukan whisper asli (DEFEK B child path).
+    import sys as _sys
+
+    stub = os.path.expanduser(
+        "~/.hermes/cache/scratch/situdex-bugfix-20261203/fix2/stt_child_stub.py")
+    monkeypatch.setenv("STT_CHILD_CMD", f"{_sys.executable} {stub}")
 
     for m in _RELOAD_CHAIN:
         importlib.reload(importlib.import_module(m))
@@ -295,7 +303,12 @@ def test_job_too_long_fails_specific_error(client, monkeypatch):
 
 
 def test_not_configured_error_when_chain_missing(client, monkeypatch):
-    """No STT backend importable -> failed with 'not configured'."""
+    """No STT backend importable -> failed with 'not configured'.
+
+    DEFEK B: backend chain kini di child process — blocking import di parent
+    saja tidak cukup; child HARUS diblok juga (stub absent), else stub child
+    (STT_CHILD_CMD fixture) transcribe sukses dan job 'done'.
+    """
     import builtins
 
     import app.media as media_mod
@@ -309,6 +322,12 @@ def test_not_configured_error_when_chain_missing(client, monkeypatch):
 
     monkeypatch.setattr(builtins, "__import__", blocked)
     monkeypatch.setattr(media_mod, "_FFMPEG", None)
+    # child stub disabled + interpreter tanpa whisper (venv test ini) ->
+    # child chain mlx->faster->whisper semua ImportError -> 'not configured'
+    import sys
+
+    monkeypatch.delenv("STT_CHILD_CMD", raising=False)
+    monkeypatch.setenv("STT_PYTHON", sys.executable)
     h = _auth(client)
     fid = _upload(client, h)
     job_id = client.post("/api/media/transcribe", headers=h, params={"file_id": fid}).json()["job_id"]
