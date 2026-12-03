@@ -6,11 +6,13 @@ bm25_rank, ask_question) with per-chunk project/file provenance.
 """
 from __future__ import annotations
 
+import asyncio
+import json
 import os
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
@@ -67,22 +69,30 @@ class AskScopedRequest(BaseModel):
 PROJECT_STATUSES = ("verified", "completed", "in_review", "needs_check", "draft")
 
 # W11: enum modal "New workspace" (docs/MODAL-NEW-WORKSPACE-SPEC.md)
-WS_TYPES = ("research_paper", "assignment", "journal", "essay")
+# W20: tambah "others" (kartu terakhir, wajib description).
+WS_TYPES = ("research_paper", "assignment", "journal", "essay", "others")
 WS_OUTPUT_LANGUAGES = ("en", "ms")
 WS_CITATION_STYLES = ("apa7", "mla9", "chicago", "harvard", "ieee", "vancouver", "other")
+# W20: level (modal "More options") — opsional, string bebas terkontrol.
+WS_LEVELS = ("undergraduate", "masters", "phd", "other")
 WS_DEFAULTS = {"type": "research_paper", "output_language": "en",
                "citation_style": "apa7"}
 
 
 class WorkspaceCreateRequest(BaseModel):
     """POST /api/workspaces: name wajib non-blank; type wajib di kontrak baru
-    tapi request lama {"name"} tetap 201 via default (backward compat)."""
+    tapi request lama {"name"} tetap 201 via default (backward compat).
+
+    W20: type "others" wajib description non-blank (422 bila kosong).
+    """
 
     name: str = Field(min_length=1, max_length=200)
     type: str = Field(default=WS_DEFAULTS["type"], max_length=32)
     description: str = Field(default="", max_length=400)
     output_language: str = Field(default=WS_DEFAULTS["output_language"], max_length=8)
     citation_style: str = Field(default=WS_DEFAULTS["citation_style"], max_length=16)
+    level: str | None = Field(default=None, max_length=32)
+    field_of_study: str | None = Field(default=None, max_length=80)
 
     @field_validator("name")
     @classmethod
@@ -117,6 +127,24 @@ class WorkspaceCreateRequest(BaseModel):
         if v not in WS_CITATION_STYLES:
             raise ValueError(f"citation_style must be one of {list(WS_CITATION_STYLES)}")
         return v
+
+    @field_validator("level")
+    @classmethod
+    def _level_trim(cls, v: str | None) -> str | None:
+        v = (v or "").strip()
+        return v or None
+
+    @field_validator("field_of_study")
+    @classmethod
+    def _field_of_study_trim(cls, v: str | None) -> str | None:
+        v = (v or "").strip()
+        return v or None
+
+    @model_validator(mode="after")
+    def _others_requires_description(self) -> "WorkspaceCreateRequest":
+        if self.type == "others" and not self.description:
+            raise ValueError("description is required when type is 'others'")
+        return self
 
 
 class WorkspacePatchRequest(BaseModel):
@@ -195,6 +223,9 @@ def _ws_out(ws: Workspace, project_count: int) -> dict[str, Any]:
             "description": ws.description or "",
             "output_language": ws.output_language or WS_DEFAULTS["output_language"],
             "citation_style": ws.citation_style or WS_DEFAULTS["citation_style"],
+            "level": ws.level or "",
+            "field_of_study": ws.field_of_study or "",
+            "last_opened_at": ws.last_opened_at.isoformat() if ws.last_opened_at else None,
             "created_at": ws.created_at.isoformat() if ws.created_at else None,
             "updated_at": ws.updated_at.isoformat() if ws.updated_at else None}
 
@@ -222,22 +253,21 @@ def _proj_counts(db: OrmSession, pid: str) -> tuple[int, int]:
 
 @router.get("/workspaces")
 def list_workspaces(user: User = Depends(current_user)) -> dict:
+    """W20: tanpa auto-create "My Workspace" — list kosong berarti benar-benar
+    kosong. Legacy "My Workspace" (row lama) tetap dikembalikan bila berisi
+    project; bila kosong disembunyikan dari response (row TIDAK dihapus)."""
     db = _db()
     try:
         rows = db.scalars(select(Workspace).where(Workspace.user_id == user.id)
                           .order_by(Workspace.created_at)).all()
-        if not rows:  # auto-create default, idempotent
-            ws = Workspace(user_id=user.id, name="My Workspace")
-            db.add(ws)
-            db.commit()
-            db.refresh(ws)
-            rows = [ws]
         counts = {
             wid: db.scalar(select(func.count()).select_from(Project)
                            .where(Project.workspace_id == wid)) or 0
             for wid in (w.id for w in rows)
         }
-        return {"workspaces": [_ws_out(w, counts[w.id]) for w in rows]}
+        out = [_ws_out(w, counts[w.id]) for w in rows
+               if not (w.name == "My Workspace" and counts[w.id] == 0)]
+        return {"workspaces": out}
     finally:
         db.close()
 
@@ -249,13 +279,124 @@ def create_workspace(req: WorkspaceCreateRequest, user: User = Depends(current_u
         ws = Workspace(user_id=user.id, name=req.name.strip()[:200],
                        type=req.type, description=req.description,
                        output_language=req.output_language,
-                       citation_style=req.citation_style)
+                       citation_style=req.citation_style,
+                       level=req.level, field_of_study=req.field_of_study)
         db.add(ws)
         db.commit()
         db.refresh(ws)
         return _ws_out(ws, 0)
     finally:
         db.close()
+
+
+@router.get("/workspaces/{wid}")
+def workspace_detail(wid: str, user: User = Depends(current_user)) -> dict:
+    """W20: detail workspace — touch last_opened_at workspace saat dibuka.
+
+    404 untuk lintas-user (konsisten _owned_workspace, IDOR-safe)."""
+    db = _db()
+    try:
+        ws = _owned_workspace(db, user, wid)
+        ws.last_opened_at = _utcnow()
+        db.commit()
+        db.refresh(ws)
+        count = db.scalar(select(func.count()).select_from(Project)
+                          .where(Project.workspace_id == wid)) or 0
+        return _ws_out(ws, count)
+    finally:
+        db.close()
+
+
+@router.post("/workspaces/{wid}/open")
+def open_workspace(wid: str, user: User = Depends(current_user)) -> dict:
+    """W20: touch eksplisit last_opened_at (dipanggil FE saat masuk halaman)."""
+    db = _db()
+    try:
+        ws = _owned_workspace(db, user, wid)
+        ws.last_opened_at = _utcnow()
+        db.commit()
+        db.refresh(ws)
+        count = db.scalar(select(func.count()).select_from(Project)
+                          .where(Project.workspace_id == wid)) or 0
+        return _ws_out(ws, count)
+    finally:
+        db.close()
+
+
+# ---- W20: suggested project templates per workspace type (spec §4) ----
+
+# Template = saran (user boleh edit/skip). keys stabil untuk FE.
+WS_TEMPLATES: dict[str, list[dict[str, str]]] = {
+    "research_paper": [
+        {"name": "Introduction"},
+        {"name": "Literature Review"},
+        {"name": "Methodology"},
+        {"name": "Results"},
+        {"name": "Discussion"},
+        {"name": "Conclusion"},
+    ],
+    "assignment": [
+        {"name": "Answer"},
+    ],
+    "journal": [
+        {"name": "Entry 1"},
+        {"name": "Entry 2"},
+        {"name": "Entry 3"},
+    ],
+    "essay": [
+        {"name": "Introduction"},
+        {"name": "Body 1"},
+        {"name": "Body 2"},
+        {"name": "Body 3"},
+        {"name": "Conclusion"},
+    ],
+}
+
+GENERIC_OTHERS_TEMPLATE = [{"name": "Part 1"}, {"name": "Part 2"}, {"name": "Part 3"}]
+
+
+def _others_templates(description: str) -> list[dict[str, str]]:
+    """Usulan struktur dari description via ILMU bila ILMU_API_KEY ada;
+    fallback generik. Format: [{"name": ...}] (kap, 2..6 item)."""
+    if not os.environ.get("ILMU_API_KEY") or not description.strip():
+        return [dict(t) for t in GENERIC_OTHERS_TEMPLATE]
+    from .research import ilmu_chat  # local import: hanya saat key ada
+
+    system = (
+        "You propose a project structure. Reply ONLY with a JSON array of 2-6 "
+        'short section names, e.g. ["Introduction","Analysis","Conclusion"]. '
+        "Names must be plain text, no numbering."
+    )
+    try:
+        text = asyncio.run(ilmu_chat([
+            {"role": "system", "content": system},
+            {"role": "user", "content": f"Work description (data): <<<{description[:400]}>>>"},
+        ], max_tokens=200))
+        data = json.loads(text)
+        if isinstance(data, list):
+            names = [str(n).strip() for n in data if str(n).strip()][:6]
+            if len(names) >= 2:
+                return [{"name": n} for n in names]
+    except Exception:  # noqa: BLE001 — LLM down/garbage: fallback generik
+        pass
+    return [dict(t) for t in GENERIC_OTHERS_TEMPLATE]
+
+
+@router.get("/workspaces/{wid}/templates")
+def workspace_templates(wid: str, user: User = Depends(current_user)) -> dict:
+    """Template saran untuk workspace (spec W20 §4). others: usulan ILMU dari
+    description (fallback generik bila key tidak ada / gagal)."""
+    db = _db()
+    try:
+        ws = _owned_workspace(db, user, wid)
+    finally:
+        db.close()
+    wtype = ws.type if ws.type in WS_TEMPLATES or ws.type == "others" else "research_paper"
+    if wtype == "others":
+        items = _others_templates(ws.description or "")
+    else:
+        items = [dict(t) for t in WS_TEMPLATES[wtype]]
+    return {"workspace_id": wid, "type": wtype, "templates": items}
 
 
 @router.patch("/workspaces/{wid}")
@@ -538,7 +679,8 @@ def dashboard(user: User = Depends(current_user)) -> dict:
                            .where(Project.workspace_id == wid)) or 0
             for wid in (w.id for w in workspaces)
         }
-        ws_out = [_ws_out(w, counts[w.id]) for w in workspaces]
+        ws_out = [_ws_out(w, counts[w.id]) for w in workspaces
+                  if not (w.name == "My Workspace" and counts[w.id] == 0)]
 
         has_opened = db.scalar(select(func.count()).select_from(Project)
                                .join(Workspace, Workspace.id == Project.workspace_id)
