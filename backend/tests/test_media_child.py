@@ -7,7 +7,7 @@ TDD: tulis test dulu (RED), fix di media_worker.py:
 - STT jalan di SUBPROSES terpisah (python -m app.stt_child) yang memuat
   model, tulis hasil (teks+segmen+bahasa) JSON ke stdout, lalu EXIT —
   proses API TIDAK PERNAH memuat model.
-- Subproses: cpu_threads=2, RLIMIT_AS = STT_CHILD_MEM_MB (default 1300)
+- Subproses: cpu_threads=2, RLIMIT_AS = STT_CHILD_MEM_MB (default 3500, virtual)
   bila Linux, timeout = STT_MAX_SECONDS*2.
 - Child mati/OOM/timeout -> job failed ('server memory limit'/'timeout'),
   worker lanjut job berikut, API hidup.
@@ -194,3 +194,10 @@ def test_child_cmd_default_uses_current_interpreter(monkeypatch):
     monkeypatch.delenv("STT_CHILD_CMD", raising=False)
     monkeypatch.delenv("STT_PYTHON", raising=False)
     assert w._child_cmd("/x.wav")[0] == sys.executable
+
+
+def test_child_mem_default_covers_virtual_address_space(monkeypatch):
+    # EC2: RLIMIT_AS 1300MB -> aligned_alloc fail; 3500 OK (RSS asli ~1.1GB)
+    from app import media_worker as w
+    monkeypatch.delenv("STT_CHILD_MEM_MB", raising=False)
+    assert w._child_mem_mb() >= 3000

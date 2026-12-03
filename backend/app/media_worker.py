@@ -193,7 +193,7 @@ _tick_stop = threading.Event()
 
 # ---- DEFEK B: STT in child process (OOM fix, EC2 t4g.small 1.8 GB) ----
 
-STT_CHILD_MEM_MB_DEFAULT = 1300
+STT_CHILD_MEM_MB_DEFAULT = 3500  # RLIMIT_AS = virtual; RSS small int8 ~1.1GB (1300 gagal di EC2)
 
 
 def _child_mem_mb() -> int:
@@ -264,6 +264,11 @@ def _run_child_transcribe(path: str) -> list[dict]:
         pass
 
     def _limit():
+        try:  # OOM-killer pilih child dulu, bukan API
+            with open("/proc/self/oom_score_adj", "w") as f:
+                f.write("1000")
+        except OSError:
+            pass
         if hasattr(resource, "RLIMIT_AS") and os.uname().sysname == "Linux":
             mem = _child_mem_mb() * 1024 * 1024
             try:
