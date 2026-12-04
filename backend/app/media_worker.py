@@ -222,7 +222,16 @@ def _child_cmd(path: str) -> list[str]:
         return shlex.split(override) + [path]
     import sys
 
-    return [os.environ.get("STT_PYTHON", sys.executable), "-m", "app.stt_child", path]
+    cmd = [os.environ.get("STT_PYTHON", sys.executable), "-m", "app.stt_child", path]
+    # Prod: child di scope cgroup sendiri (MemoryMax/MemorySwapMax terpisah dari
+    # API). Opt-in via env, mis. STT_SCOPE_PROPS="MemoryMax=1000M MemorySwapMax=512M".
+    props = os.environ.get("STT_SCOPE_PROPS", "").split()
+    if props:
+        pre = ["systemd-run", "--scope", "--quiet", "--collect"]
+        for p in props:
+            pre += ["-p", p]
+        cmd = pre + ["--"] + cmd
+    return cmd
 
 
 def _dispatch_transcribe(path: str, media) -> list[dict]:

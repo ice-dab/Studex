@@ -210,3 +210,15 @@ def test_segs_keeps_text_from_objects_and_dicts():
     out = _segs([N(start=0.0, end=2.0, text=" Selamat pagi."), {"start": 2, "end": 3, "text": "Halo"}, N(start=3, end=4, text="  ")])
     assert [x["text"] for x in out] == ["Selamat pagi.", "Halo"]
     assert out[0]["end"] == 2.0
+
+
+def test_child_cmd_scope_opt_in(monkeypatch):
+    import app.media_worker as mw
+    monkeypatch.delenv("STT_CHILD_CMD", raising=False)
+    monkeypatch.delenv("STT_SCOPE_PROPS", raising=False)
+    assert mw._child_cmd("/x.wav")[0] != "systemd-run"
+    monkeypatch.setenv("STT_SCOPE_PROPS", "MemoryMax=1000M MemorySwapMax=512M")
+    cmd = mw._child_cmd("/x.wav")
+    assert cmd[:3] == ["systemd-run", "--scope", "--quiet"]
+    assert cmd[-3:-1] == ["-m", "app.stt_child"] and cmd[-1] == "/x.wav"
+    assert "MemoryMax=1000M" in cmd and "MemorySwapMax=512M" in cmd
