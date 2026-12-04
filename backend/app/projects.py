@@ -39,6 +39,7 @@ from .db import (
 )
 from .deps import current_user
 from .general_ask import ask_general
+from .ingest import find_urls, ingest_url  # M8b B8
 from .research_assistant import ask_question, doc_chunks
 from .sources import guided_fetch  # M2: helper search — hanya dipanggil, tidak diubah
 from .workspace import owned_file, save_file_handle, validate_ext
@@ -856,6 +857,88 @@ def _citations_with_provenance(citations: list, chunk_provenance: dict[int, tupl
 SEARCH_TIMEOUT_S = float(os.environ.get("M2_SEARCH_TIMEOUT_S", "5"))
 
 
+def _answer_with_ingest(question: str, general: dict, notes: list[dict]) -> dict:
+    """M8b B8: susun jawaban dari hasil ingest URL (ringkasan + cuplikan),
+    fallback ke jawaban general bila SEMUA ingest gagal.
+
+    Deterministik (tanpa LLM tambahan): ringkasan ekstraktif ingest +
+    2 kalimat pertama teks. LLM aktif tetap dipakai lewat ask_general
+    sebelumnya; di sini konteks ingest MENGGANTI jawaban fallback generik.
+    """
+    ok_notes = [n for n in notes if n.get("ok")]
+    failed = [n for n in notes if not n.get("ok")]
+    if not ok_notes:
+        # semua gagal: jawaban jujur (bukan 'belum ada dokumen' generik)
+        reasons = "; ".join((n.get("error") or "gagal") for n in failed)
+        return {**general,
+                "answer": f"Aku tidak bisa membaca link yang kamu kirim. {reasons} "
+                          "Coba salin-tempel teksnya langsung ke chat, atau "
+                          "unggah dokumennya ke project ini.",
+                "grounded": False,
+                "degraded_reason": general.get("degraded_reason") or "ingest_failed"}
+    parts: list[str] = []
+    for n in ok_notes[:2]:
+        title = n.get("title") or n.get("url")
+        parts.append(f"Dari {n.get('url')}"
+                     + (f" ({title})" if title and title != n.get("url") else "")
+                     + ":")
+        parts.append((n.get("summary") or (n.get("text") or "")[:500]).strip())
+        txt = (n.get("text") or "").strip()
+        if txt and n.get("summary") and n["summary"] not in txt[:len(n["summary"]) + 50]:
+            sents = txt.split(". ")
+            parts.append("Isi utama: " + ". ".join(sents[:2]).strip() + ".")
+        if n.get("language") and n["language"] != "en" and n.get("translated"):
+            tr = n["translated"]
+            if tr.get("mode") == "fallback":
+                parts.append(f"(Halaman berbahasa {n['language']}; terjemahan "
+                             "belum tersedia, ditampilkan teks asli.)")
+    answer = " ".join(p for p in parts if p).strip()
+    if not answer:
+        return general
+    return {**general, "answer": answer, "grounded": True,
+            "degraded_reason": None}
+
+
+def _sources_link(scope_type: str, scope_id: str) -> dict[str, str]:
+    """M8b poin 13: kontrak deep-link 'Buka di Sources' di respons chat."""
+    if scope_type == "project":
+        return {"href": f"/workspace/{{wid}}/project/{scope_id}?tab=sources",
+                "label": "Buka di Sources", "scope": "project", "scope_id": scope_id}
+    return {"href": f"/workspace/{scope_id}?tab=sources",
+            "label": "Buka di Sources", "scope": "workspace", "scope_id": scope_id}
+
+
+def _scope_sources(db: OrmSession, wid: str | None, pid: str | None) -> list[ProjectSource]:
+    """Poin 12: source NYAMBUNG workspace<->project — workspace melihat
+    gabungan source milik project-projectnya."""
+    if pid:
+        return db.scalars(select(ProjectSource).where(
+            ProjectSource.project_id == pid)).all()
+    if wid:
+        pids = db.scalars(select(Project.id).where(Project.workspace_id == wid)).all()
+        if not pids:
+            return []
+        return db.scalars(select(ProjectSource).where(
+            ProjectSource.project_id.in_(pids))).all()
+    return []
+
+
+def _scope_context(db: OrmSession, wid: str | None, pid: str | None) -> str:
+    """Poin (c) B4: konteks project (nama project/workspace + judul dokumen)."""
+    parts: list[str] = []
+    if pid:
+        p = db.get(Project, pid)
+        if p:
+            parts.append(p.name or "")
+    if wid:
+        ws = db.get(Workspace, wid)
+        if ws:
+            parts.append(ws.name or "")
+    docs = _scope_docs(db, wid or "", pid) if wid else []
+    parts += [f.name for f, _ in docs[:10]]
+    return " ".join(x for x in parts if x)[:500]
+
+
 def _search_paper_out(p) -> dict:
     """Sitasi search — TIDAK mengklaim dokumen project (tanpa file_id/file_name
     dokumen; field ini di-set None eksplisit supaya klien tidak ambigu)."""
@@ -876,28 +959,35 @@ def _search_paper_out(p) -> dict:
     }
 
 
-async def _literature_search_async(question: str, limit: int = 5) -> list[dict]:
+async def _literature_search_async(question: str, limit: int = 5,
+                                   context: str = "") -> list[dict]:
     from .credibility import score_paper  # dipanggil, tidak diubah
+    from .relevance import expand_query  # B4: dua query + konteks project
 
-    fetched = await asyncio.wait_for(
-        guided_fetch({"research_topic": question, "field": "", "level": ""},
-                     limit=limit),
-        timeout=SEARCH_TIMEOUT_S)
+    profile = {"research_topic": question, "field": "", "level": "",
+               "context": context[:500]}
+    fetched = await asyncio.wait_for(guided_fetch(profile, limit=limit),
+                                     timeout=SEARCH_TIMEOUT_S)
     out = []
     for p in fetched.get("papers", [])[:limit]:
         try:
             p = p.model_copy(update={"credibility": score_paper(p)})
         except Exception:  # scoring helper hanya pelengkap; jangan gagalkan ask
             pass
-        out.append(_search_paper_out(p))
+        d = _search_paper_out(p)
+        # B4: kontrak field relevansi terpisah dari kredibilitas
+        d["relevance"] = getattr(p, "relevance", None)
+        d["credibility_score"] = getattr(getattr(p, "credibility", None), "score", None)
+        d["tier"] = getattr(getattr(p, "credibility", None), "tier", None)
+        out.append(d)
     return out
 
 
-def literature_search(question: str, limit: int = 5) -> list[dict]:
+def literature_search(question: str, limit: int = 5, context: str = "") -> list[dict]:
     """Jalankan literature search existing; gagal/timeout -> [] (degradasi,
     respons tetap 200 dengan search_results kosong)."""
     try:
-        return asyncio.run(_literature_search_async(question, limit))
+        return asyncio.run(_literature_search_async(question, limit, context))
     except Exception as ex:  # noqa: BLE001 — degrade, never 500
         log.warning("ask literature_search degraded (%s: %s)",
                     type(ex).__name__, ex)
@@ -968,8 +1058,24 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
         # jawab umum via ILMU/llm tanpa konteks dokumen (mode="general",
         # grounded=false), plus hasil literature search (sumber publik,
         # BUKAN dokumen milik scope — citations tetap kosong).
+        # M8b B8: user paste link -> ingest URL server-side dulu; konten
+        # hasil ingest dipakai sebagai konteks jawaban (bukan 'belum ada
+        # dokumen' generik). Gagal ingest -> jawaban jujur.
+        ingest_notes: list[dict] = []
+        urls = find_urls(req.question)
+        if urls:
+            for u in urls:
+                try:
+                    ingest_notes.append(asyncio.run(ingest_url(u)))
+                except Exception:  # noqa: BLE001 — ingest gagal -> catat jujur
+                    ingest_notes.append({"ok": False, "url": u,
+                                         "error": "ingest gagal"})
         result = ask_general(req.question)
-        search_results = literature_search(req.question)
+        if ingest_notes:
+            result = _answer_with_ingest(req.question, result, ingest_notes)
+        # M8b poin 13 + poin 12-15: konteks project (nama + dokumen) untuk
+        # relevansi; chat ringkas + deep-link 'Buka di Sources'.
+        search_results = literature_search(req.question, context=_scope_context(db, wid, pid))
         citations: list = []
         db.add(AskResult(session_id=sess.id, question=req.question, answer=result["answer"],
                          mode=result["mode"], citations=citations))
@@ -978,7 +1084,9 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
                 "citations": citations, "skipped_files": skipped_files or None,
                 "grounded": result["grounded"],
                 "degraded_reason": result["degraded_reason"],
-                "search_results": search_results}
+                "search_results": search_results,
+                "sources_link": _sources_link(scope_type, scope_id),
+                "sources_count": len(search_results)}
 
     result = ask_question(req.question, all_chunks)
     citations = _citations_with_provenance(result["citations"], provenance)
@@ -987,7 +1095,9 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
     db.commit()
     return {"session_id": sess.id, "answer": result["answer"], "mode": result["mode"],
             "citations": citations, "skipped_files": skipped_files or None,
-            "grounded": True, "degraded_reason": None, "search_results": []}
+            "grounded": True, "degraded_reason": None, "search_results": [],
+            "sources_link": _sources_link(scope_type, scope_id),
+            "sources_count": len(_scope_sources(db, wid, pid))}
 
 
 @router.post("/workspaces/{wid}/ask")
@@ -1098,5 +1208,220 @@ def delete_session(sid: str, user: User = Depends(current_user)) -> dict:
             s.position = i
         db.commit()
         return {"ok": True}
+    finally:
+        db.close()
+
+
+# ---- M8b (RUN_ID=6f9b461d): poin 12-14 — PRISMA / Sources / Summarize / Citation ----
+
+from .db import Project, ProjectSource, SourceSummary, Workspace  # noqa: E402
+from .citations import format_all, FORMATS  # noqa: E402
+from .scoring import tier_of  # noqa: E402
+
+
+class _M8bScope:
+    """Helper otorisasi 404-lintas-user + scope workspace/project."""
+
+    def __init__(self, db, user, wid: str | None, pid: str | None):
+        self.db, self.user, self.wid, self.pid = db, user, wid, pid
+        self.project = None
+
+    def resolve(self):
+        if self.pid is not None:
+            p = self.db.get(Project, self.pid)
+            if p is None:
+                raise HTTPException(status_code=404, detail="Project not found")
+            ws = self.db.get(Workspace, p.workspace_id)
+            if ws is None or ws.user_id != self.user.id:
+                raise HTTPException(status_code=404, detail="Project not found")
+            self.wid = p.workspace_id
+            self.project = p
+        elif self.wid is not None:
+            ws = self.db.get(Workspace, self.wid)
+            if ws is None or ws.user_id != self.user.id:
+                raise HTTPException(status_code=404, detail="Workspace not found")
+        return self
+
+    def sources(self) -> list[ProjectSource]:
+        return _scope_sources(self.db, self.wid, self.pid)
+
+
+def _m8b(db, user, wid=None, pid=None) -> _M8bScope:
+    return _M8bScope(db, user, wid, pid).resolve()
+
+
+def _m8b_source(db, user, wid, pid, sid) -> ProjectSource:
+    scope = _m8b(db, user, wid, pid)
+    s = db.get(ProjectSource, sid)
+    in_scope = s is not None and s.project_id and db.get(Project, s.project_id) and \
+        db.get(Project, s.project_id).workspace_id == scope.wid
+    if not in_scope:
+        raise HTTPException(status_code=404, detail="Source not found")
+    return s
+
+
+@router.get("/workspaces/{wid}/sources/prisma")
+@router.get("/workspaces/{wid}/projects/{pid}/sources/prisma")
+def sources_prisma(wid: str, pid: str | None = None,
+                   user: User = Depends(current_user)) -> dict:
+    """Poin 12-14: PRISMA flow diagram dari source scope workspace/project.
+
+    identified = total source; screened = lolos kredibilitas >= 50;
+    included = tier High (>= 75); excluded = sisanya dengan alasan.
+    """
+    db = _db()
+    try:
+        srcs = _m8b(db, user, wid, pid).sources()
+        by_stage: dict[str, list] = {"identified": [], "screened": [],
+                                     "included": [], "excluded": []}
+        for s in srcs:
+            cred = s.credibility or 0
+            by_stage["identified"].append(s)
+            if cred >= 50:
+                by_stage["screened"].append(s)
+            if cred >= 75:
+                by_stage["included"].append(s)
+            else:
+                by_stage["excluded"].append(s)
+        stages = []
+        for name in ("identified", "screened", "included", "excluded"):
+            stages.append({
+                "stage": name, "count": len(by_stage[name]),
+                "exclude_reasons": (
+                    [f"credibility {s.credibility or 0} < 75 (tier {tier_of(s.credibility or 0)})"
+                     for s in by_stage["excluded"]] if name == "excluded" else [])})
+        per_source: dict[str, int] = {}
+        for s in srcs:
+            per_source[s.origin or "manual"] = per_source.get(s.origin or "manual", 0) + 1
+        return {"scope": {"workspace_id": wid, "project_id": pid},
+                "stages": stages,
+                "per_source": per_source,
+                "counts": {"total": len(srcs)}}
+    finally:
+        db.close()
+
+
+@router.post("/workspaces/{wid}/sources/{sid}/summarize")
+@router.post("/workspaces/{wid}/projects/{pid}/sources/{sid}/summarize")
+def sources_summarize(wid: str, sid: str, pid: str | None = None, refresh: bool = False,
+                      user: User = Depends(current_user)) -> dict:
+    """Poin 14: ringkasan ON-DEMAND (POST) per source, cache per source_id.
+    LLM ILMU bila aktif (budget timeout M8B_LLM_TIMEOUT_S); degradasi jujur.
+    """
+    import asyncio
+
+    from .paper_ai import (LLM_SUMMARY_TIMEOUT_S, extractive_key_data,
+                           extractive_summary, llm_available,
+                           llm_paper_analysis)
+
+    db = _db()
+    try:
+        _m8b(db, user, wid, pid)  # otorisasi scope
+        s = db.get(ProjectSource, sid)
+        if s is None:
+            raise HTTPException(status_code=404, detail="Source not found")
+        cached = db.scalar(select(SourceSummary).where(
+            SourceSummary.source_id == s.id).order_by(
+            SourceSummary.created_at.desc()))
+        if cached and not refresh:
+            out = dict(cached.summary or {})
+            out.update(source_id=s.id, cached=True)
+            return out
+        title, abstract = s.title or "", s.abstract or ""
+        mode, degraded, analysis = "extractive", None, None
+        if llm_available():
+            try:
+                analysis = asyncio.run(asyncio.wait_for(
+                    llm_paper_analysis(title, abstract, ""), timeout=LLM_SUMMARY_TIMEOUT_S))
+            except asyncio.TimeoutError:
+                analysis = None
+            if analysis is not None:
+                mode = "ilmu"
+            else:
+                degraded = "llm_timeout"
+        if analysis is None:
+            analysis = {"summary": extractive_summary(title, abstract),
+                        "key_data": extractive_key_data(title, abstract)}
+        row = SourceSummary(source_id=s.id, mode=mode, summary=analysis,
+                            degraded_reason=degraded)
+        db.add(row)
+        db.commit()
+        out = dict(analysis)
+        out.update(source_id=s.id, mode=mode, degraded_reason=degraded,
+                   cached=False)
+        return out
+    finally:
+        db.close()
+
+
+@router.get("/workspaces/{wid}/sources/{sid}/citation")
+@router.get("/workspaces/{wid}/projects/{pid}/sources/{sid}/citation")
+def sources_citation(wid: str, sid: str, pid: str | None = None,
+                     user: User = Depends(current_user)) -> dict:
+    """Poin 14: citation APA/MLA/IEEE/BibTeX per paper (source)."""
+    db = _db()
+    try:
+        s = _m8b_source(db, user, wid, pid, sid)
+        return {"source_id": s.id, "citations": format_all(s)}
+    finally:
+        db.close()
+
+
+@router.post("/workspaces/{wid}/sources/{sid}/citation")
+@router.post("/workspaces/{wid}/projects/{pid}/sources/{sid}/citation")
+def sources_citation_style(wid: str, sid: str, pid: str | None = None,
+                           body: dict | None = None,
+                           user: User = Depends(current_user)) -> dict:
+    """Simpan style pilihan user per paper (opsional, body {\"style\": \"apa\"})."""
+    db = _db()
+    try:
+        s = _m8b_source(db, user, wid, pid, sid)
+        style = (body or {}).get("style") or "apa"
+        if style not in FORMATS:
+            raise HTTPException(status_code=422, detail="style must be apa|mla|ieee|bibtex")
+        return {"source_id": s.id, "style": style,
+                "citation": FORMATS[style](s)}
+    finally:
+        db.close()
+
+
+@router.get("/workspaces/{wid}/sources")
+@router.get("/workspaces/{wid}/projects/{pid}/sources")
+def sources_list(wid: str, pid: str | None = None,
+                 user: User = Depends(current_user)) -> dict:
+    """Poin 12-14: daftar source scope (workspace = gabungan project-nya),
+    tiap paper: credibility (skor+tier), citation_count, relevansi."""
+    from .citations import format_all as _fa
+    db = _db()
+    try:
+        srcs = _m8b(db, user, wid, pid).sources()
+        out = []
+        from .langdetect import translate_text  # M8b B7
+
+        for s in srcs:
+            # B7: terjemahan judul/abstrak paper non-EN, dihitung on-read bila
+            # belum ada (fallback jujur bila LLM tidak aktif; tanpa LLM tetap
+            # memberi label bahasa supaya UI tidak berpura-pura EN).
+            t_title, t_abstract, lang = s.translated_title, s.translated_abstract, s.language
+            if lang and lang != "en" and t_title is None and (s.title or "").strip():
+                t_title = translate_text(s.title or "")
+            if lang and lang != "en" and t_abstract is None and (s.abstract or "").strip():
+                t_abstract = translate_text(s.abstract or "")
+            out.append({"id": s.id, "origin": s.origin, "title": s.title,
+                        "authors": s.authors or [], "year": s.year,
+                        "doi": s.doi, "source_url": s.source_url,
+                        "journal": s.journal, "abstract": s.abstract,
+                        "language": lang,
+                        "translated_title": t_title,
+                        "translated_abstract": t_abstract,
+                        "credibility": s.credibility,
+                        "tier": tier_of(s.credibility or 0),
+                        "citation_count": s.citation_count or 0,
+                        "relevance": s.relevance,
+                        "citations": _fa(s),
+                        "score_explain": s.score_explain})
+        out.sort(key=lambda x: (x["relevance"] or 0, x["credibility"] or 0), reverse=True)
+        return {"scope": {"workspace_id": wid, "project_id": pid},
+                "sources": out}
     finally:
         db.close()

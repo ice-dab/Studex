@@ -512,6 +512,28 @@ class ProjectSource(Base):
     abstract: Mapped[str | None] = mapped_column(Text, nullable=True)
     credibility: Mapped[int] = mapped_column(Integer, default=0)
     score_explain: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # M8b B7: label bahasa asli + terjemahan judul/abstrak (fallback jujur)
+    language: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    translated_title: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    translated_abstract: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # M8b (RUN_ID=6f9b461d): poin 14 Sources panel — citation_count + tier
+    # server-side, relevance terpisah, ringkasan on-demand (cache).
+    citation_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    relevance: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class SourceSummary(Base):
+    """M8b poin 14: cache ringkasan on-demand per source (LLM ILMU, budget
+    timeout). Satu baris per source_id; degraded_reason jujur saat LLM gagal."""
+
+    __tablename__ = "source_summaries"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    source_id: Mapped[str] = mapped_column(String(32), ForeignKey("project_sources.id"), index=True)
+    mode: Mapped[str] = mapped_column(String(16), default="extractive")
+    summary: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    degraded_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
@@ -563,6 +585,13 @@ _COLUMN_ADDITIONS = [
     ("topic_journals", "oa_url", "TEXT"),
     # W14 F5: abstract persisted for per-paper AI (nullable, no default)
     ("topic_journals", "abstract", "TEXT"),
+    # M8b (RUN_ID=6f9b461d): Sources panel — citation_count + relevance
+    ("project_sources", "citation_count", "INTEGER"),
+    ("project_sources", "relevance", "INTEGER"),
+    # M8b B7: bahasa asli + terjemahan (nullable)
+    ("project_sources", "language", "VARCHAR(16)"),
+    ("project_sources", "translated_title", "JSON"),
+    ("project_sources", "translated_abstract", "JSON"),
     # W17: profil pengguna (nullable, tanpa default)
     ("users", "display_name", "VARCHAR(60)"),
     ("users", "birth_date", "DATE"),

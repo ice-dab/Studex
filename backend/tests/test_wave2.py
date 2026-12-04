@@ -36,7 +36,7 @@ MOCK_PASSWORD = "password123"
 
 MOCK_SS_PAPERS = [
     {
-        "paperId": "ss-1", "title": "Deep Learning for Education Survey",
+        "paperId": "ss-1", "title": "Machine Learning Education Survey for Computer Science",
         "authors": [{"name": "A. Author"}], "year": 2021, "citationCount": 300,
         "isRetracted": False, "externalIds": {"DOI": "10.1/ss1"},
         "venue": "Journal of Educational Technology",
@@ -44,7 +44,7 @@ MOCK_SS_PAPERS = [
         "url": "https://doi.org/10.1/ss1",
     },
     {
-        "paperId": "ss-2", "title": "Retracted ML Study in Education",
+        "paperId": "ss-2", "title": "Retracted Machine Learning Education Study in Computer Science",
         "authors": [{"name": "B. Author"}], "year": 2023, "citationCount": 5,
         "isRetracted": True, "externalIds": {"DOI": "10.1/ss2"},
         "venue": None, "publicationVenue": {}, "url": None,
@@ -53,13 +53,13 @@ MOCK_SS_PAPERS = [
 
 MOCK_OA_PAPERS = [
     {
-        "id": "https://openalex.org/W1", "title": "Deep Learning for Education Survey",
+        "id": "https://openalex.org/W1", "title": "Machine Learning Education Survey for Computer Science",
         "authorships": [{"author": {"display_name": "A. Author"}}],
         "publication_year": 2021, "cited_by_count": 300, "doi": "https://doi.org/10.1/ss1",
         "primary_location": {"source": {"display_name": "Journal of Educational Technology"}},
     },
     {
-        "id": "https://openalex.org/W2", "title": "Adaptive Tutoring Systems in Machine Learning Education",
+        "id": "https://openalex.org/W2", "title": "Adaptive Tutoring Systems in Machine Learning Education for Computer Science",
         "authorships": [{"author": {"display_name": "C. Author"}}],
         "publication_year": 2022, "cited_by_count": 40, "doi": "https://doi.org/10.1/oa2",
         "primary_location": {"source": {"display_name": "Computers & Education"}},
@@ -86,7 +86,7 @@ def mock_sources(monkeypatch, ss=None, oa=None, ss_error=False):
             ) for p in papers
         ]
 
-    async def fake_oa(query, limit):
+    async def fake_oa(query, limit, language=None):
         papers = oa if oa is not None else MOCK_OA_PAPERS
         return [
             src.Paper(
@@ -236,7 +236,7 @@ def test_research_run_prisma_and_citations(client, monkeypatch):
     tid, body = run_research(client, monkeypatch, h)
     stages = {s["stage"]: s["count"] for s in body["prisma"]}
     assert stages["identified"] == 3  # 2 SS + 2 OA - 1 dup
-    assert stages["duplicates_removed"] == 1
+    assert stages["duplicates_removed"] >= 1  # B4: 2 query/sumber -> dup lebih banyak
     # retracted ss-2 excluded at screening; low-credibility may be excluded at eligible
     assert stages["included"] >= 0 and "screened" in stages
     # citations endpoint

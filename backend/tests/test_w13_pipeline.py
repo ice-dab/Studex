@@ -132,7 +132,7 @@ def _mock_sources(monkeypatch, oa=None):
             publisher="Springer", doc_type="article",
         )]
 
-    async def fake_oa(query, limit):
+    async def fake_oa(query, limit, language=None):
         return oa or []
 
     monkeypatch.setattr(src, "_fetch_semantic_scholar", fake_ss)
@@ -232,7 +232,7 @@ def test_guided_fetch_includes_crossref_and_core(monkeypatch):
         return [src.Paper(id="ss1", title="SS Paper", authors=["A"], year=2020,
                           doi="10.1/ss", citation_count=10)]
 
-    async def fake_oa(query, limit):
+    async def fake_oa(query, limit, language=None):
         return [src.Paper(id="oa1", title="OA Paper", authors=["A"], year=2020,
                           doi="10.1/oa", citation_count=10)]
 
@@ -264,7 +264,7 @@ def test_guided_fetch_core_skipped_without_key(monkeypatch):
     async def fake_ss(query, limit):
         return []
 
-    async def fake_oa(query, limit):
+    async def fake_oa(query, limit, language=None):
         return [src.Paper(id="oa1", title="OA Paper", authors=["A"], year=2020,
                           doi="10.1/oa")]
 

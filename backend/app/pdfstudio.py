@@ -365,6 +365,22 @@ def pdf_compress(req: CompressRequest, user: User = Depends(current_user)) -> Co
     )
 
 
+def _output_name(src: WorkspaceFile, suffix: str, ext: str) -> str:
+    """M8b B5: nama file output = nama asli + sufiks, file asli tak tersentuh.
+    mis. 'report.pdf' -> 'report-converted.txt' (bukan 'converted.txt')."""
+    stem = (src.name or "file").rsplit(".", 1)[0] or "file"
+    return f"{stem}-{suffix}.{ext}"
+
+
+def _save_new(user: User, src: WorkspaceFile, data: bytes, ext: str,
+              suffix: str, kind: str | None = None,
+              name_ext: str | None = None) -> WorkspaceFile:
+    """Simpan output konversi sebagai file BARU (B5): nama ber-sufiks dari
+    nama asli; file asli tidak pernah ditimpa. name_ext = ekstensi pada nama
+    (md/html) bila beda dari ekstensi storage."""
+    return _save(user, data, ext, _output_name(src, suffix, name_ext or ext), kind=kind)
+
+
 @router.post("/pdf/convert", response_model=ConvertResponse)
 def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> ConvertResponse:
     db = _db()
@@ -395,7 +411,7 @@ def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> Conv
                 status_code=400,
                 detail="pdf target requires an image or txt/docx (markdown) input file",
             )
-        out_row = _save(user, data, "pdf", "converted.pdf")
+        out_row = _save_new(user, src, data, "pdf", "converted")  # B5: file baru
         _job(user, "convert", [req.file_id], out_row.id, {"target": "pdf"})
         return ConvertResponse(target="pdf", file_id=out_row.id,
                                download_url=ws.download_url(out_row.id))
@@ -406,7 +422,7 @@ def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> Conv
     try:
         if req.target == "txt":
             text = "\n\n".join(page.get_text() for page in doc)
-            out_row = _save(user, text.encode(), "txt", "converted.txt")
+            out_row = _save_new(user, src, text.encode(), "txt", "converted")  # B5
             _job(user, "convert", [req.file_id], out_row.id, {"target": "txt"})
             return ConvertResponse(target="txt", file_id=out_row.id,
                                    download_url=ws.download_url(out_row.id))
@@ -417,7 +433,8 @@ def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> Conv
                 parts.append(f"## Page {i}\n")
                 parts.append(page.get_text())
             text = "\n\n---\n\n".join(parts)
-            out_row = _save(user, text.encode(), "txt", "converted.md", kind="txt")
+            out_row = _save_new(user, src, text.encode(), "txt", "converted",
+                                kind="txt", name_ext="md")  # B5
             _job(user, "convert", [req.file_id], out_row.id, {"target": "md"})
             return ConvertResponse(target="md", file_id=out_row.id,
                                    download_url=ws.download_url(out_row.id))
@@ -437,7 +454,8 @@ def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> Conv
                 + "\n".join(sections) +
                 "\n</body>\n</html>\n"
             )
-            out_row = _save(user, page_html.encode(), "txt", "converted.html", kind="txt")
+            out_row = _save_new(user, src, page_html.encode(), "txt", "converted",
+                                kind="txt", name_ext="html")  # B5
             _job(user, "convert", [req.file_id], out_row.id, {"target": "html"})
             return ConvertResponse(target="html", file_id=out_row.id,
                                    download_url=ws.download_url(out_row.id))
@@ -453,7 +471,7 @@ def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> Conv
 
             buf = io.BytesIO()
             d.save(buf)
-            out_row = _save(user, buf.getvalue(), "docx", "converted.docx")
+            out_row = _save_new(user, src, buf.getvalue(), "docx", "converted")  # B5
             _job(user, "convert", [req.file_id], out_row.id, {"target": "docx"})
             return ConvertResponse(target="docx", file_id=out_row.id,
                                    download_url=ws.download_url(out_row.id))
@@ -468,7 +486,7 @@ def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> Conv
             for i, page in enumerate(doc, 1):
                 png = page.get_pixmap(dpi=100).tobytes("png")
                 _render_page_shrink(doc)
-                r = _save(user, png, "png", f"page-{i}.png")
+                r = _save_new(user, src, png, "png", f"page-{i}")  # B5: nama-1.png
                 ids.append(r.id)
             _job(user, "convert", [req.file_id], ids[0] if ids else None, {"target": "images"})
             return ConvertResponse(target="images", file_ids=ids)

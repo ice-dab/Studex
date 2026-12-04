@@ -25,7 +25,7 @@ CORE_API_URL = "https://api.core.ac.uk/v3/search/works"
 UNPAYWALL_URL = "https://api.unpaywall.org/v2"
 
 TTL_SECONDS = 900  # ~15 min, per PRD
-_cache: dict[str, tuple[float, list[Paper]]] = {}
+_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 _cache_max = 128
 
 FETCH_TIMEOUT = 15  # per attempt, W13 (was 10)
@@ -61,17 +61,17 @@ def compose_query(profile: dict[str, Any]) -> str:
     return " ".join(parts[:3]) or " ".join(topic) or "research"
 
 
-def _get_cache(key: str) -> list[Paper] | None:
+def _get_cache(key: str) -> dict[str, Any] | None:
     hit = _cache.get(key)
     if hit and hit[0] > time.monotonic():
         return hit[1]
     return None
 
 
-def _set_cache(key: str, papers: list[Paper]) -> None:
+def _set_cache(key: str, payload: dict[str, Any]) -> None:
     if len(_cache) > _cache_max:  # simple reset — small local app
         _cache.clear()
-    _cache[key] = (time.monotonic() + TTL_SECONDS, papers)
+    _cache[key] = (time.monotonic() + TTL_SECONDS, payload)
 
 
 def _ss_headers() -> dict[str, str]:
@@ -79,12 +79,12 @@ def _ss_headers() -> dict[str, str]:
     return {"x-api-key": key} if key else {}
 
 
-async def _fetch_with_retry(fetcher, *args):
+async def _fetch_with_retry(fetcher, *args, **kwargs):
     """One retry per source (W13); caller handles final failure gracefully."""
     last: Exception | None = None
     for _ in range(RETRIES + 1):
         try:
-            return await fetcher(*args)
+            return await fetcher(*args, **kwargs)
         except Exception as e:  # noqa: BLE001 — degrade, never raise
             last = e
             await asyncio.sleep(0.5)
@@ -183,8 +183,9 @@ def _oa_doc_type(t: str | None) -> str | None:
     return _OA_TYPE_MAP.get((t or "").lower())
 
 
-async def _fetch_openalex(query: str, limit: int) -> list[Paper]:
-    """OpenAlex search. Cursor pagination when limit > 100 (mailto pool helps)."""
+async def _fetch_openalex(query: str, limit: int, language: str | None = None) -> list[Paper]:
+    """OpenAlex search. Cursor pagination when limit > 100 (mailto pool helps).
+    M8b B7: param language (default EN) — filter hasil non-EN sejak sumber."""
     collected: list[Paper] = []
     cursor: str | None = "*"
     remaining = limit
@@ -197,6 +198,8 @@ async def _fetch_openalex(query: str, limit: int) -> list[Paper]:
                 "select": OA_SELECT,
                 "cursor": cursor,
             }
+            if language:
+                params["language"] = language  # B7: e.g. 'en'
             key = os.environ.get("OPENALEX_API_KEY")
             headers = {"api_key": key} if key else {}  # keyless works; mailto improves pool
             email = os.environ.get("OPENALEX_EMAIL", "team@studex.app")  # polite placeholder
@@ -506,62 +509,123 @@ _SOURCE_FETCHERS = {
 }
 
 
-async def guided_fetch(profile: dict[str, Any], limit: int = 20) -> dict[str, Any]:
-    """F01b/W13: compose query, fetch all sources in parallel (retry x1 each),
-    dedup (DOI + exact title + fuzzy). Target: raise limit for dedup >= 100.
+def source_errors_of(fetched: dict[str, Any]) -> list[dict[str, str]]:
+    """M8b: {source, reason} untuk FE 'sumber X tidak tersedia'."""
+    out: list[dict[str, str]] = []
+    for e in fetched.get("source_errors") or []:
+        if isinstance(e, dict):
+            out.append({"source": e.get("source", ""), "reason": e.get("reason", "")})
+        else:  # legacy "name: reason" string
+            name, _, reason = str(e).partition(":")
+            out.append({"source": name.strip(), "reason": reason.strip()})
+    return out
 
-    Never raises on source failure — degrades gracefully. Returns
-    {query, papers, sources_used, errors, duplicates_removed, progress}.
+
+async def guided_fetch(profile: dict[str, Any], limit: int = 20) -> dict[str, Any]:
+    """M8b B4: dua query (frasa + kata kunci) fetch paralel per sumber,
+    dedup, rerank relevansi. Never raises on source failure.
+
+    Returns {query, queries, papers, sources_used, source_errors, errors,
+    duplicates_removed, relevance_dropped, progress, per_source}.
     """
+    from .credibility import score_paper
+    from .relevance import expand_query, rerank
+
     query = compose_query(profile)
-    cache_key = f"{query}:{limit}"
+    context = (profile.get("context") or profile.get("project_context") or "")
+    expansion = expand_query(query, context)
+    queries = expansion["queries"][:2]
+    cache_key = f"{query}|{context}|{limit}"
     cached = _get_cache(cache_key)
     if cached is not None:
-        return {"query": query, "papers": cached, "sources_used": ["cache"], "errors": [],
-                "duplicates_removed": 0, "progress": ["cache_hit"]}
+        return dict(cached, query=query, cache_hit=True)
 
     progress: list[str] = [f"query_expansion:{query}"]
-    tasks: dict[str, Any] = {}
+    tasks: dict[str, asyncio.Task] = {}
+    # M8b B7: default filter bahasa EN (preferensi user bila ada).
+    target_lang = (profile.get("language") or "en").strip().lower() or "en"
     for name, attr in _SOURCE_FETCHERS.items():
         if name == "core" and not os.environ.get("CORE_API_KEY"):
             progress.append("source_skipped:core:no_key")
             continue  # optional source: no task at all without key
         fetcher = globals()[attr]
-        tasks[name] = asyncio.ensure_future(_fetch_with_retry(fetcher, query, limit))
+        for q in queries:
+            fq = name + ":" + q
+            kw = {"language": target_lang} if name == "openalex" else {}
+            tasks[fq] = asyncio.ensure_future(
+                _fetch_with_retry(fetcher, q, limit, **kw))
+    source_errors: list[dict[str, str]] = []
     errors: list[str] = []
-    results: dict[str, list[Paper]] = {}
+    per_source: dict[str, dict[str, Any]] = {}
     done, pending = await asyncio.wait(
         tasks.values(), timeout=30, return_when=asyncio.ALL_COMPLETED,
     )
-    for name, task in tasks.items():
+    for fq, task in tasks.items():
+        name, q = fq.split(":", 1)
+        src = per_source.setdefault(name, {"query": None, "count": 0})
         if task in done and task.exception() is None:
-            results[name] = task.result()
-            progress.append(f"source_done:{name}:{len(results[name])}")
+            n = len(task.result())
+            src["count"] += n
+            if src["query"] is None or (src["query"] != queries[0] and q == queries[0]):
+                src["query"] = q
+            progress.append(f"source_done:{name}:{n}")
         else:
-            msg = f"{name}: unavailable"
-            if task in done and task.exception() is not None:
-                msg = f"{name}: {type(task.exception()).__name__}"
-            errors.append(msg)
-            progress.append(f"source_failed:{name}")
-    for name, task in tasks.items():
-        if name not in results and not task.done():
+            exc = task.exception() if task in done else None
+            resp = getattr(exc, "response", None) if exc is not None else None
+            status = getattr(resp, "status_code", None) if resp is not None else None
+            if task not in done or exc is None:
+                reason = "timeout"
+            elif status is not None:
+                reason = f"HTTP {status}"
+            else:
+                reason = f"error: {type(exc).__name__}"
+            src["error"] = reason
+            source_errors.append({"source": name, "reason": reason})
+            errors.append(f"{name}: {reason}")
+            progress.append(f"source_failed:{name}:{reason}")
+    for fq, task in tasks.items():
+        if not task.done():
             task.cancel()
 
-    if not results:  # all dead
-        return {"query": query, "papers": [], "sources_used": [], "errors": errors,
-                "duplicates_removed": 0, "progress": progress}
+    if not any(v.get("count") for v in per_source.values()):
+        return {"query": query, "queries": queries, "papers": [], "sources_used": [],
+                "source_errors": source_errors, "errors": errors,
+                "duplicates_removed": 0, "relevance_dropped": [], "progress": progress,
+                "per_source": per_source}
 
     merged: list[Paper] = []
     sources_used: list[str] = []
     for name in ("semantic_scholar", "openalex", "crossref", "core"):
-        if name in results:
+        if per_source.get(name, {}).get("count"):
             sources_used.append(name)
-            for p in results[name]:
-                merged.append(p.model_copy(update={"source": name}))
+            for q in queries:
+                fq = name + ":" + q
+                task = tasks.get(fq)
+                if task and task in done and task.exception() is None:
+                    for p in task.result():
+                        merged.append(p.model_copy(update={"source": name}))
 
     progress.append(f"merged:{len(merged)}")
     unique, removed = dedup(merged)
     progress.append(f"deduped:{len(unique)}:-{removed}")
-    _set_cache(cache_key, unique)
-    return {"query": query, "papers": unique, "sources_used": sources_used, "errors": errors,
-            "duplicates_removed": removed, "progress": progress}
+    # M8b B7: paper non-EN yang lolos filter -> terjemahan judul+abstrak
+    # (label bahasa asli tetap; fallback jujur bila LLM tidak aktif).
+    from .langdetect import translate_text
+
+    for p in unique:
+        if (p.language or "").lower() in ("", "en"):
+            continue
+        p.translated_title = translate_text(p.title or "", target_lang)
+        if (p.abstract or "").strip():
+            p.translated_abstract = translate_text(p.abstract or "", target_lang)
+    # B4 rerank: relevansi dulu lalu kredibilitas; paper relevansi rendah dibuang
+    kept, relevance_dropped = rerank(unique, query, context,
+                                     credibility_of=lambda p: score_paper(p).score)
+    progress.append(f"reranked:{len(kept)}:-{len(relevance_dropped)}")
+    out = {"query": query, "queries": queries, "papers": kept,
+           "sources_used": sources_used, "source_errors": source_errors,
+           "errors": errors, "duplicates_removed": removed,
+           "relevance_dropped": [d["title"] for d in relevance_dropped],
+           "progress": progress, "per_source": per_source}
+    _set_cache(cache_key, out)
+    return out

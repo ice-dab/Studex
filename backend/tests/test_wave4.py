@@ -506,7 +506,7 @@ def _make_topic_with_journals(client, h, monkeypatch, included=2):
     assert r.status_code == 200, r.text
 
     papers = [
-        src.Paper(id=f"p{i}", title=f"Paper {i} on machine learning education",
+        src.Paper(id=f"p{i}", title=f"Paper {i} on machine learning education computer science",
                   authors=[f"Author {i}"], year=2022, citation_count=100,
                   doi=f"10.1/p{i}", source_url=f"https://example.org/paper{i}.pdf",
                   journal="Journal of Testing", publisher="TestPub")
@@ -516,7 +516,7 @@ def _make_topic_with_journals(client, h, monkeypatch, included=2):
     async def fake_ss(query, limit):
         return papers
 
-    async def fake_oa(query, limit):
+    async def fake_oa(query, limit, language=None):
         return []
 
     monkeypatch.setattr(src, "_fetch_semantic_scholar", fake_ss)

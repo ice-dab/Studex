@@ -11,6 +11,10 @@ class CredibilityResult(BaseModel):
     metadata_complete: bool
     reasons: list[str]
     narrative: str
+    # M8b B4: tier SATU sumber kebenaran = scoring.tier_of (High>=75,
+    # Medium 50-74, Low<50), dihitung server. FE dilarang menderivasi tier
+    # dari citation_band (bug '85 (LOW)': band sitasi = "low" bukan tier).
+    tier: str = Field(default="Low")
 
 
 class Paper(BaseModel):
@@ -40,6 +44,12 @@ class Paper(BaseModel):
     score_v2: dict | None = None
     # W14 F5: abstract text (metadata from the source API; never paywall scrape)
     abstract: str | None = None
+    # M8b B4: relevansi query-vs-paper (terpisah dari kredibilitas) 0-100.
+    relevance: int | None = None
+    matched_terms: list[str] = []  # konsep query yang tercakup judul/abstrak
+    # M8b B7: terjemahan judul/abstrak paper non-EN (fallback jujur tanpa LLM).
+    translated_title: dict | None = None
+    translated_abstract: dict | None = None
 
 
 class ScoreBreakdownComponent(BaseModel):
@@ -65,6 +75,10 @@ class SearchRequest(BaseModel):
 class SearchResponse(BaseModel):
     query: str
     results: list[Paper]
+    # M8b B4: sumber gagal/terdegradasi — FE menampilkan 'sumber X tidak
+    # tersedia', BUKAN fallback sampah.
+    source_errors: list[dict[str, str]] = []
+    queries: list[str] = []
 
 
 class CredibilityRequest(Paper):

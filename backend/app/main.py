@@ -19,6 +19,9 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, Field
+
+from .langdetect import detect_language, translate_text  # M8b B7/poin 21
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session as OrmSession
 
@@ -281,6 +284,102 @@ def transcribe_targets(ext: str = Query(min_length=1, max_length=8),
         raise HTTPException(status_code=422, detail=str(e))
 
 
+# ---- M8b poin 21 (RUN_ID=473942a4): POST /api/ask-relevance ----
+
+
+class AskRelevancePaper(BaseModel):
+    """Paper yang ditanyakan: judul wajib; abstrak/DOI/link opsional."""
+
+    title: str = Field(min_length=1, max_length=500)
+    abstract: str | None = Field(default=None, max_length=20_000)
+    doi: str | None = Field(default=None, max_length=256)
+    link: str | None = Field(default=None, max_length=2000)
+    language: str | None = Field(default=None, max_length=16)
+
+
+class AskRelevanceRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=500)  # topik/queries project
+    paper: AskRelevancePaper
+
+
+@app.post("/api/ask-relevance")
+def ask_relevance(req: AskRelevanceRequest,
+                  user: User = Depends(current_user)) -> dict:
+    """Poin 21: tanya relevansi satu referensi vs topik SEBELUM masuk
+    workspace. Deterministik (reranker + alasan konsep), tanpa LLM.
+
+    Kontrak: {relevant, relevance_score, reasons[], covered_concepts[],
+    missing[], recommendation: 'include'|'skip', language, translated}.
+    """
+    from .relevance import score_relevance
+
+    title, abstract = req.paper.title, req.paper.abstract or ""
+    lang = (req.paper.language or
+            detect_language(title + " " + abstract))
+    translated = None
+    if lang != "en":
+        t = translate_text(title, "en")
+        a = translate_text(abstract, "en") if abstract.strip() else None
+        translated = {"title": t, "abstract": a}
+        # relevansi dihitung pada teks gabungan asli+terjemahan supaya
+        # konsep EN query tetap tertangkap di paper non-EN (B7+B4).
+        # Tanpa LLM, terjemahan = teks asli (fallback jujur); skor
+        # dihitung dari teks asli — tetap deterministik.
+        title_for_rel = title if t["mode"] == "fallback" else t["text"]
+        abs_for_rel = abstract if (a is None or a["mode"] == "fallback") \
+            else a["text"]
+        if a is None and abstract.strip():
+            abs_for_rel = abstract
+        abstract = abs_for_rel if abstract.strip() else ""
+        title_rel = (title + " " + title_for_rel).strip()
+    else:
+        title_rel = title
+    r = score_relevance(req.query, title_rel, abstract or None)
+    concepts = _concepts_of(req.query)
+    covered, missing = [], []
+    matched = set(r.get("matched_terms") or [])
+    for c in concepts:
+        if c in matched or any(m.startswith(c) for m in matched):
+            covered.append(c)
+        else:
+            missing.append(c)
+    reasons: list[str] = []
+    if covered:
+        reasons.append(
+            f"Konsep topik yang tercakup: {', '.join(covered)}.")
+    if missing:
+        reasons.append(
+            f"Konsep topik yang belum tercakup: {', '.join(missing)}. "
+            "Judul/abstrak paper tidak memuat konsep ini.")
+    reasons.append(f"Skor relevansi deterministik: {r['score']}/100 "
+                   f"(cakupan konsep {r['covered']}/{r['required']}).")
+    relevant = bool(r["passes"])
+    if not relevant:
+        reasons.append(
+            "Rekomendasi: cari referensi lain — paper ini tidak memuat "
+            "konsep topik cukup banyak untuk dipakai.")
+    rec = "include" if relevant else "skip"
+    if not relevant and r["covered"] > 0:
+        rec = "skip"
+        reasons.append(
+            f"Paper memuat {r['covered']} konsep tapi ambang minimal "
+            f"{r['required']} — jarak konsepnya jauh.")
+    return {"relevant": relevant,
+            "relevance_score": r["score"],
+            "reasons": reasons,
+            "covered_concepts": covered,
+            "missing": missing,
+            "recommendation": rec,
+            "language": lang or "en",
+            "translated": translated}
+
+
+def _concepts_of(query: str) -> list[str]:
+    from .relevance import _concepts
+
+    return _concepts(query)
+
+
 @app.post("/api/search")
 def search(req: SearchRequest, user: User = Depends(current_user)) -> SearchResponse:
     import asyncio
@@ -292,7 +391,9 @@ def search(req: SearchRequest, user: User = Depends(current_user)) -> SearchResp
         p.model_copy(update={"credibility": score_paper(p)})
         for p in fetched["papers"]
     ]
-    return SearchResponse(query=req.query, results=results)
+    return SearchResponse(query=req.query, results=results,
+                          source_errors=fetched.get("source_errors", []),
+                          queries=fetched.get("queries", []))
 
 
 @app.post("/api/credibility")

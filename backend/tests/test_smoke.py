@@ -27,7 +27,7 @@ import pytest  # noqa: E402
 def _mock_sources(monkeypatch):
     import app.sources as src
 
-    async def fake(query, limit):
+    async def fake(query, limit, language=None):
         return [
             src.Paper(id="sample-001", title="Deep Learning for Education: A Survey",
                       authors=["A. Author", "B. Author"], year=2020, citation_count=850,
