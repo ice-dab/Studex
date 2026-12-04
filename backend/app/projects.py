@@ -368,6 +368,31 @@ def open_workspace(wid: str, user: User = Depends(current_user)) -> dict:
         db.close()
 
 
+def _purge_project_rows(db: OrmSession, pids: list[str]) -> None:
+    """Hapus SEMUA baris dependen project (autopilot runs/events/artifacts,
+    draft_versions, sources, brief, sesi+hasil ask, documents, project).
+    Caller commit. File fisik tidak disentuh (kembali ke library)."""
+    if not pids:
+        return
+    run_ids = db.scalars(select(AutopilotRun.id)
+                         .where(AutopilotRun.project_id.in_(pids))).all()
+    if run_ids:
+        db.execute(delete(Artifact).where(Artifact.run_id.in_(run_ids)))
+        db.execute(delete(RunEvent).where(RunEvent.run_id.in_(run_ids)))
+    db.execute(delete(DraftVersion).where(DraftVersion.project_id.in_(pids)))
+    db.execute(delete(ProjectSource).where(ProjectSource.project_id.in_(pids)))
+    if run_ids:
+        db.execute(delete(AutopilotRun).where(AutopilotRun.id.in_(run_ids)))
+    db.execute(delete(ProjectBrief).where(ProjectBrief.project_id.in_(pids)))
+    psids = db.scalars(select(AskSession.id).where(
+        AskSession.scope_type == "project", AskSession.scope_id.in_(pids))).all()
+    if psids:
+        db.execute(delete(AskResult).where(AskResult.session_id.in_(psids)))
+        db.execute(delete(AskSession).where(AskSession.id.in_(psids)))
+    db.execute(delete(Document).where(Document.project_id.in_(pids)))
+    db.execute(delete(Project).where(Project.id.in_(pids)))
+
+
 @router.delete("/workspaces/{wid}")
 def delete_workspace(wid: str, user: User = Depends(current_user)) -> dict:
     """M8: hapus workspace + cascade (projects, documents, ask sessions/results,
@@ -380,26 +405,7 @@ def delete_workspace(wid: str, user: User = Depends(current_user)) -> dict:
     try:
         ws = _owned_workspace(db, user, wid)
         pids = db.scalars(select(Project.id).where(Project.workspace_id == wid)).all()
-        if pids:
-            # run-scoped rows (autopilot)
-            run_ids = db.scalars(select(AutopilotRun.id)
-                                 .where(AutopilotRun.project_id.in_(pids))).all()
-            if run_ids:
-                db.execute(delete(Artifact).where(Artifact.run_id.in_(run_ids)))
-                db.execute(delete(RunEvent).where(RunEvent.run_id.in_(run_ids)))
-                db.execute(delete(AutopilotRun).where(AutopilotRun.id.in_(run_ids)))
-            db.execute(delete(DraftVersion).where(DraftVersion.project_id.in_(pids)))
-            db.execute(delete(ProjectSource).where(ProjectSource.project_id.in_(pids)))
-            db.execute(delete(ProjectBrief).where(ProjectBrief.project_id.in_(pids)))
-            # sessions project-scoped
-            psids = db.scalars(select(AskSession.id).where(
-                AskSession.scope_type == "project",
-                AskSession.scope_id.in_(pids))).all()
-            if psids:
-                db.execute(delete(AskResult).where(AskResult.session_id.in_(psids)))
-                db.execute(delete(AskSession).where(AskSession.id.in_(psids)))
-            db.execute(delete(Document).where(Document.project_id.in_(pids)))
-            db.execute(delete(Project).where(Project.id.in_(pids)))
+        _purge_project_rows(db, list(pids))
         # sessions workspace-scoped (termasuk 'General')
         wsids = db.scalars(select(AskSession.id).where(
             AskSession.scope_type == "workspace", AskSession.scope_id == wid)).all()
@@ -566,13 +572,7 @@ def delete_project(wid: str, pid: str, user: User = Depends(current_user)) -> di
     db = _db()
     try:
         _owned_project(db, user, wid, pid)
-        sids = db.scalars(select(AskSession.id).where(
-            AskSession.scope_type == "project", AskSession.scope_id == pid)).all()
-        if sids:
-            db.execute(delete(AskResult).where(AskResult.session_id.in_(sids)))
-            db.execute(delete(AskSession).where(AskSession.id.in_(sids)))
-        db.execute(delete(Document).where(Document.project_id == pid))
-        db.execute(delete(Project).where(Project.id == pid))
+        _purge_project_rows(db, [pid])
         db.commit()
         return {"ok": True}
     finally:

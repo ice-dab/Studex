@@ -28,8 +28,10 @@ from .db import (
     CitationStat,
     Document,
     DraftVersion,
+    LiteratureMatrix,
     PaperAICache,
     PaperDraft,
+    PdfToolJob,
     PrismaStage,
     Profile,
     Project,
@@ -48,6 +50,7 @@ from .db import (
     WorkspacePaper,
 )
 from .deps import current_user
+from .projects import _purge_project_rows
 
 log = logging.getLogger("studex.account")
 router = APIRouter(prefix="/api", tags=["m8"])
@@ -69,6 +72,7 @@ def delete_account(request: Request, body: DeleteAccountRequest,
     if not verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=403, detail="Wrong password")
     uid = user.id
+    avatar_name = user.avatar_path  # nama file uuid.ext (bukan {uid}.ext)
     db: OrmSession = SessionLocal()
     try:
         # 1) logout semua sesi (token tidak valid lagi setelah commit)
@@ -78,24 +82,7 @@ def delete_account(request: Request, body: DeleteAccountRequest,
         if wids:
             pids = db.scalars(select(Project.id)
                               .where(Project.workspace_id.in_(wids))).all()
-            if pids:
-                run_ids = db.scalars(select(AutopilotRun.id)
-                                     .where(AutopilotRun.project_id.in_(pids))).all()
-                if run_ids:
-                    db.execute(delete(Artifact).where(Artifact.run_id.in_(run_ids)))
-                    db.execute(delete(RunEvent).where(RunEvent.run_id.in_(run_ids)))
-                    db.execute(delete(AutopilotRun).where(AutopilotRun.id.in_(run_ids)))
-                db.execute(delete(DraftVersion).where(DraftVersion.project_id.in_(pids)))
-                db.execute(delete(ProjectSource).where(ProjectSource.project_id.in_(pids)))
-                db.execute(delete(ProjectBrief).where(ProjectBrief.project_id.in_(pids)))
-                psids = db.scalars(select(AskSession.id).where(
-                    AskSession.scope_type == "project",
-                    AskSession.scope_id.in_(pids))).all()
-                if psids:
-                    db.execute(delete(AskResult).where(AskResult.session_id.in_(psids)))
-                    db.execute(delete(AskSession).where(AskSession.id.in_(psids)))
-                db.execute(delete(Document).where(Document.project_id.in_(pids)))
-                db.execute(delete(Project).where(Project.id.in_(pids)))
+            _purge_project_rows(db, list(pids))
             wsids = db.scalars(select(AskSession.id).where(
                 AskSession.scope_type == "workspace",
                 AskSession.scope_id.in_(wids))).all()
@@ -114,6 +101,7 @@ def delete_account(request: Request, body: DeleteAccountRequest,
         tids = db.scalars(select(ResearchTopic.id)
                           .where(ResearchTopic.user_id == uid)).all()
         if tids:
+            db.execute(delete(LiteratureMatrix).where(LiteratureMatrix.topic_id.in_(tids)))
             db.execute(delete(TopicJournal).where(TopicJournal.topic_id.in_(tids)))
             db.execute(delete(PrismaStage).where(PrismaStage.topic_id.in_(tids)))
             db.execute(delete(CitationStat).where(CitationStat.topic_id.in_(tids)))
@@ -131,6 +119,7 @@ def delete_account(request: Request, body: DeleteAccountRequest,
             db.execute(delete(WorkspaceFile).where(WorkspaceFile.user_id == uid))
         # 6) media & tools & profile & user
         db.execute(delete(SttJob).where(SttJob.user_id == uid))
+        db.execute(delete(PdfToolJob).where(PdfToolJob.user_id == uid))
         db.execute(delete(Transcript).where(Transcript.user_id == uid))
         db.execute(delete(Profile).where(Profile.user_id == uid))
         db.execute(delete(User).where(User.id == uid))
@@ -149,11 +138,8 @@ def delete_account(request: Request, body: DeleteAccountRequest,
             pass
     # avatar + user dir (best-effort)
     try:
-        from .me import avatar_dir
-        for ext in ("jpg", "png", "webp"):
-            fp = avatar_dir() / f"{uid}.{ext}"
-            if fp.exists():
-                os.unlink(fp)
+        from .me import _unlink
+        _unlink(avatar_name)
     except Exception:  # noqa: BLE001 — cleanup disk tidak boleh gagalkan 200
         pass
     try:
