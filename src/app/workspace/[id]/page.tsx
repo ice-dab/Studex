@@ -19,6 +19,7 @@ import { AskPanel } from "@/components/AskPanel";
 import { NewProjectModal } from "@/components/dashboard-v2/NewProjectModal";
 import {
   errorKind,
+  type ErrorKind,
   getProjects,
   getWorkspace,
   getWorkspaceTemplates,
@@ -40,7 +41,7 @@ function wsTypeLabel(type: string | null): string {
   }
 }
 
-function errKey(kind: "not_found" | "forbidden" | "server" | "offline"): string {
+function errKey(kind: ErrorKind): string {
   switch (kind) {
     case "not_found": return "workspace.errNotFound";
     case "forbidden": return "workspace.errForbidden";
@@ -73,7 +74,7 @@ export default function WorkspaceViewPage() {
   const [ws, setWs] = useState<WsWorkspace | null>(null);
   const [projects, setProjects] = useState<WsProject[] | null>(null);
   const [templates, setTemplates] = useState<WsTemplateItem[] | null>(null);
-  const [errKind, setErrKind] = useState<"not_found" | "forbidden" | "server" | "offline" | null>(null);
+  const [errKind, setErrKind] = useState<ErrorKind | null>(null);
   const [projModalOpen, setProjModalOpen] = useState(false);
 
   const handleAuthErr = useCallback(

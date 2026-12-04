@@ -504,10 +504,31 @@ class AskResultCitation(BaseModel):
     segment_index: int
 
 
+class AskSearchResult(BaseModel):
+    # M2: hasil literature search di 0-dokumen — sumber publik, BUKAN
+    # dokumen milik user (file_id/file_name selalu None di jalur search).
+    title: str | None = None
+    doi: str | None = None
+    year: int | None = None
+    authors: list[str] = []
+    venue: str | None = None
+    url: str | None = None
+    abstract: str | None = None
+    citation_count: int | None = None
+    source: str | None = None
+    credibility: dict | None = None
+    file_id: str | None = None
+    file_name: str | None = None
+
+
 class AskResponse(BaseModel):
     answer: str
-    mode: str  # "ilmu" | "extractive"
+    mode: str  # "ilmu" | "extractive" | "general" (M2 additive)
     citations: list[AskResultCitation]
+    # M2 additive — klien lama tidak membaca ini, tetap kompatibel:
+    grounded: bool = True  # mode="general" -> selalu false
+    degraded_reason: str | None = None  # null | "llm_unavailable" | "llm_timeout"
+    search_results: list[AskSearchResult] = []  # hanya jalur 0-dokumen
 
 
 # ---- Wave 6: rule-based research advisor ----

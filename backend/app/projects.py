@@ -33,6 +33,7 @@ from .db import (
 from .deps import current_user
 from .general_ask import ask_general
 from .research_assistant import ask_question, doc_chunks
+from .sources import guided_fetch  # M2: helper search — hanya dipanggil, tidak diubah
 from .workspace import owned_file, save_file_handle, validate_ext
 
 log = logging.getLogger(__name__)
@@ -66,6 +67,14 @@ class AttachRequest(BaseModel):
 class AskScopedRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     session_id: str | None = Field(default=None, max_length=64)
+
+    @field_validator("question")
+    @classmethod
+    def _question_not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("question must contain non-whitespace characters")
+        return v
 
 
 # ---- W9-B1: dashboard metadata (opsional pada PATCH) ----
@@ -760,6 +769,62 @@ def _citations_with_provenance(citations: list, chunk_provenance: dict[int, tupl
     return out
 
 
+# ---- M2: literature search helper untuk jalur ask 0-dokumen ----
+# Helper murni — hanya MEMANGGIL guided_fetch (sources.py) + score_paper
+# (credibility.py); tidak mengubah scoring. Module-level alias
+# `guided_fetch` agar tes bisa mem-patch tanpa menyentuh sources.py.
+
+SEARCH_TIMEOUT_S = float(os.environ.get("M2_SEARCH_TIMEOUT_S", "5"))
+
+
+def _search_paper_out(p) -> dict:
+    """Sitasi search — TIDAK mengklaim dokumen project (tanpa file_id/file_name
+    dokumen; field ini di-set None eksplisit supaya klien tidak ambigu)."""
+    return {
+        "title": getattr(p, "title", None),
+        "doi": getattr(p, "doi", None),
+        "year": getattr(p, "year", None),
+        "authors": getattr(p, "authors", None) or [],
+        "venue": getattr(p, "venue", None),
+        "url": getattr(p, "url", None),
+        "abstract": getattr(p, "abstract", None),
+        "citation_count": getattr(p, "citation_count", None),
+        "source": getattr(p, "source", None),
+        "credibility": getattr(p, "credibility", None),
+        # eksplisit: bukan dokumen milik user/project
+        "file_id": None,
+        "file_name": None,
+    }
+
+
+async def _literature_search_async(question: str, limit: int = 5) -> list[dict]:
+    from .credibility import score_paper  # dipanggil, tidak diubah
+
+    fetched = await asyncio.wait_for(
+        guided_fetch({"research_topic": question, "field": "", "level": ""},
+                     limit=limit),
+        timeout=SEARCH_TIMEOUT_S)
+    out = []
+    for p in fetched.get("papers", [])[:limit]:
+        try:
+            p = p.model_copy(update={"credibility": score_paper(p)})
+        except Exception:  # scoring helper hanya pelengkap; jangan gagalkan ask
+            pass
+        out.append(_search_paper_out(p))
+    return out
+
+
+def literature_search(question: str, limit: int = 5) -> list[dict]:
+    """Jalankan literature search existing; gagal/timeout -> [] (degradasi,
+    respons tetap 200 dengan search_results kosong)."""
+    try:
+        return asyncio.run(_literature_search_async(question, limit))
+    except Exception as ex:  # noqa: BLE001 — degrade, never 500
+        log.warning("ask literature_search degraded (%s: %s)",
+                    type(ex).__name__, ex)
+        return []
+
+
 def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
             req: AskScopedRequest) -> dict:
     if req.session_id:
@@ -811,15 +876,21 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
         seg_offset += len(chunks)
         all_chunks.extend(chunks)
     if not all_chunks:
-        # BUG 2 (TASK-2026-12-03-BUGSITUDEX): 0 dokumen bukan error —
-        # jawab umum via ILMU/llm tanpa konteks dokumen, jangan 400.
+        # BUG 2 (TASK-2026-12-03-BUGSITUDEX) / M2: 0 dokumen bukan error —
+        # jawab umum via ILMU/llm tanpa konteks dokumen (mode="general",
+        # grounded=false), plus hasil literature search (sumber publik,
+        # BUKAN dokumen milik scope — citations tetap kosong).
         result = ask_general(req.question)
+        search_results = literature_search(req.question)
         citations: list = []
         db.add(AskResult(session_id=sess.id, question=req.question, answer=result["answer"],
                          mode=result["mode"], citations=citations))
         db.commit()
         return {"session_id": sess.id, "answer": result["answer"], "mode": result["mode"],
-                "citations": citations, "skipped_files": skipped_files or None}
+                "citations": citations, "skipped_files": skipped_files or None,
+                "grounded": result["grounded"],
+                "degraded_reason": result["degraded_reason"],
+                "search_results": search_results}
 
     result = ask_question(req.question, all_chunks)
     citations = _citations_with_provenance(result["citations"], provenance)
@@ -827,7 +898,8 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
                      mode=result["mode"], citations=citations))
     db.commit()
     return {"session_id": sess.id, "answer": result["answer"], "mode": result["mode"],
-            "citations": citations, "skipped_files": skipped_files or None}
+            "citations": citations, "skipped_files": skipped_files or None,
+            "grounded": True, "degraded_reason": None, "search_results": []}
 
 
 @router.post("/workspaces/{wid}/ask")

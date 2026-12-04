@@ -27,3 +27,9 @@
 - CSP `next.config.mjs`: `connect-src` memuat `https://api.situdex.space` eksplisit; localhost hanya `NODE_ENV!=="production"`.
 - E-27 converter: "Failed to fetch" di uji lokal (port 3100) = artefak CORS (origin lokal tidak di allow-list, opsi preflight 400). Di produksi https://situdex.space: konversi PDF->md SUKSES ("Result m1-retest.md Download"), host API = api.situdex.space saja. Tidak ada perubahan infra.
 - Baseline gerbang M1: build rc=0, typecheck rc=0, lint rc=0, pytest 373 pass / 4 fail pre-existing (test_media_child/test_media_queue, env ffmpeg lokal, sama sebelum perubahan M1 — diverifikasi ulang tanpa diff).
+
+## 2026-12-04 — M2: kontrak Q&A 0-dokumen (E-15/E-16)
+- BE: respons ask additive `mode:"general"`, `grounded:false`, `degraded_reason`, `search_results` (literature search via helper murni; scoring.py/credibility.py hanya dipanggil, tidak diubah). 0-dokumen -> 200 (bukan 400).
+- Pemetaan error FE: 422->validation, 504/408/Abort->timeout, degraded_reason->llm_unavailable, mode=general->no_documents (label "belum ada dokumen"), fetch gagal->offline. 4 kode unik EN/BM.
+- TDD: test_m2_ask_contract.py RED 6 fail -> GREEN 10 pass; suite 383 pass / 4 pre-existing (media, ffmpeg env). w21/w14 tanpa edit: hijau.
+- Bukti FE: m2_error_kinds.py 9/9 PASS (mock route, 4 kind + badge 390/1440 + daftar DOI search).

@@ -58,11 +58,24 @@ export interface WsCitation {
   project_name: string | null;
 }
 
+// M2: hasil literature search ringkas dari BE (tipe longgar — hanya field
+// yang ditampilkan FE yang diketik; field lain diabaikan via index signature).
+export interface WsSearchResultItem {
+  title: string | null;
+  doi?: string | null;
+  url?: string | null;
+  [key: string]: unknown;
+}
+
 export interface WsAskResponse {
   session_id: string;
   answer: string;
-  mode: "ilmu" | "extractive";
+  mode: "ilmu" | "extractive" | "general";
   citations: WsCitation[];
+  // M2 additive — BE lama tanpa field ini tetap kompatibel (optional).
+  grounded?: boolean;
+  degraded_reason?: null | "llm_unavailable" | "llm_timeout";
+  search_results?: WsSearchResultItem[];
 }
 
 export interface WsSessionSummary {
@@ -142,14 +155,28 @@ export function getWorkspaceTemplates(wid: string): Promise<{ workspace_id: stri
   return request<{ workspace_id: string; type: string; templates: WsTemplateItem[] }>(`/api/workspaces/${wid}/templates`);
 }
 
-/** Kategori error spesifik (spec §3): not found / no permission / server / offline. */
-export function errorKind(e: unknown): "not_found" | "forbidden" | "server" | "offline" {
+/** Kategori error spesifik (spec §3 + M2): not found / no permission / server /
+ * offline + 4 kind Q&A baru (validation / timeout / llm_unavailable / no_documents).
+ * `res` opsional = respons ask 200 yang sukses namun perlu label khusus (M2). */
+export type ErrorKind =
+  | "not_found" | "forbidden" | "server" | "offline"
+  | "validation" | "timeout" | "llm_unavailable" | "no_documents";
+
+export function errorKind(e: unknown, res?: WsAskResponse | null): ErrorKind {
+  // M2: mode="general" -> grounded=false, BUKAN error — label informatif.
+  if (res && res.mode === "general" && !res.citations?.length) {
+    if (res.degraded_reason) return res.degraded_reason === "llm_timeout" ? "timeout" : "llm_unavailable";
+    return "no_documents";
+  }
   if (e instanceof ApiError) {
     if (e.status === 0) return "offline";
+    if (e.status === 422) return "validation";
+    if (e.status === 408 || e.status === 504) return "timeout";
     if (e.status === 404) return "not_found";
     if (e.status === 401 || e.status === 403) return "forbidden";
     return "server";
   }
+  if (e instanceof Error && e.name === "AbortError") return "timeout";
   return "server";
 }
 

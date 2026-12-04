@@ -9,6 +9,7 @@ import { useT } from "@/i18n/w12b";
 import {
   askProject,
   askWorkspace,
+  errorKind,
   getSessionDetail,
   getSessionSummaries,
   type WsAskResponse,
@@ -73,7 +74,19 @@ export function AskPanel({
       setQuestion("");
       void loadSessions();
     } catch (e) {
-      if (!onAuthError(e)) setError(t("workspace.errAsk"));
+      if (onAuthError(e)) {
+        // handled by parent (redirect login)
+      } else {
+        // M2: kind spesifik -> teks unik per kind (422 validation, 408/504/Abort
+        // timeout, fetch gagal offline; selain itu server).
+        const kind = errorKind(e);
+        const key =
+          kind === "validation" ? "workspace.errValidation"
+          : kind === "timeout" ? "workspace.errTimeout"
+          : kind === "offline" ? "workspace.errOffline"
+          : "workspace.errServer";
+        setError(t(key));
+      }
     } finally {
       setBusy(false);
     }
@@ -150,10 +163,59 @@ export function AskPanel({
 
       {result && (
         <div className="v2-card flex flex-col gap-3 p-4">
-          <p className="inline-flex w-fit items-center rounded bg-[var(--ok-bg)] px-2 py-0.5 text-xs font-medium text-[var(--accent)]">
-            {modeLabel} · {result.mode}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="inline-flex w-fit items-center rounded bg-[var(--ok-bg)] px-2 py-0.5 text-xs font-medium text-[var(--accent)]">
+              {modeLabel} · {result.mode}
+            </p>
+            {/* M2: badge jawaban tidak berpadas-kan dokumen user (mode general) */}
+            {result.mode === "general" && result.grounded === false && (
+              <span className="v2-badge v2-badge-warn inline-flex w-fit items-center rounded border px-2 py-0.5 text-xs font-medium">
+                {t("workspace.badgeNotGrounded")}
+              </span>
+            )}
+            {/* M2: mode indicator — jawaban umum / fallback saat degraded */}
+            {result.mode === "general" && (
+              <span className="v2-meta">
+                {result.degraded_reason ? t("workspace.modeFallback") : t("workspace.modeGeneral")}
+              </span>
+            )}
+          </div>
           <p className="whitespace-pre-line text-[16px] text-[var(--ink)]">{result.answer}</p>
+          {/* M2: mode general tanpa degraded = belum ada dokumen (label, bukan error) */}
+          {result.mode === "general" && !result.degraded_reason && (
+            <p className="v2-error px-4 py-3" role="status">
+              {t("workspace.noDocuments")}
+            </p>
+          )}
+          {/* M2: fallback degraded ditandai jelas */}
+          {result.mode === "general" && result.degraded_reason === "llm_unavailable" && (
+            <p className="v2-error px-4 py-3" role="status">
+              {t("workspace.errLlmUnavailable")}
+            </p>
+          )}
+          {/* M2: sumber literature search ringkas — bukan dokumen user */}
+          {result.search_results && result.search_results.length > 0 && (
+            <div className="flex flex-col gap-2 border-t border-[var(--line-soft)] pt-3">
+              <h3 className="v2-eyebrow">{t("workspace.searchSources")}</h3>
+              <p className="v2-meta">{t("workspace.searchSourcesHint")}</p>
+              <ul className="flex flex-col gap-1">
+                {result.search_results.map((s, i) => (
+                  <li key={i} className="v2-meta">
+                    [{i + 1}] {s.title ?? "—"}
+                    {s.doi ? ` · DOI ${s.doi}` : ""}
+                    {s.url ? (
+                      <>
+                        {" · "}
+                        <a className="v2-link break-all" href={s.url} target="_blank" rel="noreferrer">
+                          {s.url}
+                        </a>
+                      </>
+                    ) : ""}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {result.citations.length > 0 && (
             <div className="flex flex-col gap-2 border-t border-[var(--line-soft)] pt-3">
               <h3 className="v2-eyebrow">{t("workspace.citations")}</h3>

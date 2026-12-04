@@ -16,6 +16,7 @@ import { AdvisorPanel } from "@/components/AdvisorPanel";
 import {
   detachProjectFile,
   errorKind,
+  type ErrorKind,
   getProjectDetail,
   renameProject,
   uploadProjectFile,
@@ -23,7 +24,7 @@ import {
   type WsProject,
 } from "@/lib/workspace";
 
-function errKey(kind: "not_found" | "forbidden" | "server" | "offline"): string {
+function errKey(kind: ErrorKind): string {
   switch (kind) {
     case "not_found": return "workspace.errNotFound";
     case "forbidden": return "workspace.errForbidden";

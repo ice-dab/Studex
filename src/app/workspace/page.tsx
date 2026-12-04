@@ -14,6 +14,7 @@ import { ErrorBlock, PageHead, PageShell, SkeletonRows } from "@/components/v2/P
 import { NewWorkspaceModal } from "@/components/dashboard-v2/NewWorkspaceModal";
 import {
   errorKind,
+  type ErrorKind,
   getProjects,
   getWorkspaces,
   type WsProject,
@@ -35,7 +36,7 @@ function wsTypeLabel(type: string | null): string {
   }
 }
 
-function errKey(kind: "not_found" | "forbidden" | "server" | "offline"): string {
+function errKey(kind: ErrorKind): string {
   switch (kind) {
     case "not_found": return "workspace.errNotFound";
     case "forbidden": return "workspace.errForbidden";
@@ -49,7 +50,7 @@ export default function WorkspaceListPage() {
   const router = useRouter();
   const [workspaces, setWorkspaces] = useState<WsWorkspace[] | null>(null);
   const [projects, setProjects] = useState<ProjectMap>({});
-  const [errKind, setErrKind] = useState<"not_found" | "forbidden" | "server" | "offline" | null>(null);
+  const [errKind, setErrKind] = useState<ErrorKind | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const v2Lang: Lang = lang === "ms" ? "bm" : "en";
 
