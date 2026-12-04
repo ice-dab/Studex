@@ -22,6 +22,7 @@ import {
   validateFile,
 } from "./helpers";
 import type { PdfTarget } from "./helpers";
+import { acceptAttr, loadFiletypes } from "@/lib/accepted";
 
 const TARGET_LABEL: Record<PdfTarget, string> = {
   md: "Markdown (.md)",
@@ -67,12 +68,17 @@ export default function PdfConverterPage() {
   const [cleanupMsg, setCleanupMsg] = useState<string | null>(null);
   const [results, setResults] = useState<ResultItem[] | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // M3: allow-list converter dari GET /api/filetypes
+  const [converterExts, setConverterExts] = useState<string[]>([]);
 
   // Guard auth: no token -> login (AppShell also redirects, this covers API 401 below).
   useEffect(() => {
     if (typeof window !== "undefined" && !window.localStorage.getItem("studex-token")) {
       router.replace("/login");
     }
+    loadFiletypes()
+      .then((b) => setConverterExts(b.converter))
+      .catch(() => {});
   }, [router]);
 
   const handleApiError = useCallback(
@@ -206,7 +212,7 @@ export default function PdfConverterPage() {
             ref={inputRef}
             id="pdf-convert-file-input"
             type="file"
-            accept={ACCEPTED_EXTS.map((e) => `.${e}`).join(",")}
+            accept={acceptAttr(converterExts.length ? converterExts : ACCEPTED_EXTS)}
             className="sr-only"
             tabIndex={-1}
             onChange={(e) => onPick(e.target.files?.[0] ?? null)}

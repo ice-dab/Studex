@@ -16,15 +16,13 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session as OrmSession
 
 from .db import WorkspaceFile
+from .filetypes import ALLOWED_EXTS as _FT_ALLOWED, EXT_TO_KIND as _FT_KIND
 
 MAX_FILE_BYTES = 25 * 1024 * 1024
 
-ALLOWED_EXTS = {"pdf", "docx", "txt", "md", "png", "jpg", "jpeg", "mp3", "wav", "m4a", "mp4", "pptx"}
-EXT_TO_KIND = {
-    "pdf": "pdf", "docx": "docx", "txt": "txt", "md": "txt", "pptx": "pptx",
-    "png": "image", "jpg": "image", "jpeg": "image",
-    "mp3": "media", "wav": "media", "m4a": "media", "mp4": "media",
-}
+# M3: derive dari filetypes.py (single source, E-14); nama konstanta tetap.
+ALLOWED_EXTS = set(_FT_ALLOWED)
+EXT_TO_KIND = dict(_FT_KIND)
 KIND_EXT = {"pdf": "pdf", "docx": "docx", "txt": "txt", "image": "png", "media": "mp3"}
 
 

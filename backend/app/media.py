@@ -29,10 +29,12 @@ from .models import (
 )
 from .research import ilmu_chat
 from . import workspace as ws
+from .filetypes import AUDIO_EXTS, VIDEO_EXTS
 
 router = APIRouter(prefix="/api/media", tags=["wave4"])
 
-MEDIA_EXTS = {"mp3", "wav", "m4a", "mp4"}
+# M3: derive dari filetypes.py (single source, E-14).
+MEDIA_EXTS = set(AUDIO_EXTS) | set(VIDEO_EXTS)  # from .filetypes
 
 _FFMPEG = shutil.which("ffmpeg")
 

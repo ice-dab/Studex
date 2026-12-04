@@ -9,6 +9,7 @@ import { useT } from "@/i18n/w12b";
 import { ErrorBlock, PageHead, PageShell } from "@/components/v2/PageShell";
 import { ACCEPTED_EXTS, MAX_MB, modeLabel, validateFile, validateQuestion } from "./helpers";
 import { askErrorMessage } from "./helpers";
+import { acceptAttr, loadFiletypes } from "@/lib/accepted";
 
 interface ResearchCitation {
   page: number;
@@ -38,12 +39,17 @@ export default function ResearchAssistantPage() {
   const [activeCitation, setActiveCitation] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const citationRef = useRef<HTMLDivElement | null>(null);
+  // M3: allow-list research_ask dari GET /api/filetypes
+  const [askExts, setAskExts] = useState<string[]>([]);
 
   // Guard auth: no token -> login (AppShell also redirects; this covers direct loads).
   useEffect(() => {
     if (typeof window !== "undefined" && !window.localStorage.getItem("studex-token")) {
       router.replace("/login");
     }
+    loadFiletypes()
+      .then((b) => setAskExts(b.research_ask))
+      .catch(() => {});
   }, [router]);
 
   const onPick = (f: File | null) => {
@@ -168,7 +174,7 @@ export default function ResearchAssistantPage() {
             ref={inputRef}
             id="research-file-input"
             type="file"
-            accept={ACCEPTED_EXTS.map((e) => `.${e}`).join(",")}
+            accept={acceptAttr(askExts.length ? askExts : ACCEPTED_EXTS)}
             className="sr-only"
             tabIndex={-1}
             onChange={(e) => onPick(e.target.files?.[0] ?? null)}

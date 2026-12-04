@@ -2,10 +2,8 @@
 // Pure helpers for the Research Assistant page (/app/tools/research).
 // Kept UI-free so they can be unit-tested with node --test.
 
-import { ACCEPTED_EXTS } from "@/lib/accepted";
-export { ACCEPTED_EXTS };
-
-export const MAX_MB = 25;
+import { ACCEPTED_EXTS, MAX_MB } from "@/lib/accepted";
+export { ACCEPTED_EXTS, MAX_MB };
 
 export interface PickError {
   message: string;

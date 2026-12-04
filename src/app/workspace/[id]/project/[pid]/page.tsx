@@ -7,7 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fmt, useLang } from "@/i18n";
 import { ApiError } from "@/lib/api";
-import { ACCEPTED_EXTS } from "@/lib/accepted";
+import { ACCEPTED_EXTS, MAX_MB, acceptAttr, loadFiletypes } from "@/lib/accepted";
 import { clearSession } from "@/lib/auth";
 import { useT } from "@/i18n/w12b";
 import { ErrorBlock, PageShell, SkeletonRows } from "@/components/v2/PageShell";
@@ -33,8 +33,7 @@ function errKey(kind: ErrorKind): string {
   }
 }
 
-// BUG5: single source — src/lib/accepted.ts (imported above).
-const MAX_MB = 25;
+// M3 (BUG5 lanjutan): single source — src/lib/accepted.ts (GET /api/filetypes).
 function validateFile(name: string, sizeBytes: number): string | null {
   const i = name.lastIndexOf(".");
   const ext = i > 0 ? name.slice(i + 1).toLowerCase() : "";
@@ -69,6 +68,8 @@ export default function ProjectViewPage() {
   const [renameBusy, setRenameBusy] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // M3: allow-list research_ask dari GET /api/filetypes
+  const [askExts, setAskExts] = useState<string[]>([]);
 
   const handleAuthErr = useCallback(
     (e: unknown) => {
@@ -95,6 +96,9 @@ export default function ProjectViewPage() {
 
   useEffect(() => {
     void load();
+    loadFiletypes()
+      .then((b) => setAskExts(b.research_ask))
+      .catch(() => {});
   }, [load]);
 
   const onPick = (f: File | null) => {
@@ -239,7 +243,7 @@ export default function ProjectViewPage() {
                 ref={inputRef}
                 id="proj-file-input"
                 type="file"
-                accept={ACCEPTED_EXTS.map((e) => `.${e}`).join(",")}
+                accept={acceptAttr(askExts.length ? askExts : ACCEPTED_EXTS)}
                 className="sr-only"
                 onChange={(e) => onPick(e.target.files?.[0] ?? null)}
               />

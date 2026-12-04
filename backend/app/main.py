@@ -245,6 +245,15 @@ def health() -> HealthResponse:
     return HealthResponse(status="ok")
 
 
+@app.get("/api/filetypes")
+def filetypes() -> dict:
+    """M3 (E-12): allow-list publik — metadata ext + max_mb saja, tanpa
+    auth, tanpa rahasia. Source of truth: app/filetypes.py."""
+    from .filetypes import endpoint_body
+
+    return endpoint_body()
+
+
 @app.post("/api/search")
 def search(req: SearchRequest, user: User = Depends(current_user)) -> SearchResponse:
     import asyncio

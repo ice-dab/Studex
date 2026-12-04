@@ -151,6 +151,38 @@ def doc_chunks(row) -> list[Chunk]:
         if not chunks:
             raise HTTPException(status_code=400, detail="pptx has no extractable text")
         return chunks
+    if row.kind == "xlsx":
+        # M3: xlsx via openpyxl (lazy import; tanpa lib -> 400 = file
+        # dilewati caller _do_ask, masuk skipped_files, bukan 500).
+        try:
+            import openpyxl
+        except ImportError:
+            raise HTTPException(status_code=400, detail="xlsx handler unavailable")
+        try:
+            wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid or corrupted xlsx file")
+        try:
+            chunks: list[Chunk] = []
+            idx = 0
+            for page, ws in enumerate(wb.worksheets, 1):
+                texts: list[str] = [f"Sheet {ws.title}"]
+                for row_vals in ws.iter_rows(values_only=True):
+                    cells = [str(c).strip() for c in row_vals if c is not None and str(c).strip()]
+                    if cells:
+                        texts.append("\t".join(cells))
+                text = "\n".join(texts)
+                if len(texts) > 1:
+                    for c in paragraph_chunks(text, page=page, start_index=idx):
+                        chunks.append(c)
+                    idx = len(chunks)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid or corrupted xlsx file")
+        finally:
+            wb.close()
+        if not chunks:
+            raise HTTPException(status_code=400, detail="xlsx has no extractable text")
+        return chunks
     raise HTTPException(status_code=400, detail="File kind not supported for research ask")
 
 
@@ -318,7 +350,7 @@ def ask(req: AskRequest, user: User = Depends(current_user)) -> AskResponse:
         kind, path = row.kind, row.storage_path
     finally:
         db.close()
-    if kind not in ("pdf", "txt", "docx", "pptx"):
+    if kind not in ("pdf", "txt", "docx", "pptx", "xlsx"):
         raise HTTPException(status_code=400, detail="File kind not supported for research ask")
 
     class _Row:

@@ -8,9 +8,9 @@ import type { SttJobResponse, WorkspaceFile } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { useT } from "@/i18n/w12b";
 import { ErrorBlock, PageHead, PageShell } from "@/components/v2/PageShell";
+import { MAX_MB, acceptAttr, loadFiletypes, latestFiletypes } from "@/lib/accepted";
 
-const MEDIA_EXTS = ["mp3", "wav", "m4a", "mp4"];
-const MAX_MB = 25;
+// M3: hapus MEDIA_EXTS lokal — kategori audio|video dari GET /api/filetypes.
 const MAX_MINUTES = 10; // ponytail: statis; BE belum mengekspos batas durasi di 202
 const POLL_MS = 2000;
 
@@ -48,6 +48,7 @@ export default function TranscriberPage() {
   const [keyQuotes, setKeyQuotes] = useState<string[] | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [mediaExts, setMediaExts] = useState<string[]>([]);
   const [exportError, setExportError] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -87,6 +88,10 @@ export default function TranscriberPage() {
   useEffect(() => {
     getFiles()
       .then((r) => setMediaFiles(r.files.filter((f) => f.kind === "media")))
+      .catch(() => {});
+    // M3: allow-list audio|video dari BE (fallback offline di accepted.ts)
+    loadFiletypes()
+      .then((b) => setMediaExts([...b.audio, ...b.video]))
       .catch(() => {});
   }, []);
 
@@ -140,8 +145,9 @@ export default function TranscriberPage() {
   const onPick = (f: File | null) => {
     if (!f) return;
     const ext = f.name.split(".").pop()?.toLowerCase() ?? "";
-    if (!MEDIA_EXTS.includes(ext)) {
-      setUploadError(`Unsupported file type .${ext}. Allowed: ${MEDIA_EXTS.join(", ")}.`);
+    const allowed = mediaExts.length ? mediaExts : latestFiletypes().audio.concat(latestFiletypes().video);
+    if (!allowed.includes(ext)) {
+      setUploadError(`Unsupported file type .${ext}. Allowed: ${allowed.join(", ")}.`);
       setFile(null);
       return;
     }
@@ -241,7 +247,7 @@ export default function TranscriberPage() {
           <input
             id="media-file-input"
             type="file"
-            accept=".mp3,.wav,.m4a,.mp4"
+            accept={acceptAttr(mediaExts.length ? mediaExts : latestFiletypes().audio.concat(latestFiletypes().video))}
             className="sr-only"
             tabIndex={-1}
             onChange={(e) => onPick(e.target.files?.[0] ?? null)}
