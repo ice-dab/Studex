@@ -62,3 +62,11 @@
 ## 2026-12-04 — RUN_ID=0f727129: M4 commit + M7 sub-langkah
 - M4: hero-fidelity 8 FAIL pra-ada identik di HEAD bersih & working tree (bukti docs/REDESIGN/m4-report.md). Ekspektasi header test = "situdex / search" (OWL).
 - Commit M4 hanya file milik FE (src/, scripts/qa-shots, README, test fidelity, docs). Tidak menyentuh backend/app/pdfstudio.py, backend/tests/test_oom_fix.py, backend/scripts/qa_latency_bench.py.
+
+## 2026-12-04 — STT child cgroup (RUN_ID=20bf99d4)
+- Bukti: child `app.stt_child` (pid 5667) `/proc/<pid>/cgroup` = `0::/system.slice/studex-backend.service`, sama dengan uvicorn (pid 3142); `systemd-cgls -u studex-backend` menampilkan keduanya. Satu cgroup -> RSS child (~550-720 MB, peak model small) dihitung ke MemoryMax=1200M API; OOM cgroup bisa membunuh API.
+- Keputusan: `systemd-run --scope -p MemoryMax=1000M -p MemorySwapMax=512M` (diff terkecil, tanpa unit baru) dibungkus di `media_worker._child_cmd`, opt-in env `STT_SCOPE_PROPS` (kosong = perilaku lama; test/dev macOS tak terpengaruh). User `studex` boleh `systemd-run --scope` system-level (rc=0 diuji; `--user` gagal tanpa bus, tidak dipakai). Drop-in backend + `MemorySwapMax=512M`. Tes `test_child_cmd_scope_opt_in`; pytest 394 pass / 1 skip.
+- Terpasang EC2 (HEAD 4c17b54): drop-in 10-memory.conf, `STT_SCOPE_PROPS` di /etc/studex/backend.env, backend restart; MemoryMax=1200M, MemorySwapMax=512M, NRestarts=0, health 127.0.0.1 + api.situdex.space = 200.
+- Konkurensi (API akun uji): 2x STT small id-speech.mp4 + 3x Q&A sample.pdf + 3x convert (md/txt/docx) bersamaan: semua 200, STT done 2/2 (slot tunggal, berurutan), 0 job hilang. Peak: scope STT #1 794 MB, #2 919 MB (swap peak 0), backend API memory.peak 131 MB (swap.peak 0), NRestarts=0, OOM kernel 0.
+- Catatan: RSS child 919 MB < MemoryMax scope 1000M, margin tipis; naikkan hanya bila model diganti medium.
+RUN_ID=20bf99d4-2109-4917-b408-e1a5ce509f6e
