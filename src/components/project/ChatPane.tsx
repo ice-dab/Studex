@@ -185,9 +185,9 @@ export function ChatPane({
         </button>
         <div className="min-w-0 flex-1">
           <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-[14px] text-[var(--muted)]">
-            <Link href="/library" className="inline-flex min-h-[24px] items-center hover:text-[var(--ink)] hover:underline">{t(C.library)}</Link>
+            <Link href="/library" className="inline-flex min-h-[44px] items-center hover:text-[var(--ink)] hover:underline">{t(C.library)}</Link>
             <span aria-hidden="true">›</span>
-            <Link href={`/workspace/${wid}`} className="inline-flex min-h-[24px] max-w-[60vw] items-center truncate hover:text-[var(--ink)] hover:underline">{workspace?.name ?? "…"}</Link>
+            <Link href={`/workspace/${wid}`} className="inline-flex min-h-[44px] max-w-[60vw] items-center truncate hover:text-[var(--ink)] hover:underline">{workspace?.name ?? "…"}</Link>
           </nav>
           {renaming ? (
             <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
