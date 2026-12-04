@@ -93,3 +93,4 @@ RUN_ID=0f727129-fcb2-41b4-a869-5e01f3377585
 - Keputusan sir 6 (state dokumen): empty state dokumen (ikon buku + judul + penjelasan); upload ditolak tipe (menyebut daftar tipe diizinkan), ukuran (batas + ukuran file), 400/413/415/422 dari server ("ditolak"), jaringan putus (status 0, "Connection lost"); semua `role=alert`. Logika `uploadErrorCode` + `isInstructionDoc` dites (node --test 8/8).
 - Gerbang lokal: tsc 0, next lint 0 (2 warning lama), next build 0.
 RUN_ID=0eff2f53-24f9-4508-9a98-94b74622b86b
+- RUN_ID=9b2229d7-4508-4594-808b-ff060068c67d
