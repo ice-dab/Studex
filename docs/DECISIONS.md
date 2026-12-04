@@ -142,3 +142,11 @@ RUN_ID=f55071c0-e97f-455e-a4ad-43943bd2dfa3
 - Venv gerbang: `backend/.venv` (uv, python 3.12 = sama dengan produksi EC2 /opt/studex/venv), dari `requirements.txt` + `requirements-dev.txt` (pytest, pytest-xdist; tidak dicampur ke produksi). Di macOS arm64 `av` harus wheel: `uv pip install --only-binary av -r requirements.txt -r requirements-dev.txt` (build dari source gagal vs ffmpeg 8). `.venv/` masuk .gitignore.
 - GERBANG RESMI: `cd backend && .venv/bin/python -m pytest -q -n auto -m "not slow"`
 RUN_ID=38a8f909-0e0c-4323-94f8-f6aa0a93d515
+
+## 2026-12-04 - ChunkLoadError: reload-sekali + error boundary (frontend-engineer)
+- Sebab: deploy transien, HTML lama/baru menunjuk chunk beda build (404 text/html -> MIME refused -> ChunkLoadError -> React #423).
+- Keputusan: listener React TIDAK cukup (chunk 249 hilang = hydration tak jalan, effect tak pernah terpasang; terbukti di Playwright). Pakai inline script di `<head>` (`INLINE_SCRIPT` di `src/lib/chunk-recover.ts`): capture `error` (termasuk gagal load `<script src=/_next/static/>`), `unhandledrejection`, regex ChunkLoadError/'Loading chunk'/'Failed to fetch dynamically imported module'. Reload SEKALI, guard `sessionStorage['studex-chunk-reload']`=timestamp; <30 dtk -> banner 'Versi baru tersedia, muat ulang' + tombol (tanpa loop). sessionStorage tak tersedia -> banner, bukan reload.
+- `src/app/error.tsx` + `src/app/global-error.tsx` (baru; sebelumnya tidak ada = layar kosong): chunk error -> pakai guard yang sama; non-chunk -> pesan + 'Coba lagi'. global-error style inline (CSS bisa gagal dimuat).
+- Bukti: `scripts/chunk-recover.test.mjs` (assert, ok); `scripts/chunk-recover-e2e.py` Playwright route 404 text/html chunk 249: blok-sekali = 1 reload lalu pulih (banner 0); blok-selalu = 1 reload lalu banner, tanpa loop (chunk request 2). Screenshot `~/workspace/p0/evidence/chunk-recover-*.png`. tsc/lint/build exit 0.
+- Batas: `vision_analyze` 503, screenshot dinilai via DOM (banner count, hscroll). Belum diuji live Amplify (belum deploy).
+RUN_ID=a3955d9e-fe0e-4191-b6f0-ebae7077cc8c
