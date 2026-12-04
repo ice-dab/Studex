@@ -5,7 +5,7 @@
 import { useRef, useState } from "react";
 import { V2Icon } from "@/components/dashboard-v2/icons";
 import { useProject } from "./ProjectShell";
-import { formatSize, lastUpdated, typesLabel, type Mode } from "./logic";
+import { ASK_KINDS, formatSize, isInstructionDoc, lastUpdated, typesLabel, type Mode } from "./logic";
 import type { useUploads } from "./useUploads";
 import { C, tr, type Pair } from "./copy";
 
@@ -15,7 +15,7 @@ const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outli
 export function ResourcesPanel({
   uploads, onClose, onQuick,
 }: {
-  uploads: Uploads; onClose: () => void; onQuick: (p: { mode: Mode; text: string }) => void;
+  uploads: Uploads; onClose: () => void; onQuick: (p: { mode: Mode; text: string; docId?: string }) => void;
 }) {
   const { lang, workspace, project, documents, error, reload } = useProject();
   const t = (p: Pair) => tr(lang, p);
@@ -26,6 +26,7 @@ export function ResourcesPanel({
   const updated = lastUpdated(project?.created_at, (documents ?? []).map((d) => d.created_at));
   const when = updated ? new Date(updated).toLocaleDateString(lang === "en" ? "en-GB" : "ms-MY", { day: "numeric", month: "short", year: "numeric" }) : "-";
 
+  const instr = (documents ?? []).filter(isInstructionDoc);
   const quick: { title: Pair; desc: Pair; run: () => void }[] = [
     { title: C.qRubric, desc: C.qRubricD, run: () => onQuick({ mode: "advisor", text: "" }) },
     { title: C.qGuide, desc: C.qGuideD, run: () => onQuick({ mode: "chat", text: t(C.qGuideQ) }) },
@@ -83,20 +84,49 @@ export function ResourcesPanel({
                 <h2 id="pj-q-h" className="font-[family-name:var(--font-serif-v2)] text-[20px] font-normal text-[var(--ink)]">{t(C.quick)}</h2>
                 <p className="text-[16px] text-[var(--ink-2)]">{t(C.quickSub)}</p>
               </div>
-              <ul className="flex flex-col gap-2">
-                {quick.map((q) => (
-                  <li key={q.title[0]}>
-                    <button type="button" onClick={q.run} className={`flex min-h-[56px] w-full items-center gap-3 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-left transition-colors hover:border-[var(--ink)] ${FOCUS}`}>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[16px] font-medium text-[var(--ink)]">{t(q.title)}</span>
-                        <span className="block text-[14px] text-[var(--muted)]">{t(q.desc)}</span>
-                      </span>
-                      <V2Icon name="arrowUpRight" size={16} className="shrink-0 text-[var(--muted)]" />
-                      <span className="sr-only">{t(C.open)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              {documents === null && !error && <span className="v2-skeleton block h-14 w-full" />}
+              {documents !== null && instr.length > 0 && (
+                <ul className="flex flex-col gap-2">
+                  {instr.map((d) => (
+                    <li key={d.id}>
+                      <button
+                        type="button"
+                        onClick={() => onQuick(ASK_KINDS.some((k) => k === d.kind)
+                          ? { mode: "assistant", text: t(C.qInstrQ), docId: d.id }
+                          : { mode: "chat", text: t(C.qInstrQ) })}
+                        className={`flex min-h-[56px] w-full items-center gap-3 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-left transition-colors hover:border-[var(--ink)] ${FOCUS}`}
+                      >
+                        <V2Icon name="book" size={18} strokeWidth={1.6} className="shrink-0 text-[var(--accent)]" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[16px] font-medium text-[var(--ink)]">{d.name}</span>
+                          <span className="block text-[14px] text-[var(--muted)]">{d.kind.toUpperCase()} · {formatSize(d.size_bytes)}</span>
+                        </span>
+                        <V2Icon name="arrowUpRight" size={16} className="shrink-0 text-[var(--muted)]" />
+                        <span className="sr-only">{t(C.open)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {documents !== null && instr.length === 0 && (
+                <>
+                  <p className="text-[16px] text-[var(--ink-2)]">{t(C.quickSuggest)}</p>
+                  <ul className="flex flex-col gap-2">
+                    {quick.map((q) => (
+                      <li key={q.title[0]}>
+                        <button type="button" onClick={q.run} className={`flex min-h-[56px] w-full items-center gap-3 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-left transition-colors hover:border-[var(--ink)] ${FOCUS}`}>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[16px] font-medium text-[var(--ink)]">{t(q.title)}</span>
+                            <span className="block text-[14px] text-[var(--muted)]">{t(q.desc)}</span>
+                          </span>
+                          <V2Icon name="arrowUpRight" size={16} className="shrink-0 text-[var(--muted)]" />
+                          <span className="sr-only">{t(C.open)}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </section>
 
             <section aria-labelledby="pj-d-h" className="flex flex-col gap-2">
@@ -113,7 +143,13 @@ export function ResourcesPanel({
                   <button type="button" className="v2-btn-secondary w-fit" onClick={() => void reload()}>{t(C.retry)}</button>
                 </div>
               )}
-              {documents?.length === 0 && <p className="v2-empty px-3 py-4 text-[16px] text-[var(--ink-2)]">{t(C.docsEmpty)}</p>}
+              {documents?.length === 0 && (
+                <div className="v2-empty flex flex-col items-center gap-2 px-4 py-6 text-center">
+                  <V2Icon name="book" size={28} strokeWidth={1.5} className="text-[var(--accent)]" />
+                  <p className="text-[16px] font-medium text-[var(--ink)]">{t(C.docsEmptyT)}</p>
+                  <p className="text-[16px] text-[var(--ink-2)]">{t(C.docsEmptyB)}</p>
+                </div>
+              )}
               {!!documents?.length && (
                 <ul className="flex flex-col gap-2">
                   {documents.map((d) => (

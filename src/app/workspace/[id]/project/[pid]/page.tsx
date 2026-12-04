@@ -36,7 +36,7 @@ export default function ProjectViewPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open, wide]);
 
-  const quick = useCallback((p: { mode: Preset["mode"]; text: string }) => {
+  const quick = useCallback((p: { mode: Preset["mode"]; text: string; docId?: string }) => {
     setPreset((cur) => ({ ...p, n: (cur?.n ?? 0) + 1 }));
     if (!wide) setOpen(false);
   }, [wide]);

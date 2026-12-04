@@ -70,7 +70,7 @@ export default function OnboardingPage() {
   };
 
   const radio =
-    "flex min-h-[44px] cursor-pointer items-center gap-3 rounded-[6px] border px-4 py-2 text-[14px] text-[#1A1A18] transition-colors duration-[120ms]";
+    "flex min-h-[44px] cursor-pointer items-center gap-3 rounded-[8px] border px-4 py-2 text-[14px] text-[#1A1A18] transition-colors duration-[120ms]";
 
   return (
     <section className="mx-auto flex w-full max-w-md flex-col gap-7 px-5 py-10 min-[600px]:py-16">

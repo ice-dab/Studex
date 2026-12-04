@@ -200,7 +200,7 @@ export function NewProjectModal({ open, onClose, onCreated, lang, workspace, wor
         aria-modal="true"
         aria-labelledby={`${uid}-title`}
         aria-describedby={`${uid}-sub`}
-        className="w11-modal absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col bg-[#F6F5F0] outline-none min-[900px]:relative min-[900px]:bottom-auto min-[900px]:max-h-[88vh] min-[900px]:w-[560px] min-[900px]:rounded-[10px] min-[900px]:border min-[900px]:border-[#DCDAD0]"
+        className="w11-modal absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col bg-[#F6F5F0] outline-none min-[900px]:relative min-[900px]:bottom-auto min-[900px]:max-h-[88vh] min-[900px]:w-[560px] min-[900px]:rounded-[12px] min-[900px]:border min-[900px]:border-[#DCDAD0]"
       >
         <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
           {/* Header fixed */}
@@ -216,7 +216,7 @@ export function NewProjectModal({ open, onClose, onCreated, lang, workspace, wor
               type="button"
               onClick={requestClose}
               aria-label={t(P.close)}
-              className="focus-visible:w9-focus -mr-2 -mt-1 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-[#1A1A18] transition-colors duration-[120ms] hover:bg-[#ECEBE4]"
+              className="focus-visible:w9-focus -mr-2 -mt-1 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[#1A1A18] transition-colors duration-[120ms] hover:bg-[#ECEBE4]"
             >
               <V2Icon name="x" size={18} strokeWidth={1.8} />
             </button>
@@ -227,7 +227,7 @@ export function NewProjectModal({ open, onClose, onCreated, lang, workspace, wor
             {/* Workspace: picker global WAJIB / fixed saat dari dalam workspace */}
             {picker ? (
               sorted.length === 0 ? (
-                <p className="rounded-[6px] border border-[#DCDAD0] bg-[#FFFFFF] px-3.5 py-3 text-[13.5px] leading-[1.45] text-[#3F3E38]">
+                <p className="rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] px-3.5 py-3 text-[13.5px] leading-[1.45] text-[#3F3E38]">
                   {t(P.emptyWs)}
                 </p>
               ) : (
@@ -244,7 +244,7 @@ export function NewProjectModal({ open, onClose, onCreated, lang, workspace, wor
                     aria-invalid={errWs ? "true" : undefined}
                     disabled={submitting}
                     onClick={() => setWsMenuOpen((o) => !o)}
-                    className={`flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[6px] border bg-[#FFFFFF] px-3 text-left text-[14px] text-[#1A1A18] transition-colors duration-[120ms] hover:border-[#B9B7AB] focus:w9-focus focus:border-[#0E6F59] disabled:cursor-not-allowed disabled:opacity-60 ${
+                    className={`flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] border bg-[#FFFFFF] px-3 text-left text-[14px] text-[#1A1A18] transition-colors duration-[120ms] hover:border-[#B9B7AB] focus:w9-focus focus:border-[#0E6F59] disabled:cursor-not-allowed disabled:opacity-60 ${
                       errWs ? "border-[#A3291F]" : "border-[#DCDAD0]"
                     }`}
                   >
@@ -260,7 +260,7 @@ export function NewProjectModal({ open, onClose, onCreated, lang, workspace, wor
                     <ul
                       role="listbox"
                       aria-labelledby={`${uid}-ws-label`}
-                      className="absolute left-0 top-[64px] z-20 max-h-[240px] w-full overflow-y-auto rounded-[6px] border border-[#DCDAD0] bg-[#FFFFFF] py-1 shadow-[0_6px_18px_rgba(26,26,24,0.10)]"
+                      className="absolute left-0 top-[64px] z-20 max-h-[240px] w-full overflow-y-auto rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] py-1 shadow-[0_6px_18px_rgba(26,26,24,0.10)]"
                     >
                       {sorted.map((w) => (
                         <li
@@ -285,7 +285,7 @@ export function NewProjectModal({ open, onClose, onCreated, lang, workspace, wor
                 <span id={`${uid}-ws-fixed`} className="mb-1.5 block text-[13.5px] font-medium text-[#1A1A18]">
                   {t(P.wsLabel)}
                 </span>
-                <p aria-labelledby={`${uid}-ws-fixed`} className="flex h-11 w-full items-center rounded-[6px] border border-[#DCDAD0] bg-[#ECEBE4] px-3 text-[14px] text-[#1A1A18]">
+                <p aria-labelledby={`${uid}-ws-fixed`} className="flex h-11 w-full items-center rounded-[8px] border border-[#DCDAD0] bg-[#ECEBE4] px-3 text-[14px] text-[#1A1A18]">
                   <span className="truncate">{workspace.name}</span>
                 </p>
               </div>
@@ -307,7 +307,7 @@ export function NewProjectModal({ open, onClose, onCreated, lang, workspace, wor
                 aria-describedby={errName ? `${uid}-name-err` : undefined}
                 disabled={submitting}
                 onChange={(e) => { setName(e.target.value); if (errName) setErrName(""); }}
-                className={`h-11 w-full cursor-text rounded-[6px] border bg-[#FFFFFF] px-3 text-[14px] text-[#1A1A18] transition-colors duration-[120ms] placeholder:text-[#5C5B53] hover:border-[#B9B7AB] focus:w9-focus focus:border-[#0E6F59] disabled:cursor-not-allowed disabled:opacity-60 ${
+                className={`h-11 w-full cursor-text rounded-[8px] border bg-[#FFFFFF] px-3 text-[14px] text-[#1A1A18] transition-colors duration-[120ms] placeholder:text-[#5C5B53] hover:border-[#B9B7AB] focus:w9-focus focus:border-[#0E6F59] disabled:cursor-not-allowed disabled:opacity-60 ${
                   errName ? "border-[#A3291F]" : "border-[#DCDAD0]"
                 }`}
               />
@@ -319,7 +319,7 @@ export function NewProjectModal({ open, onClose, onCreated, lang, workspace, wor
             </div>
 
             {submitErr && (
-              <p role="alert" className="rounded-[6px] border border-[#A3291F] bg-[#FBECEA] px-3.5 py-2.5 text-[13.5px] leading-[1.4] text-[#A3291F]">
+              <p role="alert" className="rounded-[8px] border border-[#A3291F] bg-[#FBECEA] px-3.5 py-2.5 text-[13.5px] leading-[1.4] text-[#A3291F]">
                 {submitErr}
               </p>
             )}
@@ -331,14 +331,14 @@ export function NewProjectModal({ open, onClose, onCreated, lang, workspace, wor
               type="button"
               onClick={requestClose}
               disabled={submitting}
-              className="focus-visible:w9-focus flex h-11 cursor-pointer items-center rounded-[6px] border border-[#DCDAD0] bg-[#FFFFFF] px-3.5 text-[13.5px] font-medium text-[#1A1A18] transition-colors duration-[120ms] hover:bg-[#ECEBE4] disabled:cursor-not-allowed disabled:opacity-60"
+              className="focus-visible:w9-focus flex h-11 cursor-pointer items-center rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] px-3.5 text-[13.5px] font-medium text-[#1A1A18] transition-colors duration-[120ms] hover:bg-[#ECEBE4] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {t(P.cancel)}
             </button>
             <button
               type="submit"
               disabled={!valid || submitting}
-              className="focus-visible:w9-focus flex h-11 min-w-[168px] cursor-pointer items-center justify-center gap-2 rounded-[6px] border border-[#0E6F59] bg-[#0E6F59] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:border-[#0B594A] hover:bg-[#0B594A] disabled:cursor-not-allowed disabled:border-[#DCDAD0] disabled:bg-[#E6E4DA] disabled:text-[#5C5B53]"
+              className="focus-visible:w9-focus flex h-11 min-w-[168px] cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#0E6F59] bg-[#0E6F59] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:border-[#0B594A] hover:bg-[#0B594A] disabled:cursor-not-allowed disabled:border-[#DCDAD0] disabled:bg-[#E6E4DA] disabled:text-[#5C5B53]"
             >
               {submitting ? (
                 <>
@@ -362,7 +362,7 @@ export function NewProjectModal({ open, onClose, onCreated, lang, workspace, wor
             role="alertdialog"
             aria-modal="true"
             aria-labelledby={`${uid}-dirty-title`}
-            className="w11-modal relative w-[min(400px,calc(100vw-48px))] rounded-[10px] border border-[#DCDAD0] bg-[#F6F5F0] p-6"
+            className="w11-modal relative w-[min(400px,calc(100vw-48px))] rounded-[12px] border border-[#DCDAD0] bg-[#F6F5F0] p-6"
           >
             <h3 id={`${uid}-dirty-title`} className="font-serif text-[20px] leading-[1.2] text-[#1A1A18]">{t(P.dirtyTitle)}</h3>
             <p className="mt-1.5 text-[14px] leading-[1.45] text-[#3F3E38]">{t(P.dirtyBody)}</p>
@@ -371,14 +371,14 @@ export function NewProjectModal({ open, onClose, onCreated, lang, workspace, wor
                 type="button"
                 autoFocus
                 onClick={() => setConfirmOpen(false)}
-                className="focus-visible:w9-focus flex h-11 cursor-pointer items-center rounded-[6px] border border-[#DCDAD0] bg-[#FFFFFF] px-3.5 text-[13.5px] font-medium text-[#1A1A18] transition-colors duration-[120ms] hover:bg-[#ECEBE4]"
+                className="focus-visible:w9-focus flex h-11 cursor-pointer items-center rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] px-3.5 text-[13.5px] font-medium text-[#1A1A18] transition-colors duration-[120ms] hover:bg-[#ECEBE4]"
               >
                 {t(P.keep)}
               </button>
               <button
                 type="button"
                 onClick={() => { setConfirmOpen(false); onClose(); }}
-                className="focus-visible:w9-focus flex h-11 cursor-pointer items-center rounded-[6px] border border-[#A3291F] bg-[#A3291F] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:bg-[#8A1F16]"
+                className="focus-visible:w9-focus flex h-11 cursor-pointer items-center rounded-[8px] border border-[#A3291F] bg-[#A3291F] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:bg-[#8A1F16]"
               >
                 {t(P.discard)}
               </button>

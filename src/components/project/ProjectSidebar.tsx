@@ -10,6 +10,7 @@ import { displayUserName } from "@/components/dashboard-v2/name";
 import type { DashUser } from "@/components/dashboard-v2/shared";
 import { useSharedProfile } from "@/lib/profile";
 import { useProject } from "./ProjectShell";
+import { AccountMenu } from "@/components/v2/AccountMenu";
 import { C, tr } from "./copy";
 
 const ROW = "flex min-h-[44px] w-full items-center gap-3 rounded-[var(--radius-sm)] px-3 text-[16px] text-[var(--ink-2)] transition-colors hover:bg-[var(--hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]";
@@ -57,7 +58,7 @@ export function ProjectSidebar({
             id="pj-ws"
             value={wid}
             onChange={(e) => { onNavigate?.(); router.push(`/workspace/${e.target.value}`); }}
-            className="min-h-[44px] w-full appearance-none rounded-[var(--radius-md)] border border-[var(--field-line)] bg-[var(--surface)] py-2 pl-3 pr-10 text-[16px] text-[var(--ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            className="min-h-[44px] w-full appearance-none rounded-[var(--radius-sm)] border border-[var(--field-line)] bg-[var(--surface)] py-2 pl-3 pr-10 text-[16px] text-[var(--ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           >
             {!workspaces && <option value={wid}>{workspace?.name ?? t(C.loading)}</option>}
             {workspaces?.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
@@ -94,7 +95,7 @@ export function ProjectSidebar({
               onClick={onNavigate}
               className={`${ROW} ${active ? "bg-[var(--surface)] font-medium text-[var(--ink)] ring-1 ring-[var(--line)]" : ""}`}
             >
-              <V2Icon name="doc" size={16} strokeWidth={1.5} className="shrink-0 text-[var(--muted)]" />
+              <V2Icon name="chat" size={16} strokeWidth={1.5} className="shrink-0 text-[var(--muted)]" />
               <span className="min-w-0 flex-1 truncate">{p.name}</span>
               {active && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]" />}
             </Link>
@@ -120,21 +121,17 @@ export function ProjectSidebar({
           <V2Icon name="clock" size={16} strokeWidth={1.5} className="shrink-0 text-[var(--muted)]" />
           {t(C.history)}
         </Link>
-        <div aria-label={t(C.account)} className="flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5">
-          {userReady ? (
-            <Avatar profile={profile} rev={rev} name={user?.name} email={user?.email} size={36} testId="pj-avatar" />
-          ) : (
-            <span className="v2-skeleton block h-9 w-9 rounded-full" />
-          )}
-          <span className="min-w-0 flex-1">
-            {userReady ? (
-              <span className="block truncate text-[16px] font-medium text-[var(--ink)]">{name.split(/\s+/)[0]}</span>
-            ) : (
-              <span className="v2-skeleton block h-4 w-24" />
-            )}
-            <span className="block truncate text-[14px] text-[var(--muted)]">{t(C.plan)}</span>
-          </span>
-        </div>
+        {userReady ? (
+          <AccountMenu
+            lang={lang} name={name.split(/\s+/)[0]} sub={t(C.role)}
+            avatar={<Avatar profile={profile} rev={rev} name={user?.name} email={user?.email} size={36} testId="pj-avatar" />}
+            onNavigate={onNavigate}
+          />
+        ) : (
+          <div aria-busy="true" className="flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5">
+            <span className="v2-skeleton block h-9 w-9 rounded-full" /><span className="v2-skeleton block h-4 w-24" />
+          </div>
+        )}
       </div>
     </div>
   );

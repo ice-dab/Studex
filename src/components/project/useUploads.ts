@@ -4,7 +4,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ACCEPTED_EXTS, MAX_MB, loadFiletypes } from "@/lib/accepted";
 import { detachProjectFile, uploadProjectFile, type WsDocument } from "@/lib/workspace";
-import { validateUpload } from "./logic";
+import { ApiError } from "@/lib/api";
+import { formatSize, uploadErrorCode, validateUpload } from "./logic";
 import { C, tr, type L } from "./copy";
 
 export function useUploads(opts: {
@@ -35,8 +36,8 @@ export function useUploads(opts: {
       const bad = validateUpload(f.name, f.size, exts, maxMb);
       if (bad) {
         setError(bad.code === "type"
-          ? `${tr(lang, C.errType)}${bad.ext ? ` .${bad.ext}` : ""}`
-          : `${tr(lang, C.errSize)} ${maxMb}MB`);
+          ? `${tr(lang, C.errType)}${bad.ext ? ` .${bad.ext}` : ""}. ${tr(lang, C.errAllowed)} ${exts.map((x) => x.toUpperCase()).join(", ")}`
+          : `${tr(lang, C.errSize)} ${maxMb}MB (${formatSize(f.size)})`);
         return;
       }
     }
@@ -46,7 +47,10 @@ export function useUploads(opts: {
       for (const f of list) await uploadProjectFile(wid, pid, f);
       await reload();
     } catch (e) {
-      if (!onAuthError(e)) setError(tr(lang, C.errUpload));
+      if (!onAuthError(e)) {
+        const k = uploadErrorCode(e instanceof ApiError ? e.status : null);
+        setError(tr(lang, k === "offline" ? C.errOfflineUp : k === "rejected" ? C.errRejected : C.errUpload));
+      }
       await reload().catch(() => {});
     } finally {
       busyRef.current = false;

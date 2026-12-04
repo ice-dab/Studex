@@ -21,7 +21,7 @@
   --font-serif-v2: var(--font-newsreader), Georgia, serif;
   --font-sans-v2: var(--font-inter), system-ui, sans-serif;
   --font-mono-v2: var(--font-jetbrains), ui-monospace, monospace;
-  --radius-sm: 6px; --radius-md: 8px; --radius-pill: 99px;
+  --radius-sm: 8px; --radius-md: 12px; --radius-pill: 99px;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-7: 40px;
   --dur: 120ms;
 }

@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  parseProjectPath, typesLabel, validateUpload, formatSize, lastUpdated, needsDoc, needsText, eligibleDocs,
+  parseProjectPath, typesLabel, validateUpload, formatSize, lastUpdated, needsDoc, needsText, eligibleDocs, isInstructionDoc, uploadErrorCode,
 } from "./logic.ts";
 
 test("parseProjectPath", () => {
@@ -39,4 +39,17 @@ test("mode rules", () => {
   const docs = [{ kind: "pdf" }, { kind: "md" }, { kind: "xlsx" }];
   assert.equal(eligibleDocs(docs, "advisor").length, 2); // pdf, md
   assert.equal(eligibleDocs(docs, "assistant").length, 2); // pdf, xlsx (md bukan kind /research/ask)
+});
+
+test("isInstructionDoc heuristik nama", () => {
+  assert.equal(isInstructionDoc({ name: "Proposal Rubric.pdf" }), true);
+  assert.equal(isInstructionDoc({ name: "garis_panduan_FYP.docx" }), true);
+  assert.equal(isInstructionDoc({ name: "paper-on-sleep.pdf" }), false);
+  assert.equal(isInstructionDoc({ name: "rubric.pdf", source: "search_saved" }), false);
+});
+test("uploadErrorCode", () => {
+  assert.equal(uploadErrorCode(0), "offline");
+  assert.equal(uploadErrorCode(413), "rejected");
+  assert.equal(uploadErrorCode(500), "server");
+  assert.equal(uploadErrorCode(null), "server");
 });

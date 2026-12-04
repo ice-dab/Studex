@@ -16,6 +16,7 @@ import { ApiError } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { ErrorBlock, PageHead, PageShell, SkeletonRows } from "@/components/v2/PageShell";
 import { AskPanel } from "@/components/AskPanel";
+import { V2Icon } from "@/components/dashboard-v2/icons";
 import { NewProjectModal } from "@/components/dashboard-v2/NewProjectModal";
 import {
   errorKind,
@@ -150,7 +151,8 @@ export default function WorkspaceViewPage() {
                     </h2>
 
                     {empty && (
-                      <div className="rounded-[8px] border border-dashed border-[#B9B7AB] bg-[#FFFFFF]/40 px-6 py-8">
+                      <div className="rounded-[12px] border border-dashed border-[#B9B7AB] bg-[#FFFFFF]/40 px-6 py-8">
+                        <V2Icon name="book" size={28} strokeWidth={1.5} className="mb-3 text-[#0E6F59]" />
                         <p className="font-serif text-[24px] leading-[1.2] text-[#1A1A18]">
                           {tp(isJournal ? EMPTY_CPY.headingJournal : EMPTY_CPY.heading)}
                         </p>
@@ -160,7 +162,7 @@ export default function WorkspaceViewPage() {
                         <button
                           type="button"
                           onClick={() => setProjModalOpen(true)}
-                          className="focus-visible:w9-focus mt-5 flex h-11 cursor-pointer items-center gap-2 rounded-[6px] border border-[#0E6F59] bg-[#0E6F59] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:border-[#0B594A] hover:bg-[#0B594A]"
+                          className="focus-visible:w9-focus mt-5 flex h-11 cursor-pointer items-center gap-2 rounded-[8px] border border-[#0E6F59] bg-[#0E6F59] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:border-[#0B594A] hover:bg-[#0B594A]"
                         >
                           {isJournal ? tp(MODAL_COPY.ctaJournal) : tp(MODAL_COPY.cta)}
                         </button>
@@ -174,7 +176,7 @@ export default function WorkspaceViewPage() {
                                 <li key={tpl.name}>
                                   <button
                                     type="button"
-                                    className="v2-focus flex min-h-[44px] cursor-pointer items-center rounded-[6px] border border-[#DCDAD0] bg-[#FFFFFF] px-3.5 text-[13.5px] text-[#1A1A18] transition-colors duration-[120ms] hover:border-[#1A1A18]"
+                                    className="v2-focus flex min-h-[44px] cursor-pointer items-center rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] px-3.5 text-[13.5px] text-[#1A1A18] transition-colors duration-[120ms] hover:border-[#1A1A18]"
                                     onClick={() => setProjModalOpen(true)}
                                   >
                                     {tpl.name}
@@ -200,7 +202,10 @@ export default function WorkspaceViewPage() {
                               href={`/workspace/${wid}/project/${p.id}`}
                               className="v2-card v2-focus flex flex-col gap-1 p-5"
                             >
-                              <span className="font-[family-name:var(--font-serif-v2)] text-[20px] leading-[1.25]">{p.name}</span>
+                              <span className="flex items-center gap-2.5">
+                                <V2Icon name="chat" size={18} strokeWidth={1.6} className="shrink-0 text-[var(--accent)]" />
+                                <span className="min-w-0 font-[family-name:var(--font-serif-v2)] text-[20px] leading-[1.25]">{p.name}</span>
+                              </span>
                               <span className="v2-meta">
                                 {fmt(t("workspace.docCount"), { n: p.document_count })} ·{" "}
                                 {fmt(t("workspace.sessionCount"), { n: p.ask_session_count })}

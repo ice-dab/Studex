@@ -22,6 +22,7 @@ import type { DashUser } from "./shared";
 import { Avatar } from "@/components/profile/Avatar";
 import { useSharedProfile } from "@/lib/profile";
 import { displayUserName } from "./name";
+import { AccountMenu } from "@/components/v2/AccountMenu";
 
 export type SidebarView = "dashboard";
 
@@ -131,7 +132,7 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
     <div className="flex h-full min-h-0 flex-col">
       {/* Logo 28x28 + wordmark */}
       <Link href="/dashboard" className="flex shrink-0 items-center gap-2.5 px-1 pb-5 focus-visible:w9-focus" onClick={(e) => { if (!inDrawer) { e.preventDefault(); onView("dashboard"); } onNavigate?.(); }}>
-        <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-[6px] border border-[#1A1A18]">
+        <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-[8px] border border-[#1A1A18]">
           <span className="font-serif text-[16px] leading-none text-[#0E6F59]">S</span>
         </span>
         <span className="font-serif text-[24px] leading-none tracking-[-0.01em] text-[#1A1A18]">Situdex</span>
@@ -163,7 +164,7 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
                   aria-expanded={researchOpen}
                   aria-current={triggerActive ? "true" : undefined}
                   onClick={() => setResearchOpen((o) => !o)}
-                  className={`mt-2 flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-[6px] border px-3 py-[9px] text-left text-[14px] transition-colors duration-[120ms] focus-visible:w9-focus ${
+                  className={`mt-2 flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-[8px] border px-3 py-[9px] text-left text-[14px] transition-colors duration-[120ms] focus-visible:w9-focus ${
                     triggerActive
                       ? "border-[#DCDAD0] bg-[#FFFFFF] font-semibold text-[#1A1A18]"
                       : "border border-transparent text-[#3F3E38] hover:bg-[#ECEBE4]"
@@ -186,7 +187,7 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
                       const inner = (
                         <span
                           data-nav-key={opt.key}
-                          className={`flex min-h-[44px] items-center rounded-[6px] border border-transparent px-3 pb-[7px] pl-10 pt-[7px] text-[13.5px] leading-[1.2] transition-colors duration-[120ms] ${
+                          className={`flex min-h-[44px] items-center rounded-[8px] border border-transparent px-3 pb-[7px] pl-10 pt-[7px] text-[13.5px] leading-[1.2] transition-colors duration-[120ms] ${
                             active ? "bg-[#ECEBE4] font-medium text-[#0E6F59]" : "text-[#3F3E38] hover:bg-[#ECEBE4] hover:text-[#0E6F59]"
                           }`}
                         >
@@ -243,7 +244,7 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
                   data-nav-key={n.key}
                   aria-current={active ? "page" : undefined}
                   onClick={onNavigate}
-                  className={`mt-2 flex min-h-[44px] w-full items-center rounded-[6px] border px-3 py-[9px] text-[14px] transition-colors duration-[120ms] focus-visible:w9-focus ${
+                  className={`mt-2 flex min-h-[44px] w-full items-center rounded-[8px] border px-3 py-[9px] text-[14px] transition-colors duration-[120ms] focus-visible:w9-focus ${
                     active ? "border-[#DCDAD0] bg-[#FFFFFF] font-semibold text-[#1A1A18]" : "border border-transparent text-[#3F3E38] hover:bg-[#ECEBE4]"
                   }`}
                 >
@@ -255,7 +256,7 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
                   data-nav-key={n.key}
                   aria-current={active ? "true" : undefined}
                   onClick={() => { onView("dashboard"); onNavigate?.(); }}
-                  className={`mt-2 flex min-h-[44px] w-full cursor-pointer items-center rounded-[6px] border px-3 py-[9px] text-[14px] transition-colors duration-[120ms] focus-visible:w9-focus ${
+                  className={`mt-2 flex min-h-[44px] w-full cursor-pointer items-center rounded-[8px] border px-3 py-[9px] text-[14px] transition-colors duration-[120ms] focus-visible:w9-focus ${
                     active ? "border-[#DCDAD0] bg-[#FFFFFF] font-semibold text-[#1A1A18]" : "border border-transparent text-[#3F3E38] hover:bg-[#ECEBE4]"
                   }`}
                 >
@@ -270,25 +271,19 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
       <div className="shrink-0 pt-6">
         {/* Account card — pinned bottom (§5.1); skeleton ukuran sama (2 baris,
             tinggi kartu identik) saat data belum siap, tanpa teks "—" */}
-        <div className="rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] px-3 py-2.5" aria-label="Account">
-          <div className="flex items-center gap-2.5">
-            {userReady && (profile?.has_avatar ?? false) ? (
-              <Avatar profile={profile} rev={rev} name={user?.name} email={user?.email} size={32} testId="sidebar-avatar" />
-            ) : (
-              <span aria-hidden="true" data-testid="sidebar-initials" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0E6F59] font-mono text-[12px] font-medium text-white">
-                {userReady ? initialsOf(shownName || null) : "··"}
-              </span>
-            )}
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13.5px] font-semibold leading-tight text-[#1A1A18]">
-                {userReady
-                  ? first ?? shownName ?? "Student"
-                  : <span className="v2-skeleton block h-[16px] w-[92px]" />}
-              </span>
-              <span className="block truncate font-mono text-[11px] text-[#5C5B53]">Student · Free plan</span>
-            </span>
+        {userReady ? (
+          <AccountMenu
+            lang={lang === "bm" ? "ms" : "en"} name={first ?? shownName ?? "Student"} sub={pick(lang, ["Student", "Pelajar"])}
+            avatar={(profile?.has_avatar ?? false)
+              ? <Avatar profile={profile} rev={rev} name={user?.name} email={user?.email} size={32} testId="sidebar-avatar" />
+              : <span aria-hidden="true" data-testid="sidebar-initials" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0E6F59] font-mono text-[12px] font-medium text-white">{initialsOf(shownName || null)}</span>}
+            onNavigate={onNavigate}
+          />
+        ) : (
+          <div aria-busy="true" className="flex items-center gap-2.5 rounded-[12px] border border-[#DCDAD0] bg-[#FFFFFF] px-3 py-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#ECEBE4]" /><span className="v2-skeleton block h-[16px] w-[92px]" />
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
@@ -319,7 +314,7 @@ export function MobileDrawer({ open, onClose, onNewWorkspace, ...props }: Omit<S
         }`}
       >
         <div className="flex justify-end -mt-2 mb-2">
-          <button type="button" onClick={onClose} aria-label="Close menu" className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-[6px] text-[#1A1A18] hover:bg-[#ECEBE4] focus-visible:w9-focus">
+          <button type="button" onClick={onClose} aria-label="Close menu" className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-[8px] text-[#1A1A18] hover:bg-[#ECEBE4] focus-visible:w9-focus">
             <V2Icon name="x" size={18} strokeWidth={1.8} />
           </button>
         </div>

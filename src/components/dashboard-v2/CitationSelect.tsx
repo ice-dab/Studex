@@ -67,7 +67,7 @@ export function CitationSelect({
       role="listbox"
       aria-label={label}
       style={{ position: "fixed", top: rect.top, left: rect.left, width: rect.width }}
-      className="z-[80] max-h-[240px] overflow-y-auto rounded-[6px] border border-[#DCDAD0] bg-[#FFFFFF] py-1 shadow-[0_6px_18px_rgba(26,26,24,0.10)]"
+      className="z-[80] max-h-[240px] overflow-y-auto rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] py-1 shadow-[0_6px_18px_rgba(26,26,24,0.10)]"
     >
       {CITATION_STYLES.map((c) => (
         <li
@@ -108,7 +108,7 @@ export function CitationSelect({
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={onKeyDown}
-        className="flex h-11 w-full max-w-[280px] cursor-pointer items-center justify-between gap-2 rounded-[6px] border border-[#DCDAD0] bg-[#FFFFFF] px-3 text-[14px] text-[#1A1A18] transition-colors duration-[120ms] hover:border-[#B9B7AB] focus:w9-focus focus:border-[#0E6F59] disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex h-11 w-full max-w-[280px] cursor-pointer items-center justify-between gap-2 rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] px-3 text-[14px] text-[#1A1A18] transition-colors duration-[120ms] hover:border-[#B9B7AB] focus:w9-focus focus:border-[#0E6F59] disabled:cursor-not-allowed disabled:opacity-60"
       >
         <span>{current.label}</span>
         <span aria-hidden="true" className="text-[#5C5B53]">

@@ -14,7 +14,7 @@ export function TopBar({ lang, onLang, onMenu, onAdd }: { lang: Lang; onLang: (l
         type="button"
         onClick={onMenu}
         aria-label="Open menu"
-        className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-[#1A1A18] hover:bg-[#ECEBE4] focus-visible:w9-focus min-[900px]:hidden"
+        className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[#1A1A18] hover:bg-[#ECEBE4] focus-visible:w9-focus min-[900px]:hidden"
       >
         <V2Icon name="menu" size={18} strokeWidth={1.8} />
       </button>
@@ -36,13 +36,13 @@ export function TopBar({ lang, onLang, onMenu, onAdd }: { lang: Lang; onLang: (l
             id="topbar-search"
             type="search"
             placeholder={pick(lang, COPY.topbar.search)}
-            className="h-11 w-full cursor-text rounded-[6px] border border-[#DCDAD0] bg-[#FFFFFF] pl-9 pr-3 text-[14px] text-[#1A1A18] placeholder:text-[#5C5B53] focus:w9-focus"
+            className="h-11 w-full cursor-text rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] pl-9 pr-3 text-[14px] text-[#1A1A18] placeholder:text-[#5C5B53] focus:w9-focus"
           />
         </div>
       </form>
 
       <div className="ml-auto flex items-center gap-3">
-        <div role="group" aria-label="Language" className="flex overflow-hidden rounded-[6px] border border-[#DCDAD0]">
+        <div role="group" aria-label="Language" className="flex overflow-hidden rounded-[8px] border border-[#DCDAD0]">
           {(["en", "bm"] as const).map((l) => (
             <button
               key={l}
@@ -62,7 +62,7 @@ export function TopBar({ lang, onLang, onMenu, onAdd }: { lang: Lang; onLang: (l
           type="button"
           onClick={onAdd}
           aria-label={pick(lang, COPY.topbar.add)}
-          className="flex h-11 cursor-pointer items-center gap-2 rounded-[6px] border border-[#0E6F59] bg-[#0E6F59] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:border-[#0B594A] hover:bg-[#0B594A] focus-visible:w9-focus"
+          className="flex h-11 cursor-pointer items-center gap-2 rounded-[8px] border border-[#0E6F59] bg-[#0E6F59] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:border-[#0B594A] hover:bg-[#0B594A] focus-visible:w9-focus"
         >
           <V2Icon name="plus" size={14} strokeWidth={1.8} />
           <span className="hidden min-[600px]:inline">{pick(lang, COPY.topbar.add)}</span>

@@ -35,7 +35,7 @@ export function validateQuestion(q: string): PickError | null {
 
 // Honest mode label — locked contract: mode is "ilmu" | "extractive".
 export function modeLabel(mode: string): string {
-  if (mode === "ilmu") return "ILMU (internal, free)";
+  if (mode === "ilmu") return "ILMU (internal)";
   return "extractive mode (no AI)";
 }
 

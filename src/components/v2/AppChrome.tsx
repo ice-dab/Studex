@@ -128,7 +128,7 @@ function AppChrome({ children }: { children: ReactNode }) {
     <div className="v2-shell flex h-dvh overflow-hidden bg-[#F6F5F0] text-[#1A1A18]">
       <a
         href={`#${mainId}`}
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-[6px] focus:border focus:border-[#0E6F59] focus:bg-[#FFFFFF] focus:px-4 focus:py-2 focus:text-[14px] focus:font-medium focus:text-[#1A1A18] focus-visible:w9-focus"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-[8px] focus:border focus:border-[#0E6F59] focus:bg-[#FFFFFF] focus:px-4 focus:py-2 focus:text-[14px] focus:font-medium focus:text-[#1A1A18] focus-visible:w9-focus"
       >
         {lang === "en" ? "Skip to main content" : "Langkau ke kandungan utama"}
       </a>

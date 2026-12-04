@@ -55,3 +55,16 @@ export function eligibleDocs<T extends { kind: string }>(docs: readonly T[], mod
   const kinds: readonly string[] = mode === "advisor" ? ADVISOR_KINDS : ASK_KINDS;
   return docs.filter((d) => kinds.includes(d.kind));
 }
+
+/** Heuristik FE: backend tak punya tag dokumen instruksi (WsDocument.kind = tipe file saja). */
+const INSTRUCTION_RE = /rubric|rubrik|guideline|garis[\s_-]*panduan|panduan|instruction|arahan|assignment|brief|marking|grading|syllabus|requirement/i;
+export function isInstructionDoc(d: { name: string; source?: string }): boolean {
+  return (d.source ?? "upload") === "upload" && INSTRUCTION_RE.test(d.name);
+}
+
+/** Kode galat unggah dari status HTTP (0 = jaringan putus). */
+export function uploadErrorCode(status: number | null): "offline" | "rejected" | "server" {
+  if (status === 0) return "offline";
+  if (status === 400 || status === 413 || status === 415 || status === 422) return "rejected";
+  return "server";
+}

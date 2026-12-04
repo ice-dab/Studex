@@ -33,7 +33,7 @@ function validateQuestion(q) {
 }
 
 function modeLabel(mode) {
-  if (mode === "ilmu") return "ILMU (internal, free)";
+  if (mode === "ilmu") return "ILMU (internal)";
   return "extractive mode (no AI)";
 }
 
@@ -69,7 +69,7 @@ test("validateQuestion: empty, whitespace, too long, ok", () => {
 });
 
 test("modeLabel is honest per contract", () => {
-  assert.equal(modeLabel("ilmu"), "ILMU (internal, free)");
+  assert.equal(modeLabel("ilmu"), "ILMU (internal)");
   assert.equal(modeLabel("extractive"), "extractive mode (no AI)");
   assert.equal(modeLabel("anything-else"), "extractive mode (no AI)");
 });

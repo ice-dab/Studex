@@ -24,7 +24,7 @@ const nid = () => ++seq;
 const ICON_BTN = "flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--ink)] hover:bg-[var(--hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]";
 const MENU_ROW = "flex min-h-[44px] w-full items-center rounded-[var(--radius-sm)] px-3 text-left text-[16px] hover:bg-[var(--hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]";
 
-export interface Preset { mode: Mode; text: string; n: number }
+export interface Preset { mode: Mode; text: string; n: number; docId?: string }
 
 export function ChatPane({
   panelOpen, onTogglePanel, onAttach, attachBusy, preset,
@@ -61,6 +61,7 @@ export function ChatPane({
     if (!preset) return;
     setMode(preset.mode);
     setText(preset.text);
+    if (preset.docId) setDocId(preset.docId);
     setFieldErr(null);
     taRef.current?.focus();
   }, [preset]);

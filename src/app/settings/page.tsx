@@ -153,7 +153,7 @@ export default function SettingsPage() {
         <h2 id="set-lang-h" className="v2-h3">
           {t("set.language")}
         </h2>
-        <div role="group" aria-label={t("set.language")} className="flex overflow-hidden rounded-[6px] border border-[#8F8C7E]">
+        <div role="group" aria-label={t("set.language")} className="flex overflow-hidden rounded-[8px] border border-[#8F8C7E]">
           {(["en", "ms"] as const).map((l) => (
             <button
               key={l}
