@@ -112,7 +112,7 @@ export function AdvisorPanel({
   );
 }
 
-function AdvisorResult({ result }: { result: AdvisorResponse }) {
+export function AdvisorResult({ result }: { result: AdvisorResponse }) {
   const { t } = useT();
   const total = result.total_score;
   const of = result.criteria.length;

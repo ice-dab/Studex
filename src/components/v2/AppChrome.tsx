@@ -18,6 +18,8 @@ import { QuizModal } from "@/components/profile/QuizModal";
 import { NewWorkspaceModal } from "@/components/dashboard-v2/NewWorkspaceModal";
 import { NewProjectModal } from "@/components/dashboard-v2/NewProjectModal";
 import { useDashboard } from "@/components/dashboard-v2/shared";
+import { ProjectShell } from "@/components/project/ProjectShell";
+import { parseProjectPath } from "@/components/project/logic";
 import { getWorkspaces, type WsWorkspace } from "@/lib/workspace";
 import type { DashData } from "@/components/dashboard-v2/shared";
 import type { Lang as V2Lang } from "@/components/dashboard-v2/i18n";
@@ -73,6 +75,8 @@ function AppChrome({ children }: { children: ReactNode }) {
   const { state, data, unauthorized, refetch } = useDashboard();
   const v2Lang: V2Lang = lang === "ms" ? "bm" : "en";
   const isDash = pathname === "/dashboard";
+  // M7: halaman proyek memakai shell 3 kolom sendiri (tanpa Sidebar/TopBar global).
+  const proj = parseProjectPath(pathname);
 
   // W20: daftar workspace nyata untuk picker New Project global (refresh saat
   // modal dibuka supaya workspace baru langsung muncul).
@@ -128,8 +132,24 @@ function AppChrome({ children }: { children: ReactNode }) {
       >
         {lang === "en" ? "Skip to main content" : "Langkau ke kandungan utama"}
       </a>
-      <MobileDrawer open={menuOpen} onClose={() => setMenuOpen(false)} {...common} />
+      {!proj && <MobileDrawer open={menuOpen} onClose={() => setMenuOpen(false)} {...common} />}
       <div className="flex min-h-0 min-w-0 flex-1">
+        {proj ? (
+          ready && token ? (
+            <Ctx.Provider value={ctx}>
+              <ProjectShell key={proj.wid} wid={proj.wid} pid={proj.pid} user={user} userReady={state === "ok"} onNewProject={openNewProject}>
+                {children}
+              </ProjectShell>
+            </Ctx.Provider>
+          ) : (
+            <div role="status" aria-busy="true" className="flex w-full flex-col gap-3 p-8">
+              <span className="v2-skeleton block h-[40px] w-[360px] max-w-full" />
+              <span className="v2-skeleton block h-[160px] w-full" />
+              <span className="sr-only">{lang === "en" ? "Loading..." : "Memuatkan..."}</span>
+            </div>
+          )
+        ) : (
+        <>
         <Sidebar {...common} />
         <div className="flex min-h-0 min-w-0 flex-[999_1_560px] flex-col">
           <TopBar lang={v2Lang} onLang={(l) => setLang(l === "bm" ? "ms" : "en")} onMenu={() => setMenuOpen(true)} onAdd={openModal} />
@@ -149,6 +169,8 @@ function AppChrome({ children }: { children: ReactNode }) {
             </div>
           </main>
         </div>
+        </>
+        )}
       </div>
       {ready && token && <QuizModal />}
       <NewWorkspaceModal
