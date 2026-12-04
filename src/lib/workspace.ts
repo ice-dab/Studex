@@ -81,6 +81,7 @@ export interface WsAskResponse {
 export interface WsSessionSummary {
   id: string;
   title: string;
+  position?: number;
   created_at: string;
   result_count: number;
 }
@@ -272,6 +273,54 @@ export function getSessionSummaries(wid: string, pid?: string): Promise<{ sessio
 
 export function getSessionDetail(sid: string): Promise<WsSessionDetail> {
   return request<WsSessionDetail>(`/api/ask/sessions/${sid}`);
+}
+
+// ---- M8: hapus (backend DELETE endpoints) ----
+
+export function deleteWorkspace(wid: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>(`/api/workspaces/${wid}`, { method: "DELETE" });
+}
+
+export function deleteProject(wid: string, pid: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>(`/api/workspaces/${wid}/projects/${pid}`, { method: "DELETE" });
+}
+
+export function deleteSession(sid: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>(`/api/ask/sessions/${sid}`, { method: "DELETE" });
+}
+
+export function deleteLibraryItem(fileId: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>(`/api/library/${fileId}`, { method: "DELETE" });
+}
+
+/** Route DELETE belum ada di server (405, atau 404 bawaan FastAPI "Not Found") vs galat lain. */
+export function deleteUnavailable(e: unknown): boolean {
+  return e instanceof ApiError && (e.status === 405 || (e.status === 404 && /: Not Found$/.test(e.message)));
+}
+
+export interface WsTarget { ext: string; label: string; description: string; description_bm: string }
+
+/** M8: target pop-up. null = endpoint belum ada (404/405) -> FE pakai fallback lokal. */
+export async function getTargets(kind: "convert" | "transcribe", ext: string): Promise<{ source_ext: string; targets: WsTarget[] } | null> {
+  try {
+    return await request<{ source_ext: string; targets: WsTarget[] }>(`/api/${kind}/targets?ext=${encodeURIComponent(ext)}`);
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null;
+    throw e;
+  }
+}
+
+export function deleteAccount(password: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>("/api/account", {
+    method: "DELETE",
+    body: JSON.stringify({ password, confirm: true }),
+  });
+}
+
+/** M8: semua file user (agregat lintas workspace) untuk My Library. */
+export interface WsLibFile { id: string; name: string; kind: string; size_bytes: number; source: string; created_at: string }
+export function getAllFiles(): Promise<{ files: WsLibFile[] }> {
+  return request<{ files: WsLibFile[] }>("/api/files");
 }
 
 // ---- Wave 10: research advisor (rule-based checklist backend) ----

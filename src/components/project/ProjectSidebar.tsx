@@ -12,6 +12,7 @@ import { useSharedProfile } from "@/lib/profile";
 import { useProject } from "./ProjectShell";
 import { AccountMenu } from "@/components/v2/AccountMenu";
 import { C, tr } from "./copy";
+import { M as M8, tr as tr8 } from "@/components/m8/copy";
 
 const ROW = "flex min-h-[44px] w-full items-center gap-3 rounded-[var(--radius-sm)] px-3 text-[16px] text-[var(--ink-2)] transition-colors hover:bg-[var(--hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]";
 
@@ -85,6 +86,11 @@ export function ProjectSidebar({
         {projects !== null && !projectsError && projects.length === 0 && (
           <p className="px-3 py-2 text-[14px] text-[var(--muted)]">{t(C.projectsEmpty)}</p>
         )}
+        {/* M8: sesi awal "General" (urutan 1) = chat tingkat workspace; project bernomor mulai 2 di bawahnya */}
+        <Link href={`/workspace/${wid}`} onClick={onNavigate} className={ROW}>
+          <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--ok-bg)] font-mono text-[12px] text-[var(--accent)]">1</span>
+          <span className="min-w-0 flex-1 truncate">{tr8(lang, M8.general)}</span>
+        </Link>
         {projects?.map((p) => {
           const active = p.id === pid;
           return (

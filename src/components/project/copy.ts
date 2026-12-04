@@ -73,6 +73,7 @@ export const C = {
   notGrounded: ["Not based on your documents", "Bukan berdasarkan dokumen anda"],
   noDocs: ["No documents in this project yet, so this is a general answer. Upload files to ground it.", "Belum ada dokumen, jadi ini jawapan umum. Muat naik fail untuk berasaskan dokumen."],
   llmDown: ["The AI service is unavailable, so this is a fallback answer.", "Perkhidmatan AI tidak tersedia, jadi ini jawapan sandaran."],
+  llmSlow: ["The AI took too long, so this is a short fallback answer. Ask again in a moment.", "AI mengambil masa terlalu lama, jadi ini jawapan sandaran ringkas. Tanya semula sebentar lagi."],
   sources: ["Sources", "Sumber"],
   citations: ["Citations", "Sitasi"],
   page: ["page", "halaman"],

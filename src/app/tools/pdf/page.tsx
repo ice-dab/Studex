@@ -23,6 +23,7 @@ import {
 } from "./helpers";
 import type { PdfTarget } from "./helpers";
 import { acceptAttr, loadFiletypes } from "@/lib/accepted";
+import { TargetDialog } from "@/components/m8/TargetDialog";
 
 const TARGET_LABEL: Record<PdfTarget, string> = {
   md: "Markdown (.md)",
@@ -70,6 +71,8 @@ export default function PdfConverterPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   // M3: allow-list converter dari GET /api/filetypes
   const [converterExts, setConverterExts] = useState<string[]>([]);
+  // M8: pop-up pilihan target muncul segera setelah file valid dipilih
+  const [pickOpen, setPickOpen] = useState(false);
 
   // Guard auth: no token -> login (AppChrome also redirects; this covers API 401 below).
   useEffect(() => {
@@ -110,6 +113,7 @@ export default function PdfConverterPage() {
     setFile(f);
     setTarget(defaultTarget(f.name));
     setFileId(null);
+    setPickOpen(true);
   };
 
   const doUploadAndConvert = async (chosen: PdfTarget) => {
@@ -172,7 +176,6 @@ export default function PdfConverterPage() {
     }
   };
 
-  const chips = file ? targetsFor(file.name) : [];
   const fromPdf = file ? targetsFor(file.name).includes("md") : true;
 
   return (
@@ -229,25 +232,17 @@ export default function PdfConverterPage() {
       {file && (
         <section aria-labelledby="target-heading" className="flex flex-col gap-3">
           <h2 id="target-heading" className="v2-h3">{x("pdf.convertTo")}</h2>
-          <fieldset className="flex flex-wrap gap-2" aria-label={x("pdf.targetAria")}>
-            {chips.map((c) => (
-              <label key={c} className="v2-chip" data-on={target === c}>
-                <input
-                  type="radio"
-                  name="convert-target"
-                  value={c}
-                  checked={target === c}
-                  onChange={() => setTarget(c)}
-                  className="sr-only"
-                />
-                <span>{TARGET_LABEL[c]}</span>
-              </label>
-            ))}
-          </fieldset>
-          <button onClick={() => void doUploadAndConvert(target)} disabled={busy !== null} className="v2-btn w-fit">
+          <button onClick={() => setPickOpen(true)} disabled={busy !== null} className="v2-btn w-fit">
             {x("pdf.convert")}
           </button>
         </section>
+      )}
+      {file && (
+        <TargetDialog
+          open={pickOpen} kind="convert" fileName={file.name}
+          onCancel={() => setPickOpen(false)}
+          onPick={(ext) => { const c = ext as PdfTarget; setTarget(c); setPickOpen(false); void doUploadAndConvert(c); }}
+        />
       )}
 
       {busy && busy !== "cleanup" && (

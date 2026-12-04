@@ -1,17 +1,15 @@
 "use client";
-// Kartu akun = tombol menu: Settings, bahasa EN/BM, Log out. Tanpa info paket (keputusan sir).
+// Kartu akun = tombol menu: Settings, Log out (bahasa hanya di Settings, M8 poin 8). Tanpa info paket (keputusan sir).
 // Keyboard: Enter/Space/ArrowUp buka, Arrow/Home/End pindah, Escape tutup + fokus balik, Tab tutup.
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { V2Icon } from "@/components/dashboard-v2/icons";
-import { useLang } from "@/i18n";
 import { clearSession } from "@/lib/auth";
 
 type L = "en" | "ms";
 const T = {
   settings: { en: "Settings", ms: "Tetapan" },
-  language: { en: "Language", ms: "Bahasa" },
   logout: { en: "Log out", ms: "Log keluar" },
   menu: { en: "Account menu", ms: "Menu akaun" },
 } as const;
@@ -20,7 +18,6 @@ const ITEM = "flex min-h-[44px] w-full items-center gap-3 rounded-[8px] px-3 tex
 export function AccountMenu({ lang, name, sub, avatar, onNavigate }: {
   lang: L; name: string; sub: string; avatar: ReactNode; onNavigate?: () => void;
 }) {
-  const { setLang } = useLang();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -59,15 +56,6 @@ export function AccountMenu({ lang, name, sub, avatar, onNavigate }: {
           <Link href="/settings" role="menuitem" tabIndex={-1} onClick={() => { setOpen(false); onNavigate?.(); }} className={ITEM}>
             <V2Icon name="gear" size={16} strokeWidth={1.6} className="shrink-0 text-[#5C5B53]" />{T.settings[lang]}
           </Link>
-          <div role="group" aria-label={T.language[lang]} className="border-y border-[#E6E4DA] py-1">
-            <p className="px-3 pt-1 text-[14px] text-[#5C5B53]">{T.language[lang]}</p>
-            {(["en", "ms"] as const).map((l) => (
-              <button key={l} type="button" role="menuitemradio" aria-checked={lang === l} tabIndex={-1} onClick={() => { setLang(l); close(); }} className={ITEM}>
-                <span className="flex h-4 w-4 shrink-0 items-center justify-center text-[#0E6F59]">{lang === l && <V2Icon name="check" size={16} strokeWidth={2} />}</span>
-                {l === "en" ? "English" : "Bahasa Melayu"}
-              </button>
-            ))}
-          </div>
           <button type="button" role="menuitem" tabIndex={-1} onClick={logout} className={ITEM}>
             <V2Icon name="logout" size={16} strokeWidth={1.6} className="shrink-0 text-[#5C5B53]" />{T.logout[lang]}
           </button>

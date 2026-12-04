@@ -4,13 +4,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { fmt, useLang } from "@/i18n";
+import { DeleteAction } from "@/components/m8/DeleteAction";
+import { M } from "@/components/m8/copy";
+import { deleteLibraryItem } from "@/lib/workspace";
 import { ApiError, getFiles } from "@/lib/api";
 import type { WorkspaceFile } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { ErrorBlock, PageHead, PageShell } from "@/components/v2/PageShell";
 import { PaperAiPanel } from "@/components/w14/PaperAiPanel";
 
-const KIND_ORDER: WorkspaceFile["kind"][] = ["pdf", "docx", "txt", "image", "media"];
+const KIND_ORDER: string[] = ["pdf", "docx", "pptx", "xlsx", "txt", "image", "media"];
 import { API_BASE as BASE_URL } from "@/lib/api";
 
 function fmtSize(bytes: number): string {
@@ -39,7 +42,7 @@ async function authedDownload(fileId: string, name: string) {
 }
 
 export default function LibraryPage() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const router = useRouter();
   const [files, setFiles] = useState<WorkspaceFile[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +77,7 @@ export default function LibraryPage() {
       <PageHead
         eyebrow={t("v2.eyebrow.library")}
         title={t("lib.title")}
+        lead={lang === "en" ? M.libLead[0] : M.libLead[1]}
         actions={
           <>
             <Link href="/tools/pdf" className="v2-btn-secondary">
@@ -151,6 +155,11 @@ export default function LibraryPage() {
                             {t("lib.openWs")}
                           </Link>
                         )}
+                        <DeleteAction
+                          lang={lang} label={`${lang === "en" ? M.delete[0] : M.delete[1]}: ${f.name}`} title={M.delItemT} body={M.delItemB}
+                          run={() => deleteLibraryItem(f.id)} onDone={load}
+                          onAuthError={(e) => { if (e instanceof ApiError && e.status === 401) { clearSession(); router.replace("/login"); return true; } return false; }}
+                        />
                         {f.kind === "media" && (
                           <Link href={`/transcriber?file=${f.id}`} className="v2-btn-secondary">
                             {t("lib.transcribe")}

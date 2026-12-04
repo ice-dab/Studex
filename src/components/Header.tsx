@@ -7,7 +7,7 @@ import { useLang } from "@/i18n";
 import { isAppPath } from "@/components/v2/AppChrome";
 
 export function Header() {
-  const { lang, setLang, t } = useLang();
+  const { t } = useLang();
   const pathname = usePathname();
   const [authed, setAuthed] = useState(false);
 
@@ -51,15 +51,6 @@ export function Header() {
             {t("nav.logout")}
           </button>
         )}
-        <select
-          aria-label={t("set.language")}
-          value={lang}
-          onChange={(e) => setLang(e.target.value as "en" | "ms")}
-          className="min-h-[44px] rounded border border-ink/30 bg-white px-2 py-2"
-        >
-          <option value="en">EN</option>
-          <option value="ms">BM</option>
-        </select>
       </nav>
     </header>
   );

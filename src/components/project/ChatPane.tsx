@@ -4,13 +4,16 @@
 // composer dengan dropdown mode (Chat | Literature Search | Research Assistant | Research Advisor).
 // Backend dipertahankan: askProject, searchPapers+savePaperToProject, /api/research/ask, evaluateAdvisor.
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { DeleteAction } from "@/components/m8/DeleteAction";
+import { M as M8, tr as tr8 } from "@/components/m8/copy";
 import { V2Icon } from "@/components/dashboard-v2/icons";
 import { ApiError } from "@/lib/api";
 import { searchPapers } from "@/services/search";
 import type { Paper } from "@/lib/types";
 import {
-  askProject, errorKind, evaluateAdvisor, getSessionDetail, getSessionSummaries, renameProject, savePaperToProject,
+  askProject, deleteProject, deleteSession, errorKind, evaluateAdvisor, getSessionDetail, getSessionSummaries, renameProject, savePaperToProject,
   type WsSessionSummary,
 } from "@/lib/workspace";
 import { askDocument } from "./api";
@@ -33,6 +36,7 @@ export function ChatPane({
 }) {
   const { lang, wid, pid, workspace, project, documents, error, reload, setProject, onAuthError, reloadProjects, openMenu: openSidebar } = useProject();
   const t = (p: Pair) => tr(lang, p);
+  const router = useRouter();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [mode, setMode] = useState<Mode>("chat");
   const [modeOpen, setModeOpen] = useState(false);
@@ -225,12 +229,26 @@ export function ChatPane({
             <div role="menu" aria-label={t(C.more)} className="absolute right-0 top-12 z-30 w-[300px] max-w-[85vw] rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] p-2" onKeyDown={(e) => { if (e.key === "Escape") setMenuOpen(false); }}>
               <button role="menuitem" type="button" className={MENU_ROW} onClick={() => { setRenameVal(project?.name ?? ""); setRenaming(true); setMenuOpen(false); }}>{t(C.rename)}</button>
               <button role="menuitem" type="button" className={MENU_ROW} onClick={newSession}>{t(C.newSession)}</button>
+              <div className="flex" role="none">
+                <DeleteAction
+                  lang={lang} withText label={tr8(lang, M8.projDel)} title={M8.delProjT} body={M8.delProjB}
+                  run={() => deleteProject(wid, pid)} onAuthError={onAuthError}
+                  onDone={() => { reloadProjects(); router.replace(`/workspace/${wid}`); }}
+                />
+              </div>
               <p className="mt-1 border-t border-[var(--line-soft)] px-3 pb-1 pt-3 text-[14px] text-[var(--muted)]">{t(C.sessions)}</p>
               {sessions === null && <p role="status" className="px-3 py-2 text-[14px] text-[var(--muted)]">{t(C.loading)}</p>}
               {sessions?.length === 0 && <p className="px-3 py-2 text-[14px] text-[var(--muted)]">{t(C.sessionsEmpty)}</p>}
               <ul className="max-h-[220px] overflow-y-auto">
                 {sessions?.map((s) => (
-                  <li key={s.id}><button role="menuitem" type="button" onClick={() => void openSession(s.id)} className={MENU_ROW}><span className="truncate">{s.title}</span></button></li>
+                  <li key={s.id} className="flex items-center gap-1">
+                    <button role="menuitem" type="button" onClick={() => void openSession(s.id)} className={`${MENU_ROW} min-w-0 flex-1`}><span className="truncate">{s.position ?? "·"}. {s.title}</span></button>
+                    <DeleteAction
+                      lang={lang} label={`${tr8(lang, M8.sessDel)}: ${s.title}`} title={M8.delSessT} body={M8.delSessB}
+                      run={() => deleteSession(s.id)} onAuthError={onAuthError}
+                      onDone={() => { if (sessionId === s.id) newSession(); setSessions((cur) => cur?.filter((x) => x.id !== s.id) ?? cur); }}
+                    />
+                  </li>
                 ))}
               </ul>
             </div>

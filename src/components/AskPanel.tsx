@@ -5,10 +5,13 @@
 // Citation UI adapted from src/app/tools/research/page.tsx (project_name added).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fmt, useLang } from "@/i18n";
+import { DeleteAction } from "@/components/m8/DeleteAction";
+import { M } from "@/components/m8/copy";
 import { useT } from "@/i18n/w12b";
 import {
   askProject,
   askWorkspace,
+  deleteSession,
   errorKind,
   getSessionDetail,
   getSessionSummaries,
@@ -45,6 +48,11 @@ export function AskPanel({
     try {
       const r = await getSessionSummaries(mode.wid, mode.kind === "project" ? mode.pid : undefined);
       setSessions(r.sessions);
+      // M8: chat workspace mulai di sesi "General" (backend membuat otomatis) bila belum memilih sesi lain.
+      if (mode.kind === "workspace") {
+        const g = r.sessions.find((s) => s.title === "General");
+        if (g) setSessionId((cur) => cur ?? g.id);
+      }
     } catch (e) {
       if (!onAuthError(e)) setSessions([]);
     }
@@ -108,7 +116,7 @@ export function AskPanel({
 
   const newSession = () => {
     setOpenSession(null);
-    setSessionId(null);
+    setSessionId(null); // sesi baru: pertanyaan berikut membuat sesi baru (bukan General)
     setResult(null);
     setError(null);
     setQuestion("");
@@ -271,6 +279,11 @@ export function AskPanel({
           openSessionDetail={openSessionDetail}
           sessionBusy={sessionBusy}
           openSession={openSession}
+          onDeleted={(sid) => {
+            if (sessionId === sid) { setSessionId(null); setOpenSession(null); setResult(null); }
+            void loadSessions();
+          }}
+          onAuthError={onAuthError}
         />
       </div>
 
@@ -309,14 +322,18 @@ function SessionList({
   openSessionDetail,
   sessionBusy,
   openSession,
+  onDeleted,
+  onAuthError,
 }: {
+  onDeleted: (sid: string) => void;
+  onAuthError: (e: unknown) => boolean;
   sessions: WsSessionSummary[] | null;
   loadSessions: () => void;
   openSessionDetail: (sid: string) => void;
   sessionBusy: boolean;
   openSession: WsSessionDetail | null;
 }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { t: x } = useT();
   return (
     <div className="flex flex-col gap-2">
@@ -332,18 +349,24 @@ function SessionList({
       )}
       {sessions !== null && sessions.length > 0 && (
         <ul className="flex flex-col gap-1">
-          {sessions.map((s) => (
-            <li key={s.id}>
+          {sessions.map((s, idx) => (
+            <li key={s.id} className="flex items-center gap-1">
               <button
                 onClick={() => openSessionDetail(s.id)}
                 aria-current={openSession?.id === s.id ? "true" : undefined}
-                className={`flex min-h-[44px] w-full flex-col items-start rounded px-3 py-2 text-left hover:bg-[var(--hover)] ${
+                className={`flex min-h-[44px] min-w-0 flex-1 flex-col items-start rounded px-3 py-2 text-left hover:bg-[var(--hover)] ${
                   openSession?.id === s.id ? "bg-[var(--ok-bg)]" : ""
                 }`}
               >
-                <span className="truncate text-[16px] font-medium text-[var(--ink)]">{s.title}</span>
+                <span className="max-w-full truncate text-[16px] font-medium text-[var(--ink)]">{s.position ?? idx + 1}. {s.title}</span>
                 <span className="v2-meta">{fmt(t("workspace.resultCount"), { n: s.result_count })}</span>
               </button>
+              {s.title !== "General" && (
+                <DeleteAction
+                  lang={lang} label={`${lang === "en" ? M.sessDel[0] : M.sessDel[1]}: ${s.title}`} title={M.delSessT} body={M.delSessB}
+                  run={() => deleteSession(s.id)} onDone={() => onDeleted(s.id)} onAuthError={onAuthError}
+                />
+              )}
             </li>
           ))}
         </ul>

@@ -1,13 +1,13 @@
 // RUN_ID=213c3166-a8ed-4d02-98da-b91c5edc52a3
 "use client";
-/* Top bar v2 per spec §5.3: search (UI saja, submit no-op ke /search), toggle
-   EN/BM segmented role=group, tombol primary (w11: "Add new workspace" -> buka
-   modal New workspace, bukan link /research/new), tombol menu drawer <900px. */
+/* Top bar v2 per spec §5.3: search (UI saja, submit no-op ke /search), tombol primary (w11: "Add new workspace" -> buka
+   modal New workspace, bukan link /research/new), tombol menu drawer <900px.
+   M8 poin 8: switch bahasa DIHAPUS dari topbar; bahasa hanya di Settings. */
 
 import { COPY, pick, type Lang } from "./i18n";
 import { V2Icon } from "./icons";
 
-export function TopBar({ lang, onLang, onMenu, onAdd }: { lang: Lang; onLang: (l: Lang) => void; onMenu: () => void; onAdd: () => void }) {
+export function TopBar({ lang, onMenu, onAdd }: { lang: Lang; onMenu: () => void; onAdd: () => void }) {
   return (
     <header className="flex flex-wrap items-center gap-3 border-b border-[#DCDAD0] px-5 py-4 min-[600px]:px-8 min-[900px]:px-10">
       <button
@@ -42,22 +42,6 @@ export function TopBar({ lang, onLang, onMenu, onAdd }: { lang: Lang; onLang: (l
       </form>
 
       <div className="ml-auto flex items-center gap-3">
-        <div role="group" aria-label="Language" className="flex overflow-hidden rounded-[8px] border border-[#DCDAD0]">
-          {(["en", "bm"] as const).map((l) => (
-            <button
-              key={l}
-              type="button"
-              onClick={() => onLang(l)}
-              aria-pressed={lang === l}
-              className={`flex h-9 min-w-[44px] cursor-pointer items-center justify-center px-2 font-mono text-[12px] leading-none uppercase transition-colors duration-[120ms] focus-visible:w9-focus ${
-                lang === l ? "bg-[#1A1A18] text-white" : "bg-[#FFFFFF] text-[#1A1A18] hover:bg-[#ECEBE4]"
-              }`}
-            >
-              {l}
-            </button>
-          ))}
-        </div>
-
         <button
           type="button"
           onClick={onAdd}

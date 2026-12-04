@@ -60,19 +60,9 @@ export function Bubble({ m, lang, saved, onSave }: { m: Msg; lang: L; saved: Rec
         <p className="whitespace-pre-line text-[16px] leading-relaxed text-[var(--ink)]">{r.answer}</p>
         {r.mode === "general" && !r.degraded_reason && <p role="status" className="v2-error px-3 py-2 text-[16px]">{t(C.noDocs)}</p>}
         {r.mode === "general" && r.degraded_reason === "llm_unavailable" && <p role="status" className="v2-error px-3 py-2 text-[16px]">{t(C.llmDown)}</p>}
-        {!!r.search_results?.length && (
-          <div className="border-t border-[var(--line-soft)] pt-3">
-            <p className="text-[14px] font-medium text-[var(--muted)]">{t(C.sources)}</p>
-            <ul className="mt-1 flex flex-col gap-1">
-              {r.search_results.map((s, i) => (
-                <li key={i} className="text-[16px] text-[var(--ink-2)] [overflow-wrap:anywhere]">
-                  [{i + 1}] {s.title ?? "-"}
-                  {s.url && <> <a className="v2-link break-all !text-[16px]" href={s.url} target="_blank" rel="noreferrer">{s.url}</a></>}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        {r.mode === "general" && r.degraded_reason === "llm_timeout" && <p role="status" className="v2-error px-3 py-2 text-[16px]">{t(C.llmSlow)}</p>}
+        {/* M8-B2: search_results SENGAJA tidak dirender di mode Chat. Paper acak hasil pencarian
+            literatur milik mode Literature Search, bukan jawaban atas konteks proyek. */}
         {r.citations.length > 0 && (
           <div className="border-t border-[var(--line-soft)] pt-3">
             <p className="text-[14px] font-medium text-[var(--muted)]">{t(C.citations)}</p>

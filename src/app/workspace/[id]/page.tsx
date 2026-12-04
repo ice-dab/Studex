@@ -18,7 +18,11 @@ import { ErrorBlock, PageHead, PageShell, SkeletonRows } from "@/components/v2/P
 import { AskPanel } from "@/components/AskPanel";
 import { V2Icon } from "@/components/dashboard-v2/icons";
 import { NewProjectModal } from "@/components/dashboard-v2/NewProjectModal";
+import { DeleteAction } from "@/components/m8/DeleteAction";
+import { M, tr } from "@/components/m8/copy";
 import {
+  deleteProject,
+  deleteWorkspace,
   errorKind,
   type ErrorKind,
   getProjects,
@@ -136,9 +140,15 @@ export default function WorkspaceViewPage() {
               title={ws.name}
               lead={ws.description || undefined}
               actions={
-                <button type="button" className="v2-btn" onClick={() => setProjModalOpen(true)}>
-                  {isJournal ? tp(MODAL_COPY.ctaJournal) : t("workspace.newProject")}
-                </button>
+                <>
+                  <DeleteAction
+                    lang={lang} withText label={tr(lang, M.wsDel)} title={M.delWsT} body={M.delWsB}
+                    run={() => deleteWorkspace(wid)} onDone={() => router.replace("/workspace")} onAuthError={handleAuthErr}
+                  />
+                  <button type="button" className="v2-btn" onClick={() => setProjModalOpen(true)}>
+                    {isJournal ? tp(MODAL_COPY.ctaJournal) : t("workspace.newProject")}
+                  </button>
+                </>
               }
             />
 
@@ -194,13 +204,22 @@ export default function WorkspaceViewPage() {
                       </div>
                     )}
 
+                    {/* M8: sesi awal "General" = chat tingkat workspace (urutan 1). Konteks = seluruh dokumen workspace. */}
+                    <a href="#wv-ask-heading" className="v2-card v2-focus flex flex-col gap-1 p-5">
+                      <span className="flex items-center gap-2.5">
+                        <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--ok-bg)] font-mono text-[12px] text-[var(--accent)]">1</span>
+                        <span className="min-w-0 font-[family-name:var(--font-serif-v2)] text-[20px] leading-[1.25]">{tr(lang, M.general)}</span>
+                      </span>
+                      <span className="v2-meta">{tr(lang, M.generalHint)}</span>
+                    </a>
+
                     {!empty && (
                       <ul className="flex flex-col gap-2">
                         {projects.map((p) => (
-                          <li key={p.id}>
+                          <li key={p.id} className="relative">
                             <Link
                               href={`/workspace/${wid}/project/${p.id}`}
-                              className="v2-card v2-focus flex flex-col gap-1 p-5"
+                              className="v2-card v2-focus flex flex-col gap-1 p-5 pr-14"
                             >
                               <span className="flex items-center gap-2.5">
                                 <V2Icon name="chat" size={18} strokeWidth={1.6} className="shrink-0 text-[var(--accent)]" />
@@ -211,6 +230,12 @@ export default function WorkspaceViewPage() {
                                 {fmt(t("workspace.sessionCount"), { n: p.ask_session_count })}
                               </span>
                             </Link>
+                            <div className="absolute right-2 top-2">
+                              <DeleteAction
+                                lang={lang} label={`${tr(lang, M.projDel)}: ${p.name}`} title={M.delProjT} body={M.delProjB}
+                                run={() => deleteProject(wid, p.id)} onDone={load} onAuthError={handleAuthErr}
+                              />
+                            </div>
                           </li>
                         ))}
                       </ul>

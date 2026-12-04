@@ -9,6 +9,7 @@ import { clearSession } from "@/lib/auth";
 import { useT } from "@/i18n/w12b";
 import { ErrorBlock, PageHead, PageShell } from "@/components/v2/PageShell";
 import { MAX_MB, acceptAttr, loadFiletypes, latestFiletypes } from "@/lib/accepted";
+import { TargetDialog } from "@/components/m8/TargetDialog";
 
 // M3: hapus MEDIA_EXTS lokal — kategori audio|video dari GET /api/filetypes.
 const MAX_MINUTES = 10; // ponytail: statis; BE belum mengekspos batas durasi di 202
@@ -50,6 +51,9 @@ export default function TranscriberPage() {
   const [aiError, setAiError] = useState<string | null>(null);
   const [mediaExts, setMediaExts] = useState<string[]>([]);
   const [exportError, setExportError] = useState<string | null>(null);
+  // M8: file menunggu pilihan format di pop-up; format terpilih jadi tombol utama saat ekspor
+  const [pending, setPending] = useState<File | null>(null);
+  const [chosenFmt, setChosenFmt] = useState<"docx" | "txt">("txt");
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const stopPolling = useCallback(() => {
@@ -156,8 +160,8 @@ export default function TranscriberPage() {
       setFile(null);
       return;
     }
-    setFile(f);
-    void doTranscribe(f);
+    setUploadError(null);
+    setPending(f);
   };
 
   const copyTranscript = async () => {
@@ -298,6 +302,14 @@ export default function TranscriberPage() {
         )}
       </section>
 
+      {pending && (
+        <TargetDialog
+          open kind="transcribe" fileName={pending.name}
+          onCancel={() => setPending(null)}
+          onPick={(ext) => { const f = pending; setChosenFmt(ext === "docx" ? "docx" : "txt"); setPending(null); setFile(f); void doTranscribe(f); }}
+        />
+      )}
+
       {!segments && !job && !uploadError && (
         <div className="v2-empty p-6">
           <p className="v2-body">{x("tr.emptyT")}</p>
@@ -360,14 +372,11 @@ export default function TranscriberPage() {
             {exportError && <ErrorBlock message={exportError} />}
             <p className="v2-body max-w-[560px]">{x("tr.exportHint")}</p>
             <div className="flex flex-wrap gap-2">
-              <button onClick={() => void doExport("docx")} className="v2-btn-secondary">
+              <button onClick={() => void doExport("docx")} className={chosenFmt === "docx" ? "v2-btn" : "v2-btn-secondary"}>
                 Export .docx
               </button>
-              <button onClick={() => void doExport("txt")} className="v2-btn-secondary">
+              <button onClick={() => void doExport("txt")} className={chosenFmt === "txt" ? "v2-btn" : "v2-btn-secondary"}>
                 Export .txt
-              </button>
-              <button onClick={() => void doExport("docx")} className="v2-btn">
-                {x("tr.save")}
               </button>
             </div>
           </section>

@@ -8,6 +8,7 @@ import { clearSession } from "@/lib/auth";
 import { ErrorBlock, PageHead, PageShell } from "@/components/v2/PageShell";
 import type { ProfileInput } from "@/lib/types";
 import { ProfileSection } from "@/components/profile/ProfileSection";
+import { AccountSection } from "@/components/m8/AccountSection";
 
 export default function SettingsPage() {
   const { lang, setLang, t } = useLang();
@@ -169,6 +170,7 @@ export default function SettingsPage() {
           ))}
         </div>
       </section>
+      <AccountSection />
     </PageShell>
   );
 }
