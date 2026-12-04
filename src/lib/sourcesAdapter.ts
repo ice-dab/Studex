@@ -26,6 +26,10 @@ export interface SourcesPaper {
   credibility?: number | null;
   tier?: "High" | "Medium" | "Low" | null;
   citations?: Record<string, string> | null;
+  /** M8b R3 B7: label bahasa asli paper non-EN + terjemahan server-side. */
+  language?: string | null;
+  title_translated?: string | null;
+  abstract_translated?: string | null;
 }
 
 function authHeaders(): Record<string, string> {

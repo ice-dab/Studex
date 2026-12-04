@@ -24,7 +24,25 @@ import { C, tr, type Pair } from "./copy";
 import { S } from "./sourcesCopy";
 import { SourcesDialog } from "./SourcesDialog";
 import type { SourcesState } from "@/lib/sourcesAdapter";
+import { askRelevance } from "@/lib/relevanceAdapter";
 import type { useUploads } from "./useUploads";
+
+// M8b R3 poin 21: chat "relevan kah: <judul/link>" -> pertanyaan relevansi.
+// Pola: awalan "relevan kah"/"relevankah"/"is this relevant"/"relevant?" (ci las, ms).
+const RELEVANCE_Q = /^\s*(relevan\s*kah|relevankah|adakah\s+ini\s+relevan|is\s+this\s+relevant|relevant\s*\?)\s*[:\-]?\s*/i;
+export function parseRelevanceQuestion(q: string): string | null {
+  const m = q.match(RELEVANCE_Q);
+  if (!m) return null;
+  const rest = q.slice(m[0].length).trim();
+  return rest.length > 2 ? rest : null;
+}
+
+// M8b R3 B8: chat mengandung URL -> indikator "membaca halaman…" + blok ingest.
+const URL_RE = /https?:\/\/\S+/i;
+export function firstUrl(q: string): string | null {
+  const m = q.match(URL_RE);
+  return m ? m[0] : null;
+}
 
 let seq = 0;
 const nid = () => ++seq;
@@ -112,10 +130,29 @@ export function ChatPane({
     setMsgs((m) => [...m, { id: nid(), kind: "user", text: needsText(mode) ? q : `${t(C.runCheck)}: ${docName}`, mode }]);
     if (needsText(mode)) setText("");
     try {
+      // M8b R3 poin 21: "relevan kah: <judul/link>" -> tanya relevansi (bukan askProject).
+      const relRef = mode === "chat" ? parseRelevanceQuestion(q) : null;
+      if (mode === "chat" && relRef) {
+        const relTopic = [
+          scope === "project" ? project?.name : workspace?.name,
+          (documents ?? []).slice(0, 2).map((d) => d.name).join(", "),
+        ].filter(Boolean).join(" · ") || relRef;
+        try {
+          const r = await askRelevance({ reference: relRef, topic: relTopic }, onAuthError);
+          setMsgs((m) => [...m, { id: nid(), kind: "relevance", res: r, reference: relRef }]);
+        } catch (e) {
+          if (!onAuthError(e)) setMsgs((m) => [...m, { id: nid(), kind: "error", text: failMsg(e) }]);
+        }
+        return;
+      }
+      // M8b R3 B8: chat mengandung URL -> indikator "membaca halaman…".
+      const url = mode === "chat" ? firstUrl(q) : null;
+      if (url) setMsgs((m) => [...m, { id: nid(), kind: "chatreading" }]);
       if (mode === "chat") {
         const r = await askProject(wid, pid, q, sessionId ?? undefined);
         setSessionId(r.session_id);
-        setMsgs((m) => [...m, { id: nid(), kind: "chat", res: r }]);
+        const ingest = r.web_ingest ? { url: r.web_ingest.url, title: r.web_ingest.title, quote: r.web_ingest.quote } : undefined;
+        setMsgs((m) => [...m.filter((x) => x.kind !== "chatreading"), { id: nid(), kind: "chat", res: r, ingest }]);
       } else if (mode === "literature") {
         const r = await searchPapers(q);
         setMsgs((m) => [...m, { id: nid(), kind: "lit", query: q, papers: r.results, source_errors: r.source_errors }]);

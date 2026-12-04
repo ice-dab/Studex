@@ -8,12 +8,24 @@ import type { Paper } from "@/lib/types";
 import type { AdvisorResponse, WsAskResponse } from "@/lib/workspace";
 import type { AssistAnswer } from "./api";
 import type { Mode } from "./logic";
+import { V2Icon } from "@/components/dashboard-v2/icons";
 import { C, tr, type L, type Pair } from "./copy";
 import { S } from "./sourcesCopy";
+import { RelevanceResult } from "./RelevanceResult";
+import type { AskRelevanceResponse } from "@/lib/relevanceAdapter";
+
+/** M8b R3 B8: kutipan halaman URL ter-ingest (kontrak R3 web_ingest). */
+export interface IngestQuote {
+  url: string;
+  title: string | null;
+  quote: string;
+}
 
 export type Msg =
   | { id: number; kind: "user"; text: string; mode: Mode }
-  | { id: number; kind: "chat"; res: WsAskResponse }
+  | { id: number; kind: "chat"; res: WsAskResponse; ingest?: IngestQuote }
+  | { id: number; kind: "chatreading" }
+  | { id: number; kind: "relevance"; res: AskRelevanceResponse; reference: string }
   | { id: number; kind: "assist"; res: AssistAnswer; doc: string }
   | { id: number; kind: "lit"; query: string; papers: Paper[]; source_errors?: { source: string; reason: string }[] }
   | { id: number; kind: "adv"; res: AdvisorResponse; doc: string }
@@ -43,6 +55,28 @@ export function Bubble({ m, lang, saved, onSave, onOpenSources }: { m: Msg; lang
   }
   if (m.kind === "error") return <p role="alert" className="v2-error px-4 py-3 text-[16px]">{m.text}</p>;
 
+  // M8b R3 B8: indikator "membaca halaman…" saat chat mengandung URL.
+  if (m.kind === "chatreading") {
+    return (
+      <div role="status" aria-busy="true" data-testid="reading-page" className="flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] p-4">
+        <V2Icon name="search" size={18} strokeWidth={1.6} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
+        <span className="v2-skeleton block h-4 w-[60%]" />
+        <span className="text-[16px] text-[var(--ink-2)]">{t(S.readingPage)}</span>
+        <span className="sr-only">{t(S.readingPage)}</span>
+      </div>
+    );
+  }
+
+  // M8b R3 poin 21: jawaban "relevan kah" via chat.
+  if (m.kind === "relevance") {
+    return (
+      <div className={CARD}>
+        <span className="text-[14px] text-[var(--muted)]">{t(S.relevanceAnswer)}</span>
+        <RelevanceResult r={m.res} lang={lang} />
+      </div>
+    );
+  }
+
   if (m.kind === "history") {
     return (
       <div className="flex flex-col items-end gap-3">
@@ -59,6 +93,15 @@ export function Bubble({ m, lang, saved, onSave, onOpenSources }: { m: Msg; lang
         <span className="text-[14px] text-[var(--muted)]">{t(C.situdex)}</span>
         {r.mode === "general" && r.grounded === false && <span className="v2-badge v2-badge-warn">{t(C.notGrounded)}</span>}
         <p className="whitespace-pre-line text-[16px] leading-relaxed text-[var(--ink)]">{r.answer}</p>
+        {/* M8b R3 B8: kutipan halaman URL ter-ingest sebagai blok sumber (bukan teks generik). */}
+        {m.ingest && (
+          <div data-testid="ingest-block" className="flex flex-col gap-1.5 rounded-[var(--radius-sm)] border border-[var(--line-soft)] bg-[var(--bg)] p-3">
+            <p className="text-[14px] font-medium text-[var(--muted)]">{t(S.sourceQuote)}</p>
+            {m.ingest.title && <p className="text-[16px] font-medium text-[var(--accent)] [overflow-wrap:anywhere]">{m.ingest.title}</p>}
+            <blockquote className="border-l-2 border-[var(--line-soft)] pl-3 text-[16px] leading-relaxed text-[var(--ink-2)] [overflow-wrap:anywhere]">{m.ingest.quote}</blockquote>
+            <a href={m.ingest.url} target="_blank" rel="noreferrer" className="v2-link w-fit text-[14px] [overflow-wrap:anywhere]">{m.ingest.url}</a>
+          </div>
+        )}
         {r.mode === "general" && !r.degraded_reason && <p role="status" className="v2-error px-3 py-2 text-[16px]">{t(C.noDocs)}</p>}
         {r.mode === "general" && r.degraded_reason === "llm_unavailable" && <p role="status" className="v2-error px-3 py-2 text-[16px]">{t(C.llmDown)}</p>}
         {r.mode === "general" && r.degraded_reason === "llm_timeout" && <p role="status" className="v2-error px-3 py-2 text-[16px]">{t(C.llmSlow)}</p>}

@@ -139,6 +139,8 @@ const D: Record<"en" | "ms", Record<string, string>> = {
     "tr.errNotConfigured": "Transcription is not configured on this server yet.",
     "tr.errTooBig": "File is too large — max 25MB.",
     "tr.errTooLong": "Recording is too long. Trim it and try again.",
+    "tr.again": "Transcribe another file",
+    "pdf.converted": "Conversion result — a new file; the original is unchanged",
     "new.offline": "Cannot reach the server. Check your connection and try again.",
   },
   ms: {
@@ -187,6 +189,8 @@ const D: Record<"en" | "ms", Record<string, string>> = {
     "tr.errNotConfigured": "Transkripsi belum dikonfigurasi di pelayan ini.",
     "tr.errTooBig": "Fail terlalu besar — maks 25MB.",
     "tr.errTooLong": "Rakaman terlalu panjang. Pendekkan dan cuba lagi.",
+    "tr.again": "Transkrip fail lain",
+    "pdf.converted": "Hasil konversi — fail baharu; fail asal tidak berubah",
     "pdf.title": "Penukar PDF",
     "pdf.lead": "Tukar PDF kepada Markdown, teks, Word, HTML atau imej — atau tukar fail Markdown, teks dan Word kembali kepada PDF.",
     "pdf.upload": "Muat naik fail",

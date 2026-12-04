@@ -265,8 +265,14 @@ export default function PdfConverterPage() {
           <h2 id="result-heading" className="v2-h3">{x("pdf.result")}</h2>
           <ul className="v2-card v2-rows overflow-hidden">
             {results.map((r) => (
-              <li key={r.id} className="flex flex-col gap-2 px-5 py-4 min-[600px]:flex-row min-[600px]:items-center min-[600px]:justify-between">
-                <span className="min-w-0 truncate font-[family-name:var(--font-serif-v2)] text-[18px]">{r.name}</span>
+              <li key={r.id} className="flex flex-col gap-2 px-5 py-4 min-[600px]:flex-row min-[600px]:items-center min-[600px]:justify-between" data-testid="convert-result">
+                <div className="min-w-0">
+                  <p className="truncate font-[family-name:var(--font-serif-v2)] text-[18px]">{r.name}</p>
+                  {/* M8b R3 B5: hasil konversi = file BARU (nama + target); file asli tidak berubah. */}
+                  <span className="mt-1 inline-block rounded-[var(--radius-sm)] border border-[var(--accent)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--accent)]" data-testid="converted-badge">
+                    {x("pdf.converted")}
+                  </span>
+                </div>
                 <button onClick={() => void doDownload(r)} className="v2-btn-secondary w-fit">
                   {x("pdf.download")}
                 </button>

@@ -53,4 +53,6 @@ export const M = {
   libLead: ["Every paper and research result from all your workspaces.", "Setiap kertas dan hasil penyelidikan daripada semua ruang kerja anda."],
   // history
   moreActions: ["More actions", "Lebih banyak tindakan"],
+  // M8b R3 B5: indikator hasil konversi (file BARU, asli tetap utuh)
+  converted: ["Conversion result", "Hasil konversi"],
 } satisfies Record<string, Pair>;

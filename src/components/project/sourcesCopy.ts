@@ -30,4 +30,21 @@ export const S = {
   openInSources: ["Open in Sources", "Buka di Sources"],
   litFound: ["papers found", "kertas ditemui"],
   sourceErrRetry: ["Some sources failed. Results may be incomplete.", "Sebahagian sumber gagal. Hasil mungkin tidak lengkap."],
+  // M8b R3 poin 21: Tanya relevansi
+  askRelevance: ["Ask relevance", "Tanya relevansi"],
+  askingRelevance: ["Checking relevance…", "Menyemak relevansi…"],
+  relevanceAnswer: ["Relevance check", "Semakan relevansi"],
+  coveredConcepts: ["Concepts covered", "Konsep tercakup"],
+  missingConcepts: ["Concepts missing", "Konsep hilang"],
+  recInclude: ["Recommendation: include this in your project", "Pendirian: masukkan ke projek anda"],
+  recSkip: ["Recommendation: look for another paper", "Pendirian: cari kertas lain"],
+  mockNote: ["Offline estimate — the server relevance check is not live yet.", "Anggaran luar talian — semakan relevansi pelayan belum aktif."],
+  relErr: ["Could not check relevance. Try again.", "Relevansi tidak dapat disemak. Cuba lagi."],
+  origLang: ["Original language", "Bahasa asal"],
+  showTranslation: ["Show translated title & abstract", "Tunjuk terjemahan judul & abstrak"],
+  hideTranslation: ["Hide translation", "Sembunyi terjemahan"],
+  // M8b R3 B8: ingest URL di chat
+  readingPage: ["Reading the page…", "Membaca halaman…"],
+  sourceQuote: ["Ingested from the page you shared", "Terambil daripada halaman yang anda kongsi"],
+  noIngest: ["The page could not be read, so the answer below is general.", "Halaman tidak dapat dibaca, jadi jawapan di bawah adalah umum."],
 } satisfies Record<string, Pair>;

@@ -142,6 +142,12 @@ export default function LibraryPage() {
                       <div className="min-w-0">
                         <p className="truncate font-serif text-[20px] leading-tight text-[#1A1A18]">{f.name}</p>
                         <p className="v2-meta mt-1">
+                          {/* M8b R3 B5: hasil konversi = file BARU (source generated); file asli tetap. */}
+                          {f.source === "generated" && (
+                            <span className="mr-2 rounded-[var(--radius-sm)] border border-[var(--accent)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--accent)]" data-testid="converted-badge">
+                              {lang === "en" ? M.converted[0] : M.converted[1]}
+                            </span>
+                          )}
                           {t(`lib.src.${f.source}`)} · {fmtSize(f.size_bytes)} · {fmtDate(f.created_at)}
                         </p>
                       </div>

@@ -8,11 +8,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PrismaFlow } from "@/components/PrismaFlow";
 import { V2Icon } from "@/components/dashboard-v2/icons";
+import { ApiError } from "@/lib/api";
 import { useProject } from "./ProjectShell";
 import { ResourcesPanel } from "./ResourcesPanel";
 import { C, tr, type L, type Pair } from "./copy";
 import { S } from "./sourcesCopy";
 import { formatCitation, sourceScores, serverTierOf, scoreTiers, CITE_STYLES, type CiteStyle } from "./sourcesLogic";
+import { RelevanceAskButton, RelevanceResult } from "./RelevanceResult";
+import { askRelevance, type AskRelevanceInput, type AskRelevanceResponse } from "@/lib/relevanceAdapter";
 import type { useUploads } from "./useUploads";
 import type { Mode } from "./logic";
 import type { PrismaStage } from "@/lib/types";
@@ -35,6 +38,10 @@ interface SourcePaper {
   credibility?: number | null;
   tier?: "High" | "Medium" | "Low" | null;
   citations?: Record<string, string> | null;
+  /** M8b R3 B7: bahasa asli + terjemahan server-side. */
+  language?: string | null;
+  title_translated?: string | null;
+  abstract_translated?: string | null;
 }
 
 export interface SourcesState {
@@ -54,11 +61,30 @@ export function SourcesDialog({
   sources: SourcesState;
   onSummarize: (fileId: string) => Promise<{ summary: string; degraded?: boolean } | null>;
 }) {
-  const { lang } = useProject();
+  const { lang, project, workspace, scope, documents, onAuthError } = useProject();
   const t = (p: Pair) => tr(lang, p);
   const [tab, setTab] = useState<"res" | "src">("res");
   const ref = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  // M8b R3 poin 21: topik konteks = nama project (scope project) / workspace
+  // (scope workspace) + judul dokumen teratas. Fallback: judul paper sendiri.
+  const topic = [
+    scope === "project" ? project?.name : workspace?.name,
+    (documents ?? []).slice(0, 2).map((d) => d.name).join(", "),
+  ].filter(Boolean).join(" · ") || "";
+  // Handler: POST /ask-relevance (kontrak R3); 401 -> onAuthError; mock bila
+  // endpoint belum terpasang (adapter memberi label jelas, bukan hasil palsu).
+  const onAskRelevance = useCallback(
+    async (inp: AskRelevanceInput) => {
+      try {
+        return await askRelevance({ ...inp, topic: inp.topic || topic }, onAuthError);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) return null;
+        return null; // error state di tombol (retry)
+      }
+    },
+    [topic, onAuthError],
+  );
 
   // Fokus awal + kembalikan fokus ke pembuka saat tutup; trap Tab; Esc.
   useEffect(() => {
@@ -125,7 +151,7 @@ export function SourcesDialog({
             </div>
           ) : (
             <div role="tabpanel" id="src-panel-src" aria-labelledby="src-tab-src" className="flex flex-col gap-6 p-4">
-              <SourcesTab sources={sources} onSummarize={onSummarize} />
+              <SourcesTab sources={sources} onSummarize={onSummarize} onAskRelevance={onAskRelevance} topic={topic} />
             </div>
           )}
         </div>
@@ -143,7 +169,12 @@ function TierPill({ label, value, tier }: { label: string; value: number | null;
   );
 }
 
-function SourcesTab({ sources, onSummarize }: { sources: SourcesState; onSummarize: (fileId: string) => Promise<{ summary: string; degraded?: boolean } | null> }) {
+function SourcesTab({ sources, onSummarize, onAskRelevance, topic }: {
+  sources: SourcesState;
+  onSummarize: (fileId: string) => Promise<{ summary: string; degraded?: boolean } | null>;
+  onAskRelevance: (inp: AskRelevanceInput) => Promise<AskRelevanceResponse | null>;
+  topic: string;
+}) {
   const { lang } = useProject();
   const t = (p: Pair) => tr(lang, p);
   const { papers, error, source_errors, prisma } = sources;
@@ -181,7 +212,7 @@ function SourcesTab({ sources, onSummarize }: { sources: SourcesState; onSummari
         </div>
       ) : (
         <ul className="flex flex-col gap-3" data-testid="sources-list">
-          {papers.map((p) => <SourceCard key={p.id} p={p} onSummarize={onSummarize} />)}
+          {papers.map((p) => <SourceCard key={p.id} p={p} onSummarize={onSummarize} onAskRelevance={onAskRelevance} topic={topic} />)}
         </ul>
       )}
       {prisma && prisma.length > 0 && (
@@ -194,7 +225,12 @@ function SourcesTab({ sources, onSummarize }: { sources: SourcesState; onSummari
   );
 }
 
-function SourceCard({ p, onSummarize }: { p: SourcePaper; onSummarize: (fileId: string) => Promise<{ summary: string; degraded?: boolean } | null> }) {
+function SourceCard({ p, onSummarize, onAskRelevance, topic }: {
+  p: SourcePaper;
+  onSummarize: (fileId: string) => Promise<{ summary: string; degraded?: boolean } | null>;
+  onAskRelevance: (inp: AskRelevanceInput) => Promise<AskRelevanceResponse | null>;
+  topic: string;
+}) {
   const { lang } = useProject();
   const t = (p2: Pair) => tr(lang, p2);
   const [sumState, setSumState] = useState<"idle" | "loading" | "ok" | "error">("idle");
@@ -202,6 +238,9 @@ function SourceCard({ p, onSummarize }: { p: SourcePaper; onSummarize: (fileId: 
   const [citeOpen, setCiteOpen] = useState(false);
   const [style, setStyle] = useState<CiteStyle>("apa");
   const [copied, setCopied] = useState<null | boolean>(null);
+  // M8b R3 B7: paper non-EN — label bahasa asli + toggle terjemahan judul/abstrak.
+  const nonEn = p.language != null && p.language.toLowerCase() !== "en";
+  const [showTr, setShowTr] = useState(false);
   const { relevance, credibility } = sourceScores(p);
   const tiers = scoreTiers({ relevance, credibility });
   // M8b-BE: tier kredibilitas dari server (B4d — satu sumber kebenaran);
@@ -233,6 +272,24 @@ function SourceCard({ p, onSummarize }: { p: SourcePaper; onSummarize: (fileId: 
   return (
     <li className="flex flex-col gap-2 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] p-4">
       <p className="text-[16px] font-medium text-[var(--ink)] [overflow-wrap:anywhere]">{p.title}</p>
+      {nonEn && (
+        <div className="flex flex-wrap items-center gap-2" data-testid="orig-lang">
+          <span className="v2-badge v2-badge-idle">{t(S.origLang)}: {p.language}</span>
+          {(p.title_translated || p.abstract_translated) && (
+            <button
+              type="button" onClick={() => setShowTr((v) => !v)} aria-expanded={showTr}
+              data-testid="lang-translate-toggle"
+              className="v2-btn-secondary !min-h-[36px] !px-3 !text-[14px]"
+            >{showTr ? t(S.hideTranslation) : t(S.showTranslation)}</button>
+          )}
+        </div>
+      )}
+      {nonEn && showTr && (p.title_translated || p.abstract_translated) && (
+        <div className="flex flex-col gap-1 rounded-[var(--radius-sm)] border border-[var(--line-soft)] bg-[var(--bg)] p-3" data-testid="lang-translation">
+          {p.title_translated && <p className="text-[16px] font-medium text-[var(--ink)] [overflow-wrap:anywhere]">{p.title_translated}</p>}
+          {p.abstract_translated && <p className="text-[14px] leading-relaxed text-[var(--ink-2)] [overflow-wrap:anywhere]">{p.abstract_translated}</p>}
+        </div>
+      )}
       <p className="text-[14px] text-[var(--muted)]">{authors.slice(0, 3).join(", ")}{authors.length > 3 ? " et al." : ""}{p.year != null ? ` · ${p.year}` : ""}</p>
       <div className="flex flex-wrap gap-2" data-testid="source-scores">
         <TierPill label={t(S.relevance)} value={relevance} tier={tiers.relevance} />
@@ -253,6 +310,14 @@ function SourceCard({ p, onSummarize }: { p: SourcePaper; onSummarize: (fileId: 
           <a href={p.source_url ?? (p.doi ? `https://doi.org/${p.doi}` : "#")} target="_blank" rel="noreferrer" className="v2-link inline-flex min-h-[44px] items-center !text-[16px]">{t(C.openPaper)}</a>
         )}
       </div>
+      {/* M8b R3 poin 21: "Tanya relevansi" per kartu paper (sebelum masuk workspace). */}
+      <RelevanceAskButton
+        reference={p.title}
+        sourceId={p.id}
+        topic={topic || p.title}
+        lang={lang}
+        onAsk={onAskRelevance}
+      />
 
       {sumState === "loading" && (
         <div role="status" aria-busy="true" className="flex flex-col gap-2">

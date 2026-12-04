@@ -76,6 +76,8 @@ export interface WsAskResponse {
   grounded?: boolean;
   degraded_reason?: null | "llm_unavailable" | "llm_timeout";
   search_results?: WsSearchResultItem[];
+  /** M8b R3 B8: kutipan halaman URL ter-ingest server-side (opsional; BE lama tanpa ini). */
+  web_ingest?: { url: string; title: string | null; quote: string } | null;
 }
 
 export interface WsSessionSummary {

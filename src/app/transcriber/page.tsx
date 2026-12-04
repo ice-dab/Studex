@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, getFiles, getSttJob, transcribeMedia, summarizeTranscript, exportTranscript } from "@/lib/api";
 import type { SttJobResponse, WorkspaceFile } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
@@ -35,8 +35,18 @@ function jobErrorText(j: SttJobResponse, x: (k: string) => string): string {
 }
 
 export default function TranscriberPage() {
+  return (
+    <Suspense fallback={null}>
+      <TranscriberPageInner />
+    </Suspense>
+  );
+}
+
+function TranscriberPageInner() {
   const router = useRouter();
   const { t: x } = useT();
+  const searchParams = useSearchParams();
+  const startedRef = useRef(false);
   const [mediaFiles, setMediaFiles] = useState<WorkspaceFile[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -108,13 +118,20 @@ export default function TranscriberPage() {
     setKeyQuotes(null);
     setCopied(false);
     setUploadError(null);
+    setAiError(null);
+    setExportError(null);
   };
 
   const doTranscribe = useCallback(
-    async (f: File) => {
+    async (f: File | null, fid?: string) => {
       resetResult();
       try {
-        const r = await transcribeMedia(f);
+        const r = fid
+          ? await transcribeMedia(undefined, fid)
+          : f
+            ? await transcribeMedia(f)
+            : null;
+        if (!r) return;
         setJob({
           job_id: r.job_id,
           status: "queued",
@@ -145,6 +162,17 @@ export default function TranscriberPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [router, startPolling],
   );
+
+  // M8b R3 B6: /transcriber?file=<id> (tombol "Transcribe" di My Library) kini
+  // benar-benar memulai job — sebelumnya parameter diabaikan sehingga tombol
+  // "transcribe dua kali" tampak mati. startedRef: sekali per mount.
+  const fileParam = searchParams.get("file");
+  useEffect(() => {
+    if (fileParam && !startedRef.current) {
+      startedRef.current = true;
+      void doTranscribe(null, fileParam);
+    }
+  }, [fileParam, doTranscribe]);
 
   const onPick = (f: File | null) => {
     if (!f) return;
@@ -213,6 +241,15 @@ export default function TranscriberPage() {
   };
 
   const openPicker = () => document.getElementById("media-file-input")?.click();
+
+  // M8b R3 B6: reset penuh + langsung buka pemilih file — transcribe ulang
+  // tanpa reload halaman.
+  const startAnother = () => {
+    resetResult();
+    setFile(null);
+    setPending(null);
+    openPicker();
+  };
 
   return (
     <PageShell>
@@ -377,6 +414,11 @@ export default function TranscriberPage() {
               </button>
               <button onClick={() => void doExport("txt")} className={chosenFmt === "txt" ? "v2-btn" : "v2-btn-secondary"}>
                 Export .txt
+              </button>
+              {/* M8b R3 B6: tombol transcribe bisa ditekan lagi setelah transkrip selesai —
+                  state di-reset penuh (job/segments/transcriptId/error), dropzone aktif lagi. */}
+              <button onClick={startAnother} data-testid="transcribe-again" className="v2-btn-secondary">
+                {x("tr.again")}
               </button>
             </div>
           </section>
