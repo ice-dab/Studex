@@ -13,6 +13,15 @@
 ## 2026-12-04 — Auto-deploy rollback
 - `deploy/update.sh` already does: health check after restart, `git reset --hard` to previous commit on pip/alembic/restart/health failure. `deploy/test-update.sh` proves it locally (health dead -> HEAD back to v2). Real-server rollback test blocked on AWS login (BLOCKERS.md).
 
+## 2026-12-04 — RUN_ID=1055500d: rollback prod test + public health gate (DevOps)
+- OWL decision: proceed without asking. Rollback uji nyata di EC2 (i-0da832c2d3e7fe2a3, SSM only, no port 22/3000/8210/8000 eksternal terbuka).
+- Kode versi: `/health` kini balas `{"status":"ok","build":<BUILD_VERSION>}` dari env `BUILD_VERSION` (commit 7b33ea2, di-revert jadi dea88d1 setelah uji — string build tetap aman, tidak menyentuh fitur).
+- update.sh (commit d74c695): tambah `PUBLIC_HEALTH_URL` (default https://api.situdex.space/health) dicek SETELAH health lokal; gagal -> rollback() sama (git reset --hard + pip + restart). Override env tetap didukung.
+- Uji nyata EC2 (klon /opt/studex + bare repo lokal, SSM command 54da3b6f): commit "intentional health fail" -> update.sh -> "GAGAL: health ... rollback ke d74c695" -> HEAD kembali d74c695, UPDATE_EXIT=1. Skenario publik (9999 mati) juga rollback. Log tercatat 02:44 UTC.
+- Rollback end-to-end via git revert: 7b33ea2 -> dea88d1 (EC2 + Amplify job 9 SUCCEED, buildId FE berubah). Semua kembali ke status quo + update.sh baru.
+- ffmpeg 6.1.1-3ubuntu5 ada; openpyxl 3.1.5 di-install ke /opt/studex/venv (tidak ada di requirements.txt — stream A perlu menambahkannya bila dipakai kode).
+- Stream A: WIP lokal di-stash (`stream-A-wip ... RUN_ID=1055500d`) — jangan rebase paksa; restore dengan `git stash pop`.
+
 ## 2026-12-04 — M1: single base URL + CSP
 - API_BASE tunggal di `src/lib/api.ts`, default `https://api.situdex.space`; 8 file FE import; fallback `localhost:8000` dihapus (E-21 grep = 0).
 - CSP `next.config.mjs`: `connect-src` memuat `https://api.situdex.space` eksplisit; localhost hanya `NODE_ENV!=="production"`.
