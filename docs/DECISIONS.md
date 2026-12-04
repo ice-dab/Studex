@@ -1,5 +1,13 @@
 # DECISIONS
 
+## 2026-12-04 — RUN_ID=746d7423-0ffd-41c8-801c-b9d457b49921: OOM post-mortem + EBS 16GB + swap 2G + MemoryMax (DevOps)
+- Fakta OOM (VERIFIED, /var/log/kern.log + journalctl -k -b -1): OOM-kill uvicorn 2x pada 2026-12-03 18:10:15Z (pid 11259, anon-rss 1551748kB) dan 18:32:38Z (pid 11536, anon-rss 1541004kB), memcg system.slice/studex-backend.service. Kernel-uptime 27081s/28425s = 18:10/18:32Z, BUKAN 03:55/04:18Z (estimasi tugas salah; boot aktual 2026-12-03 10:39Z; journal persistent ada sehingga waktu log = waktu nyata). Pemicu: POST /api/media/transcribe 18:04Z (whisper kecil dimuat di proses uvicorn sebelum fix a474367 "STT child process" + 75ef876 "RLIMIT_AS 3500MB"). Service restart normal, bukan kill, di 03:55–04:20Z (update timer).
+- SSM gagal pra-reboot (rc=1 tanpa output) = disk penuh: / 6.8G 100% (avail 976K), root cause swapfile 1.32G yang setengah jadi + cache HF 1.1G + venv 555M. Reboot 04:33:38Z oleh OWL memulihkan SSM.
+- Fix (urut, tiap langkah diverifikasi via SSM): (1) EBS vol-039b194cd02d2e769 8->16G gp3 (modify-volume, optimizing; growpart nvme0n1 p1 14677983->31455199 sektor; resize2fs online) -> df 15G, avail 7.8G. (2) /swapfile 1.32G lama dibuang, dibuat ulang 2G (fallocate, chmod 600, mkswap UUID 9ce9fc4a, swapon), fstab `/swapfile none swap sw 0 0`, vm.swappiness=10 di /etc/sysctl.d/99-swap.conf -> swapon --show 2G, free Swap 2047MB, sisa disk 7.0G kosong. (3) Drop-in /etc/systemd/system/studex-backend.service.d/10-memory.conf: MemoryMax=1200M (systemctl show = 1258291200), Restart=always, RestartSec=3 -> unit active, /health 200.
+- Drop-in masuk repo: `deploy/systemd/studex-backend.service.d/10-memory.conf` (tahan `git reset --hard` karena bukan file terlacak; dipasang manual di /etc, bukan di worktree /opt/studex, jadi timer update tidak menghapusnya).
+- Sisanya >=3GB kosong terpenuhi (7.0G). Port 22/3000/8210/8000 tidak dibuka (semua via SSM; 8000 hanya 127.0.0.1).
+- Rekomendasi lanjutan (belum, YAGNI): alarm CloudWatch disk% + mem% untuk instance ini; MemoryMax 1200M > RAM fisik 1834MB artinya cgroup-limit akan kena sebelum OOM global — pantau restart loop via journalctl.
+
 ## 2026-12-04 — Q&A latency: no SSE now
 - Measured (prod, API with test account, project with docs, 3 asks): 3.7 s, 3.0 s, 4.6 s; workspace-level ask 3.1 s. Mode `ilmu`.
 - Earlier "~120 s" = E2E harness artefact: wait-loop ran the full 120 s window and never broke on answer. Not a backend delay.
