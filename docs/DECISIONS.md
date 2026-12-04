@@ -123,3 +123,5 @@ RUN_ID=98875b88-adf3-444a-bf5d-74842ca79bf9
 - Profile bar: AccountMenu sudah menu interaktif (Settings, Log out; keyboard penuh). Panel penuh gaya ChatGPT (S6) tetap backlog.
 - Gerbang lokal: tsc 0, next lint 0 (1 warning lama NewProjectModal), next build 0, node --test targets.test.mjs 7/7.
 RUN_ID=05902b13-cf26-42aa-9686-8cc6954d2d0d
+- Pasca-deploy: backend M8 live (DELETE /api/workspaces|ask/sessions|library|account = 401 tanpa token, route ada). Perbaikan sentuh: link/tombol 'New project/New workspace/View all' dashboard min-h 44px. QA live m8_live.py 390/768/1440: hscroll 0 semua halaman, console error 0, switch bahasa hanya di Settings, B1 20 paper tampil, B2 tanpa blok Sources. Sisa: radio pop-up 16px dan checkbox 20px adalah input native di dalam baris label >=56px (target sentuh = label).
+RUN_ID=05902b13-cf26-42aa-9686-8cc6954d2d0d

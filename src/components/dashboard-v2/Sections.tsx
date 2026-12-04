@@ -48,7 +48,7 @@ export function YourWorkspaces({ lang, data, state, onRetry, creating, onNew, on
             <button
               type="button"
               onClick={onNewProject}
-              className="cursor-pointer text-[13.5px] font-medium text-[#0E6F59] underline-offset-2 hover:underline focus-visible:w9-focus"
+              className="inline-flex min-h-[44px] cursor-pointer items-center text-[13.5px] font-medium text-[#0E6F59] underline-offset-2 hover:underline focus-visible:w9-focus"
             >
               {pick(lang, COPY.ws.newProject)}
             </button>
@@ -57,11 +57,11 @@ export function YourWorkspaces({ lang, data, state, onRetry, creating, onNew, on
             type="button"
             onClick={onNew}
             disabled={creating}
-            className="cursor-pointer text-[13.5px] font-medium text-[#0E6F59] underline-offset-2 hover:underline focus-visible:w9-focus disabled:opacity-60"
+            className="inline-flex min-h-[44px] cursor-pointer items-center text-[13.5px] font-medium text-[#0E6F59] underline-offset-2 hover:underline focus-visible:w9-focus disabled:opacity-60"
           >
             {creating ? pick(lang, COPY.misc.loading) : pick(lang, COPY.ws.new)}
           </button>
-          <Link href="/workspace" className="text-[13.5px] font-medium text-[#0E6F59] underline-offset-2 hover:underline focus-visible:w9-focus">
+          <Link href="/workspace" className="inline-flex min-h-[44px] items-center text-[13.5px] font-medium text-[#0E6F59] underline-offset-2 hover:underline focus-visible:w9-focus">
             {pick(lang, COPY.ws.viewall)}
           </Link>
         </div>
