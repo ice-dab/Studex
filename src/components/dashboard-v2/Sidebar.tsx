@@ -21,6 +21,7 @@ import { V2Icon } from "./icons";
 import type { DashUser } from "./shared";
 import { Avatar } from "@/components/profile/Avatar";
 import { useSharedProfile } from "@/lib/profile";
+import { displayUserName } from "./name";
 
 export type SidebarView = "dashboard";
 
@@ -121,9 +122,9 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
     };
   }, []);
 
-  // w17: display_name (profil) menang atas name signup; avatar opsional, fallback inisial
+  // w17/M4: display_name (profil) menang atas name signup; sumber tunggal helper name.ts
   const { profile, rev } = useSharedProfile();
-  const shownName = (profile?.display_name ?? "").trim() || (user?.name ?? "").trim();
+  const shownName = displayUserName(profile, user);
   const first = shownName.split(/\s+/)[0] || null;
 
   return (
@@ -133,7 +134,7 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
         <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-[6px] border border-[#1A1A18]">
           <span className="font-serif text-[16px] leading-none text-[#0E6F59]">S</span>
         </span>
-        <span className="font-serif text-[24px] leading-none tracking-[-0.01em] text-[#1A1A18]">Studex</span>
+        <span className="font-serif text-[24px] leading-none tracking-[-0.01em] text-[#1A1A18]">Situdex</span>
       </Link>
 
       <nav ref={navRef} aria-label="Main" className="relative min-h-0 flex-1 overflow-y-auto">
@@ -281,7 +282,7 @@ export function SidebarContent({ lang, user, userReady, view, onView, inDrawer =
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13.5px] font-semibold leading-tight text-[#1A1A18]">
                 {userReady
-                  ? first ?? shownName ?? ((user?.email ?? "").split("@")[0] || user?.email || "Student")
+                  ? first ?? shownName ?? "Student"
                   : <span className="v2-skeleton block h-[16px] w-[92px]" />}
               </span>
               <span className="block truncate font-mono text-[11px] text-[#5C5B53]">Student · Free plan</span>

@@ -6,10 +6,13 @@
 
 import { RecentResearch, Welcome, YourWorkspaces } from "./Sections";
 import { useChrome } from "@/components/v2/AppChrome";
+import { useSharedProfile } from "@/lib/profile";
+import { firstNameOf } from "./name";
 
 export function DashboardApp() {
   const { lang, state, data, refetch, openModal, openNewProject } = useChrome();
-  const firstName = data?.user?.name?.trim().split(/\s+/)[0] ?? null;
+  const { profile } = useSharedProfile();
+  const firstName = firstNameOf(profile, data?.user ?? null);
 
   return (
     <>

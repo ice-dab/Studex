@@ -71,7 +71,7 @@ export default function PdfConverterPage() {
   // M3: allow-list converter dari GET /api/filetypes
   const [converterExts, setConverterExts] = useState<string[]>([]);
 
-  // Guard auth: no token -> login (AppShell also redirects, this covers API 401 below).
+  // Guard auth: no token -> login (AppChrome also redirects; this covers API 401 below).
   useEffect(() => {
     if (typeof window !== "undefined" && !window.localStorage.getItem("studex-token")) {
       router.replace("/login");

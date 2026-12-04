@@ -56,7 +56,7 @@ export function AuthShell({ children }: { children?: React.ReactNode }) {
     runningRef.current = true;
     targetRef.current = to;
     setLocked(true);
-    document.title = to === "sign-up" ? "Sign up — Studex" : "Log in — Studex";
+    document.title = to === "sign-up" ? "Sign up — Situdex" : "Log in — Situdex";
 
     const brand = brandRef.current;
     const form = formRef.current;
@@ -167,10 +167,10 @@ export function AuthShell({ children }: { children?: React.ReactNode }) {
       className={`ax-shell ${side === "sign-in" ? "ax-login" : "ax-signup"} ${locked ? "ax-sweeping" : ""}`}
       data-form={mode}
     >
-      <aside className="ax-brand" ref={brandRef} aria-label="Studex">
+      <aside className="ax-brand" ref={brandRef} aria-label="Situdex">
         <div className="ax-brand-top">
           <a className="ax-wordmark" href="/">
-            Studex<span className="ax-dot">.</span>
+            Situdex<span className="ax-dot">.</span>
           </a>
           <p className="ax-brand-eyebrow">{t("auth.brandEyebrow")}</p>
         </div>
@@ -202,7 +202,7 @@ export function AuthShell({ children }: { children?: React.ReactNode }) {
             <p className="ax-card-eyebrow">{t("auth.brandNote")}</p>
             <p className="ax-card-line">{t("auth.cardLine")}</p>
             <div className="ax-card-rules">
-              <p>DOI 10.0000/studex.0001</p>
+              <p>DOI 10.0000/situdex.0001</p>
               <p>{t("auth.cardRule2")}</p>
               <p>&nbsp;</p>
               <p>&nbsp;</p>

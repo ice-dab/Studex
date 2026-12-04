@@ -177,7 +177,7 @@ function PreviewCard() {
         {t("l2.stamp")}
       </div>
       <div className="flex items-center justify-between border-b border-[#E5E3DC] pb-3 font-mono text-[11px] uppercase tracking-[0.14em] text-[#4A4D4A]">
-        <span>studex / search</span>
+        <span>situdex / search</span>
         <span className="flex items-center gap-1.5">
           <span className={`h-2 w-2 rounded-full ${done ? "bg-[#15803D]" : "animate-pulse bg-[#B45309]"}`} />
           {statusText}

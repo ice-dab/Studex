@@ -87,7 +87,11 @@ CHECKS = """() => {
 
 
 def close(a, b, eps=0.001):
-    return abs(float(a) - float(b)) < eps
+    # Chromium terbaru (view-transition API) mengembalikan "1400px", bukan "none";
+    # strip unit sebelum float — nilai default tetap dipertahankan.
+    s = str(a).rstrip("px")
+    a = float(s) if s and s != "none" else 0.0
+    return abs(a - b) < eps
 
 
 def rgb(hexstr):
@@ -116,12 +120,12 @@ with sync_playwright() as p:
              and "0px 2px 8px" in card["boxShadow"], json.dumps(card))
         note(f"[{w}] header mono 11/0.14em #4A4D4A", close(hdr["tracking"] if hdr["tracking"] != "normal" else 0, 0.14 * 11, 0.06)
              and hdr["color"] == rgb("4A4D4A") and hdr["bb"] == rgb("E5E3DC"), json.dumps(hdr))
-        note(f"[{w}] header text", hdr["l"] == "studex / search" and "3 / 3" in hdr["r"], hdr["l"] + " | " + hdr["r"])
+        note(f"[{w}] header text", hdr["l"] == "situdex / search" and "3 / 3" in hdr["r"], hdr["l"] + " | " + hdr["r"])
         note(f"[{w}] status dot #15803D", hdr["dot"] == rgb("15803D"), hdr["dot"])
         note(f"[{w}] search bar h-12 border #1A1A1A", close(srch["h"], 48) and srch["border"] == rgb("1A1A1A")
              and srch["px_"] == "14px", json.dumps({k: srch[k] for k in ("h", "border", "px_", "radius")}))
         note(f"[{w}] caret span ml-auto h-5 w-px teal pulse", close(srch["caretH"], 20 if h else 0)
-             and close(float(srch["caretW"]), 1) and srch["caretBg"] == rgb("0F766E")
+             and close(srch["caretW"], 1) and srch["caretBg"] == rgb("0F766E")
              and srch["caretMl"] == "auto" and srch["caretAnim"] == "pulse", json.dumps({k: srch[k] for k in ("caretH", "caretW", "caretBg", "caretMl", "caretAnim")}))
         note(f"[{w}] rows container translateZ(30px)", d["rows"]["ulZ"] in ("matrix(1, 0, 0, 1, 0, 30)", "matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 30, 0, 1)") or "30" in d["rows"]["ulZ"], d["rows"]["ulZ"])
         r0, r2, note_style = d["rows"]["r0"], d["rows"]["r2"], d["rows"]["note"]

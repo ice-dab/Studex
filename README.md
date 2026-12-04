@@ -1,6 +1,6 @@
-# Studex
+# Situdex
 
-Studex is an AI research platform for students: search journals (Semantic Scholar + OpenAlex), assess source credibility with an objective rubric, and export results — credibility-first, built for the ILMUcode Jom Bina Hackathon (team TATAU NAMA BUATAPA).
+Situdex is an AI research platform for students: search journals (Semantic Scholar + OpenAlex), assess source credibility with an objective rubric, and export results — credibility-first, built for the ILMUcode Jom Bina Hackathon (team TATAU NAMA BUATAPA).
 
 **Status**: hackathon skeleton. Milestone Dec 1–2 (kick-off + deploy skeleton). Deadline: **8 Dec 2026, 12:00 MYT**.
 

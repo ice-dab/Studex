@@ -58,3 +58,7 @@
 - pptx: sudah didukung ekstraksi; kini eksplisit di kategori research_ask + document (semantik kode sudah benar, hanya dideklarasikan).
 - FE: `src/lib/accepted.ts` fetch sekali (cache promise modul) + fallback statis bertanda komentar "offline fallback"; `ACCEPTED_EXTS`/`MAX_MB` tetap diekspor (nilai fallback) untuk validasi sinkron sebelum fetch selesai. helpers.ts (pdf, research) re-export dari accepted.ts; transcriber/project/pdf/research page render `accept=` dari state hasil fetch (bukan fallback) — QA lokal (PORT=3100, proxy route ke BE 8211) membuktikan /tools/pdf menerima `.pdf,.md,.txt,.docx` (tanpa xlsx) sementara fallback statis memuat xlsx = data-driven.
 - `MAX_MB`/batas 25 MB tetap konstanta (scope OUT M3); CONVERTER_EXTS = input yang benar-benar diterima /pdf/convert (pdf, md, txt, docx) — B-architecture memuat image juga via target pdf; konverter UI FE hanya menerima 4 ext dokumen (kompatibel pdfstudio: image hanya via kind internal, bukan upload ext baru).
+
+## 2026-12-04 — RUN_ID=0f727129: M4 commit + M7 sub-langkah
+- M4: hero-fidelity 8 FAIL pra-ada identik di HEAD bersih & working tree (bukti docs/REDESIGN/m4-report.md). Ekspektasi header test = "situdex / search" (OWL).
+- Commit M4 hanya file milik FE (src/, scripts/qa-shots, README, test fidelity, docs). Tidak menyentuh backend/app/pdfstudio.py, backend/tests/test_oom_fix.py, backend/scripts/qa_latency_bench.py.

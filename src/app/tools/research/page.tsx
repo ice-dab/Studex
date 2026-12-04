@@ -42,7 +42,7 @@ export default function ResearchAssistantPage() {
   // M3: allow-list research_ask dari GET /api/filetypes
   const [askExts, setAskExts] = useState<string[]>([]);
 
-  // Guard auth: no token -> login (AppShell also redirects; this covers direct loads).
+  // Guard auth: no token -> login (AppChrome also redirects; this covers direct loads).
   useEffect(() => {
     if (typeof window !== "undefined" && !window.localStorage.getItem("studex-token")) {
       router.replace("/login");

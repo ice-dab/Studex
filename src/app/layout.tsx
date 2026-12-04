@@ -11,7 +11,7 @@ const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrai
 // Auth redesign (design.md §5): Newsreader 400 headline/serif; fallback stack in CSS.
 const newsreader = Newsreader({ weight: ["400"], style: ["normal"], subsets: ["latin"], variable: "--font-newsreader", display: "swap", adjustFontFallback: false });
 
-export const metadata = { title: "Studex — Credibility you can see" };
+export const metadata = { title: "Situdex — Credibility you can see" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
