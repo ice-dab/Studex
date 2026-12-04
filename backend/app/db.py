@@ -337,7 +337,9 @@ class WorkspacePaper(Base):
 
 class AskSession(Base):
     """Persisted Q&A thread. scope_type: 'workspace'|'project'; scope_id =
-    workspace or project id (must match the ask endpoint's scope)."""
+    workspace or project id (must match the ask endpoint's scope).
+    M8: title 'General' = session default workspace-level (auto-create);
+    position = urutan sesi per scope mulai 1 (numbering M8)."""
 
     __tablename__ = "ask_sessions"
 
@@ -346,6 +348,8 @@ class AskSession(Base):
     scope_type: Mapped[str] = mapped_column(String(16), default="workspace")
     scope_id: Mapped[str] = mapped_column(String(32), index=True)
     title: Mapped[str] = mapped_column(Text, default="")
+    # M8 (RUN_ID=71672d6c): urutan tampil mulai 1 per (scope_type, scope_id).
+    position: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
@@ -568,6 +572,9 @@ _COLUMN_ADDITIONS = [
     ("users", "avatar_mime", "VARCHAR(32)"),
     ("users", "onboarding_done", "BOOLEAN"),
     ("users", "personalize_ai", "BOOLEAN"),
+    # M8 (RUN_ID=71672d6c): urutan sesi per scope (nullable; default 1 di sisi
+    # app — SQLite ADD COLUMN tanpa non-constant default).
+    ("ask_sessions", "position", "INTEGER"),
 ]
 
 

@@ -19,10 +19,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
 
 from .db import (
+    Artifact,
     AskResult,
     AskSession,
+    AutopilotRun,
     Document,
+    DraftVersion,
+    PaperAICache,
     Project,
+    ProjectBrief,
+    ProjectSource,
+    RunEvent,
     SessionLocal,
     User,
     Workspace,
@@ -285,6 +292,29 @@ def list_workspaces(user: User = Depends(current_user)) -> dict:
         db.close()
 
 
+def _next_position(db: OrmSession, scope_type: str, scope_id: str) -> int:
+    """M8: urutan sesi berikutnya per scope, mulai 1."""
+    mx = db.scalar(select(func.max(AskSession.position))
+                   .where(AskSession.scope_type == scope_type,
+                          AskSession.scope_id == scope_id))
+    return (mx or 0) + 1
+
+
+def _ensure_general_session(db: OrmSession, user: User, wid: str) -> None:
+    """M8: setiap workspace punya satu sesi chat 'General' (workspace-level,
+    konteks seluruh dokumen workspace via scope_type='workspace'). Idempoten
+    — dipanggil saat create workspace dan saat list sessions."""
+    existing = db.scalar(select(AskSession).where(
+        AskSession.user_id == user.id,
+        AskSession.scope_type == "workspace", AskSession.scope_id == wid,
+        AskSession.title == "General"))
+    if existing is None:
+        db.add(AskSession(user_id=user.id, scope_type="workspace", scope_id=wid,
+                          title="General",
+                          position=_next_position(db, "workspace", wid)))
+        db.commit()
+
+
 @router.post("/workspaces", status_code=201)
 def create_workspace(req: WorkspaceCreateRequest, user: User = Depends(current_user)) -> dict:
     db = _db()
@@ -297,6 +327,8 @@ def create_workspace(req: WorkspaceCreateRequest, user: User = Depends(current_u
         db.add(ws)
         db.commit()
         db.refresh(ws)
+        # M8: setiap workspace baru mulai dengan sesi 'General'.
+        _ensure_general_session(db, user, ws.id)
         return _ws_out(ws, 0)
     finally:
         db.close()
@@ -332,6 +364,53 @@ def open_workspace(wid: str, user: User = Depends(current_user)) -> dict:
         count = db.scalar(select(func.count()).select_from(Project)
                           .where(Project.workspace_id == wid)) or 0
         return _ws_out(ws, count)
+    finally:
+        db.close()
+
+
+@router.delete("/workspaces/{wid}")
+def delete_workspace(wid: str, user: User = Depends(current_user)) -> dict:
+    """M8: hapus workspace + cascade (projects, documents, ask sessions/results,
+    project briefs, autopilot runs + events/artifacts/draft_versions/sources,
+    workspace_papers, paper_ai_cache). File fisik milik user TIDAK dihapus
+    (kembali ke library user-level). Tidak bisa di-undo (hard delete row).
+
+    Single transaction; IDOR-safe (404 untuk lintas-user)."""
+    db = _db()
+    try:
+        ws = _owned_workspace(db, user, wid)
+        pids = db.scalars(select(Project.id).where(Project.workspace_id == wid)).all()
+        if pids:
+            # run-scoped rows (autopilot)
+            run_ids = db.scalars(select(AutopilotRun.id)
+                                 .where(AutopilotRun.project_id.in_(pids))).all()
+            if run_ids:
+                db.execute(delete(Artifact).where(Artifact.run_id.in_(run_ids)))
+                db.execute(delete(RunEvent).where(RunEvent.run_id.in_(run_ids)))
+                db.execute(delete(AutopilotRun).where(AutopilotRun.id.in_(run_ids)))
+            db.execute(delete(DraftVersion).where(DraftVersion.project_id.in_(pids)))
+            db.execute(delete(ProjectSource).where(ProjectSource.project_id.in_(pids)))
+            db.execute(delete(ProjectBrief).where(ProjectBrief.project_id.in_(pids)))
+            # sessions project-scoped
+            psids = db.scalars(select(AskSession.id).where(
+                AskSession.scope_type == "project",
+                AskSession.scope_id.in_(pids))).all()
+            if psids:
+                db.execute(delete(AskResult).where(AskResult.session_id.in_(psids)))
+                db.execute(delete(AskSession).where(AskSession.id.in_(psids)))
+            db.execute(delete(Document).where(Document.project_id.in_(pids)))
+            db.execute(delete(Project).where(Project.id.in_(pids)))
+        # sessions workspace-scoped (termasuk 'General')
+        wsids = db.scalars(select(AskSession.id).where(
+            AskSession.scope_type == "workspace", AskSession.scope_id == wid)).all()
+        if wsids:
+            db.execute(delete(AskResult).where(AskResult.session_id.in_(wsids)))
+            db.execute(delete(AskSession).where(AskSession.id.in_(wsids)))
+        db.execute(delete(WorkspacePaper).where(WorkspacePaper.workspace_id == wid))
+        db.execute(delete(PaperAICache).where(PaperAICache.workspace_id == wid))
+        db.delete(ws)
+        db.commit()
+        return {"ok": True, "deleted": True, "undoable": False}
     finally:
         db.close()
 
@@ -833,11 +912,20 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
                 or sess.scope_type != scope_type or sess.scope_id != scope_id):
             raise HTTPException(status_code=404, detail="Session not found")
     else:
-        sess = AskSession(user_id=user.id, scope_type=scope_type, scope_id=scope_id,
-                          title=req.question.strip()[:120])
-        db.add(sess)
-        db.commit()
-        db.refresh(sess)
+        # M8: ask workspace-level tanpa session_id -> pakai sesi 'General'
+        # (bukan thread baru), supaya tidak ada sesi ganda.
+        sess = None
+        if scope_type == "workspace":
+            sess = db.scalar(select(AskSession).where(
+                AskSession.user_id == user.id, AskSession.scope_type == "workspace",
+                AskSession.scope_id == scope_id, AskSession.title == "General"))
+        if sess is None:
+            sess = AskSession(user_id=user.id, scope_type=scope_type, scope_id=scope_id,
+                              title=req.question.strip()[:120],
+                              position=_next_position(db, scope_type, scope_id))
+            db.add(sess)
+            db.commit()
+            db.refresh(sess)
 
     # rebuild chunks across all scope docs (session may span old attachments)
     wid = scope_id if scope_type == "workspace" else None
@@ -936,6 +1024,7 @@ def _sessions_out(db: OrmSession, scope_type: str, scope_id: str) -> dict:
     }
     return {"sessions": [
         {"id": s.id, "title": s.title,
+         "position": s.position or 1,
          "created_at": s.created_at.isoformat() if s.created_at else None,
          "result_count": counts[s.id]}
         for s in rows
@@ -947,6 +1036,8 @@ def workspace_sessions(wid: str, user: User = Depends(current_user)) -> dict:
     db = _db()
     try:
         _owned_workspace(db, user, wid)
+        # M8: workspace lama (pra-M8) juga mendapat sesi 'General' saat dibuka.
+        _ensure_general_session(db, user, wid)
         return _sessions_out(db, "workspace", wid)
     finally:
         db.close()
@@ -974,6 +1065,7 @@ def session_detail(sid: str, user: User = Depends(current_user)) -> dict:
         return {
             "id": sess.id, "scope_type": sess.scope_type, "scope_id": sess.scope_id,
             "title": sess.title,
+            "position": sess.position or 1,
             "created_at": sess.created_at.isoformat() if sess.created_at else None,
             "results": [
                 {"question": r.question, "answer": r.answer, "mode": r.mode,
@@ -982,5 +1074,29 @@ def session_detail(sid: str, user: User = Depends(current_user)) -> dict:
                 for r in results
             ],
         }
+    finally:
+        db.close()
+
+
+@router.delete("/ask/sessions/{sid}")
+def delete_session(sid: str, user: User = Depends(current_user)) -> dict:
+    """M8: hapus satu sesi chat (termasuk 'General'). Lalu renumber sesi
+    tersisa per scope mulai 1 (urutan tampil tetap rapat)."""
+    db = _db()
+    try:
+        sess = db.get(AskSession, sid)
+        if sess is None or sess.user_id != user.id:
+            raise HTTPException(status_code=404, detail="Session not found")
+        db.execute(delete(AskResult).where(AskResult.session_id == sid))
+        db.execute(delete(AskSession).where(AskSession.id == sid))
+        # renumber sisanya (created_at asc = urutan nomor)
+        remaining = db.scalars(select(AskSession).where(
+            AskSession.scope_type == sess.scope_type,
+            AskSession.scope_id == sess.scope_id)
+            .order_by(AskSession.created_at)).all()
+        for i, s in enumerate(remaining, 1):
+            s.position = i
+        db.commit()
+        return {"ok": True}
     finally:
         db.close()

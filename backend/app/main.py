@@ -113,6 +113,8 @@ app.include_router(library_router)
 app.include_router(autopilot_router)
 app.include_router(autopilot_sources_router)
 app.include_router(me_router)
+from .account import router as account_router  # noqa: E402
+app.include_router(account_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -252,6 +254,31 @@ def filetypes() -> dict:
     from .filetypes import endpoint_body
 
     return endpoint_body()
+
+
+# ---- M8 (RUN_ID=71672d6c): target konversi/transkripsi utk pop-up FE ----
+
+
+@app.get("/api/convert/targets")
+def convert_targets(ext: str = Query(min_length=1, max_length=8),
+                    user: User = Depends(current_user)) -> dict:
+    from .filetypes import targets_body
+
+    try:
+        return targets_body("convert", ext)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+@app.get("/api/transcribe/targets")
+def transcribe_targets(ext: str = Query(min_length=1, max_length=8),
+                        user: User = Depends(current_user)) -> dict:
+    from .filetypes import targets_body
+
+    try:
+        return targets_body("transcribe", ext)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
 
 
 @app.post("/api/search")
