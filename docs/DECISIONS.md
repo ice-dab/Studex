@@ -204,3 +204,12 @@ RUN_ID=1af937da-c756-4c1b-9ff3-b15d41b03a68
 - Tes: tests/test_ingest_clean.py (3). Sensitivity: stash fix -> 3 gagal; dengan fix -> lulus. Gerbang: 459 passed, 1 skipped, 0 failed.
 - Belum diuji terhadap URL prod live (tanpa deploy/push); halaman tanpa meta citation_* tetap jalur body.
 RUN_ID=4d6d3b5a-bda9-4501-8315-af75291e53a1
+
+## 2026-12-05 - ingest: strip label Pure + fallback blok terpanjang (backend-engineer)
+- Bug prod lanjutan (halaman Pure TANPA citation_abstract, contoh Tampere): fallback body = gabungan seluruh p.blocks bocorkan label UI portal 'Julkaisun otsikon käännös' (EN 'Translation of the publication title') dan 'Tutkimustuotos: ... vertaisarvioitu' (EN 'Research output: ... peer reviewed') karena abstract < 120 char.
+- `ingest.extract_main_text`: fallback body kini 1-3 blok <p> terpanjang (>= 40 char, urut panjang), bukan gabungan semua blocks. Regex `_PURE_LABEL` (FI+EN) menghapus label/frasa portal SETELAH body dibentuk, sebelum detect_language; `core_text` juga di-strip (terjemah jadi bersih).
+- Laten suite ditemukan sekaligus (bukan efek patch, dibuktikan repro pair TANPA patch): test_smoke membuat `AUTH` saat import (collection) — fixture reload-chain file lain di worker xdist sama menukar SessionLocal ke tmp DB sebelum test berjalan -> token 401 (7 tes). Fix harness: `_LazyAuth` + autouse `_fill_auth` mengisi token saat test pertama berjalan (DB aktif saat itu). Mapper flake 'Profile' pre-existing tetap ada (sudah tercatat RUN_ID 1af937da, tidak reproduksi di run ini).
+- Tes: tests/test_ingest_clean.py +3 (Pure tanpa citation_abstract: FI, EN, fallback blok terpanjang + summary/core_text bersih). Sensitivity: stash fix ingest -> 3 gagal; fix -> lulus.
+- Gerbang: `cd backend && unset PYTHONPATH VIRTUAL_ENV && .venv/bin/python -m pytest -q -n auto -m 'not slow'` = 462 passed, 1 skipped, 0 failed.
+- Commit lokal file spesifik, TIDAK push. Frontend tidak disentuh.
+RUN_ID=859b64a3-9031-4256-a324-fe8c5cf7fb23

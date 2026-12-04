@@ -17,10 +17,33 @@ def _auth_header() -> dict[str, str]:
     return {"Authorization": f"Bearer {r.json()['token']}"}
 
 
-AUTH = _auth_header()
+class _LazyAuth(dict):
+    """RUN_ID=859b64a3: xdist — token dibuat saat test PERTAMA, bukan import.
+
+    Collection test_smoke jalan sebelum fixture reload-chain file lain di
+    worker sama menukar SessionLocal ke tmp DB; signup saat import menulis
+    token ke DB lama -> 401 untuk semua test (laten, terlihat saat jumlah
+    tes bergeser). Autouse fixture mengisi token saat test pertama berjalan
+    (DB aktif saat itu), semua test file ini memakai AUTH yang sama.
+    """
+
+    def __getitem__(self, key):
+        if key == "Authorization" and "Authorization" not in self:
+            self.update(_auth_header())
+        return super().__getitem__(key)
+
+
+AUTH = _LazyAuth()
 
 # Offline mock for guided retrieval (wave-2 /api/search now hits real sources).
 import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _fill_auth():
+    """RUN_ID=859b64a3: isi token sebelum test pertama (DB aktif saat itu)."""
+    if "Authorization" not in AUTH:
+        AUTH.update(_auth_header())
 
 
 @pytest.fixture(autouse=True)

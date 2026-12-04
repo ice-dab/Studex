@@ -33,6 +33,15 @@ CACHE_TTL_SECONDS = float(
 _cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
 _NOISY = re.compile(r"bibtex|cite|citation|export|nav|menu|breadcrumb", re.I)
+# Label UI portal riset Pure (FI/EN) — dibuang SETELAH fallback body (RUN_ID=859b64a3)
+_PURE_LABEL = re.compile(
+    r"(?:Julkaisun otsikon käännöksen?)\s*:"  # FI: label terjemahan judul
+    r"|(?:Translation of the (?:publication|work) title)\s*:"  # EN
+    # FI: "Tutkimustuotos: Artikkeli › Tieteellinen › vertaisarvioitu" (frasa panjang)
+    r"|Tutkimustuodos?(?::[^\n.]{0,120}?)?(?=\s|$)"
+    # EN: "Research output: Scientific › Article › peer reviewed"
+    r"|Research outputs?(?::[^\n.]{0,120}?)?(?=\s|$)",
+    re.I)
 _VOID = {"meta", "br", "img", "input", "link", "hr", "source", "wbr"}
 _BLOCK_TAGS = {"script", "style", "noscript", "nav", "header", "footer",
                "aside", "form", "svg", "iframe"}
@@ -172,6 +181,13 @@ def _ld_article(p: _TextExtract) -> dict[str, Any]:
     return {}
 
 
+def _strip_pure_labels(text: str) -> str:
+    """Buang label UI portal Pure + rapikan spasi/urutan pemisah sisa strip."""
+    cleaned = _PURE_LABEL.sub(" ", text or "")
+    cleaned = re.sub(r"\s*›\s*(?= ›|\s*$)", "", cleaned)  # › menggantung setelah strip
+    return re.sub(r"\s+", " ", cleaned).strip(" :›")
+
+
 def extract_main_text(html: str) -> dict[str, Any]:
     """-> {text, language, title, meta_description, authors, abstract, date}.
 
@@ -201,10 +217,12 @@ def extract_main_text(html: str) -> dict[str, Any]:
     meta_desc = " ".join(p.meta_desc)
     body = abstract
     if len(body) < 120:
-        body = " ".join(p.blocks)
+        # fallback: 1-3 blok <p> terpanjang yang bersih, bukan gabungan semua
+        blocks = [b for b in p.blocks if len(b.strip()) >= 40]
+        body = " ".join(sorted(blocks, key=len, reverse=True)[:3])
     if len(body) < 120:
         body = abstract or meta_desc
-    text = body[:20000]
+    text = _strip_pure_labels(body)[:20000]  # label portal Pure di sini, sebelum detect_language
     lang = detect_language(title + " " + text)
     return {"text": text, "language": lang, "title": title,
             "meta_description": meta_desc, "authors": authors,
@@ -215,6 +233,7 @@ def core_text(ex: dict[str, Any], limit: int = 1200) -> str:
     """Judul + abstrak/inti, dipotong di batas kalimat (maks `limit`)."""
     title = ex.get("title") or ""
     body = (ex.get("abstract") or ex.get("text") or "").strip()
+    body = _strip_pure_labels(body)
     room = limit - len(title) - 2
     if len(body) > room:
         cut = body[:max(room, 0)]
