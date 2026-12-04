@@ -10,6 +10,9 @@ import { V2Icon } from "@/components/dashboard-v2/icons";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { M, tr } from "./copy";
 
+// Kontrak backend DeleteAccountRequest = {password, confirm:true}; kata ini murni gerbang UI.
+const WORD = "HAPUS";
+
 export function AccountSection() {
   const { lang } = useLang();
   const [open, setOpen] = useState(false);
@@ -54,12 +57,13 @@ export function AccountSection() {
       <ConfirmDialog
         open={open} title={tr(lang, M.delAcctT)} body={tr(lang, M.delAcctB)} busy={busy} error={err}
         confirmLabel={busy ? tr(lang, M.deleting) : tr(lang, M.delAcct)} cancelLabel={tr(lang, M.cancel)}
+        expected={WORD} typeLabel={tr(lang, M.typeToConfirm)} extraDisabled={!pw}
         onConfirm={() => void confirm()} onCancel={() => setOpen(false)}
       >
         <label className="v2-label">
           {tr(lang, M.password)}
           <input
-            type="password" autoComplete="current-password" className="v2-input !text-[16px]" value={pw} disabled={busy}
+            type="password" autoComplete="current-password" className="v2-input !min-h-11 !text-[16px]" value={pw} disabled={busy}
             onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void confirm(); }}
             aria-invalid={err ? true : undefined}
           />

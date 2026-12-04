@@ -9,10 +9,10 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { M, tr, type L, type Pair } from "./copy";
 
 export function DeleteAction({
-  lang, label, title, body, run, onDone, onAuthError, withText,
+  lang, label, title, body, run, onDone, onAuthError, withText, expected,
 }: {
   lang: L; label: string; title: Pair; body: Pair;
-  run: () => Promise<unknown>; onDone: () => void; onAuthError?: (e: unknown) => boolean; withText?: boolean;
+  run: () => Promise<unknown>; onDone: () => void; onAuthError?: (e: unknown) => boolean; withText?: boolean; expected?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -46,6 +46,7 @@ export function DeleteAction({
       <ConfirmDialog
         open={open} title={tr(lang, title)} body={tr(lang, body)} busy={busy} error={err}
         confirmLabel={busy ? tr(lang, M.deleting) : tr(lang, M.delete)} cancelLabel={tr(lang, M.cancel)}
+        expected={expected} typeLabel={expected === undefined ? undefined : tr(lang, M.typeToConfirm)}
         onConfirm={() => void confirm()} onCancel={() => setOpen(false)}
       />
     </>

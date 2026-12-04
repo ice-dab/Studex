@@ -114,7 +114,7 @@ export default function WorkspaceListPage() {
               <div className="absolute right-2 top-2">
                 <DeleteAction
                   lang={lang} label={`${lang === "en" ? M.wsDel[0] : M.wsDel[1]}: ${w.name}`}
-                  title={M.delWsT} body={M.delWsB}
+                  title={M.delWsT} body={M.delWsB} expected={w.name}
                   run={() => deleteWorkspace(w.id)} onDone={reload} onAuthError={handleAuthErr}
                 />
               </div>

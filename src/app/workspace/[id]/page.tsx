@@ -142,7 +142,7 @@ export default function WorkspaceViewPage() {
               actions={
                 <>
                   <DeleteAction
-                    lang={lang} withText label={tr(lang, M.wsDel)} title={M.delWsT} body={M.delWsB}
+                    lang={lang} withText label={tr(lang, M.wsDel)} title={M.delWsT} body={M.delWsB} expected={ws.name}
                     run={() => deleteWorkspace(wid)} onDone={() => router.replace("/workspace")} onAuthError={handleAuthErr}
                   />
                   <button type="button" className="v2-btn" onClick={() => setProjModalOpen(true)}>
