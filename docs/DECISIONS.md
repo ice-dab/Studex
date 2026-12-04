@@ -33,3 +33,11 @@
 - Pemetaan error FE: 422->validation, 504/408/Abort->timeout, degraded_reason->llm_unavailable, mode=general->no_documents (label "belum ada dokumen"), fetch gagal->offline. 4 kode unik EN/BM.
 - TDD: test_m2_ask_contract.py RED 6 fail -> GREEN 10 pass; suite 383 pass / 4 pre-existing (media, ffmpeg env). w21/w14 tanpa edit: hijau.
 - Bukti FE: m2_error_kinds.py 9/9 PASS (mock route, 4 kind + badge 390/1440 + daftar DOI search).
+
+## 2026-12-04 — RUN_ID=8c60e0c5: model faster-whisper = small, compute_type=int8, language eksplisit
+- Benchmark FLEURS dev (google/fleurs, CC-BY 4.0) di EC2 i-0da832c2d3e7fe2a3 (t4g.small, 2 vCPU, 1834 MB RAM), 12 utt/bahasa (id 166.1s, ms 140.5s audio), jiwer normalisasi lowercase+tanpa tanda baca, RTF median 3 run, ru_maxrss.
+- WER% (id auto / id expl / ms auto / ms expl): tiny 57.24/53.71/58.51/56.43 — base 30.04/30.39/29.05/31.95 — small 14.84/14.84/14.11/13.69.
+- RTF median (id expl / ms expl): tiny 0.132/0.386 — base 0.193/0.214 — small 0.561/0.614. Peak RSS: tiny ~390 MB, base ~391 MB, small ~719 MB.
+- Keputusan: small + int8 + language eksplisit ("id"/"ms"). WER small ~14% vs base ~30% vs tiny ~55%; RTF 0.56–0.61 masih <1 (real-time); RSS 719 MB muat di 1834 MB (sisanya ~1.1 GB untuk OS + gunicorn/ILMU — perlu pemantauan swap saat konkurensi). Mode auto lebih lambat (deteksi bahasa per utt) dan WER lebih tinggi di tiny; deteksi bahasa whisper sering salah tebak id/ms (kembar dekat), jadi language eksplisit dari FE.
+- Anomali "base 1.19 vs small 0.61" (satu run lama): TIDAK terulang. Pengukuran ulang 3x median: base 0.19–0.32, small 0.56–0.95, small selalu lebih lambat (konsisten ukuran model). Run 1.19 = noise single-run (CPU steal/load saat itu), bukan properti model.
+- WER small id/ms < 30% → BLOCKERS medium-upgrade TIDAK dipicu.
