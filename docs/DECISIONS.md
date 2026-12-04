@@ -196,3 +196,11 @@ RUN_ID=d97dc9d7-bc9c-40c7-891d-7fe578a6e4ad
 - Gerbang: `cd backend && .venv/bin/python -m pytest -q -n auto -m "not slow"` = 456 passed, 1 skipped, 0 failed, ~53 dtk (3x berturut-turut). Catatan: 1 run sempat 27 error "mapper failed to initialize ... 'Profile'" (flaky, reload modul di bawah xdist), tidak reproduksi 4x; dipantau.
 - Commit lokal file spesifik, pull --rebase, TIDAK push (perintah langkah 7).
 RUN_ID=1af937da-c756-4c1b-9ff3-b15d41b03a68
+
+## 2026-12-05 - B8/B7 fix: ekstraksi ingest bersih + terjemah hanya inti (backend-engineer)
+- Bug prod (portal Pure/Elsevier TUNI): summary memuat sisa BibTeX + label UI Finlandia; translate teks 1877 char timeout 8s -> fallback.
+- `ingest.extract_main_text`: prioritas meta citation_*/dc.*/og:* + JSON-LD Article (title, authors, date, abstract dipisah), lalu blok <p> (tanpa subtree class/id bibtex|cite|citation|export|nav|menu|breadcrumb; script/style/nav/footer tetap dibuang), fallback meta description. Summary = judul + penulis + tahun + ringkasan abstrak.
+- Terjemah hanya `core_text` (judul + abstrak, maks 1200 char, potong di batas kalimat), dijalankan via `asyncio.to_thread` (translate_text memakai asyncio.run; di dalam loop jalan ia gagal diam-diam). Timeout `translate_text` = M8B_TRANSLATE_TIMEOUT_S (8) + 1s/400 char, maks 25s. Gagal tetap fallback jujur.
+- Tes: tests/test_ingest_clean.py (3). Sensitivity: stash fix -> 3 gagal; dengan fix -> lulus. Gerbang: 459 passed, 1 skipped, 0 failed.
+- Belum diuji terhadap URL prod live (tanpa deploy/push); halaman tanpa meta citation_* tetap jalur body.
+RUN_ID=4d6d3b5a-bda9-4501-8315-af75291e53a1

@@ -70,7 +70,9 @@ def translate_text(text: str, target: str = "en",
         return {"text": text or "", "language": lang, "mode": "fallback"}
     provider = os.environ.get("RESEARCH_LLM_PROVIDER", "auto").strip().lower()
     if provider in ("ilmu", "auto") and os.environ.get("ILMU_API_KEY"):
-        budget = timeout_s or float(os.environ.get("M8B_TRANSLATE_TIMEOUT_S", "8"))
+        # 8s dasar + 1s per 400 char, maks 25s
+        base = float(os.environ.get("M8B_TRANSLATE_TIMEOUT_S", "8"))
+        budget = timeout_s or min(25.0, base + len(text) // 400)
         try:
             out = asyncio.run(asyncio.wait_for(
                 _ilmu_translate(text, target), timeout=budget))

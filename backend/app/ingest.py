@@ -32,6 +32,8 @@ CACHE_TTL_SECONDS = float(
     __import__("os").environ.get("M8B_INGEST_CACHE_TTL_S", "3600"))
 _cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
+_NOISY = re.compile(r"bibtex|cite|citation|export|nav|menu|breadcrumb", re.I)
+_VOID = {"meta", "br", "img", "input", "link", "hr", "source", "wbr"}
 _BLOCK_TAGS = {"script", "style", "noscript", "nav", "header", "footer",
                "aside", "form", "svg", "iframe"}
 
@@ -51,9 +53,36 @@ class _TextExtract(HTMLParser):
         self._buf: list[str] = []
         self._depth = 0          # di dalam <article>/<main>/<p>
         self._block_depth = 0    # di dalam tag buangan
+        self.meta: dict[str, list[str]] = {}
+        self.jsonld: list[str] = []
+        self._in_ld = False
+        self._noisy_tag = ""     # tag pembuka blok class/id bibtex|cite|nav...
+        self._noisy_n = 0
 
     # --- start/end helpers ---
+    def _meta(self, attrs) -> None:
+        d = {k: (v or "") for k, v in attrs}
+        name = (d.get("name") or d.get("property") or "").lower()
+        content = (d.get("content") or "").strip()
+        if name and content:
+            self.meta.setdefault(name, []).append(content)
+
     def handle_starttag(self, tag, attrs):
+        if tag == "script" and (dict(attrs).get("type") or "").lower() == "application/ld+json":
+            self._in_ld = True
+            self.jsonld.append("")
+        if self._noisy_tag:
+            if tag == self._noisy_tag:
+                self._noisy_n += 1
+            return
+        if tag not in _VOID and tag not in _BLOCK_TAGS:
+            d = {k: (v or "") for k, v in attrs}
+            if _NOISY.search((d.get("class") or "") + " " + (d.get("id") or "")):
+                self._noisy_tag, self._noisy_n = tag, 1
+                self._buf = []
+                return
+        if tag == "meta":
+            self._meta(attrs)
         if tag in _BLOCK_TAGS:
             self._block_depth += 1
             return
@@ -74,6 +103,7 @@ class _TextExtract(HTMLParser):
 
     def handle_startendtag(self, tag, attrs):
         if tag == "meta":
+            self._meta(attrs)
             d = {k: (v or "") for k, v in attrs}
             name = (d.get("name") or "").lower()
             content = d.get("content") or ""
@@ -81,6 +111,15 @@ class _TextExtract(HTMLParser):
                 self.meta_desc.append(content.strip())
 
     def handle_endtag(self, tag):
+        if tag == "script":
+            self._in_ld = False
+        if self._noisy_tag:
+            if tag == self._noisy_tag:
+                self._noisy_n -= 1
+                if self._noisy_n == 0:
+                    self._noisy_tag = ""
+                    self._buf = []
+            return
         if tag in _BLOCK_TAGS:
             self._block_depth = max(0, self._block_depth - 1)
             return
@@ -93,6 +132,10 @@ class _TextExtract(HTMLParser):
                 self._flush_p()
 
     def handle_data(self, data):
+        if self._in_ld and self.jsonld:
+            self.jsonld[-1] += data
+        if self._noisy_tag:
+            return
         if self._block_depth:
             return
         if self._in_title:
@@ -108,24 +151,76 @@ class _TextExtract(HTMLParser):
             self.blocks.append(text)
 
 
-def extract_main_text(html: str) -> dict[str, Any]:
-    """-> {text, language, title, meta_description}.
+def _first(p: _TextExtract, *names: str) -> str:
+    for n in names:
+        if p.meta.get(n):
+            return p.meta[n][0]
+    return ""
 
-    Prioritas: gabungan blok <article>/<main>/<p> terpanjang; fallback
-    meta description (bila tidak ada blok cukup panjang).
+
+def _ld_article(p: _TextExtract) -> dict[str, Any]:
+    """JSON-LD Article/ScholarlyArticle pertama (headline/author/description)."""
+    import json
+    for raw in p.jsonld:
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            continue
+        for node in (data if isinstance(data, list) else [data]):
+            if isinstance(node, dict) and str(node.get("@type", "")).endswith("Article"):
+                return node
+    return {}
+
+
+def extract_main_text(html: str) -> dict[str, Any]:
+    """-> {text, language, title, meta_description, authors, abstract, date}.
+
+    Prioritas: meta citation_*/dc.*/og:*, JSON-LD Article; baru blok
+    <article>/<main>/<p> (tanpa blok bibtex/cite/nav); fallback meta description.
+    Abstrak dipisah dari metadata: `text` = abstrak bila cukup panjang.
     """
     p = _TextExtract()
     try:
         p.feed(html)
     except Exception:  # noqa: BLE001 — halaman cacat -> meta fallback
         pass
-    body = " ".join(p.blocks)
+    ld = _ld_article(p)
+    title = (_first(p, "citation_title", "dc.title", "og:title")
+             or str(ld.get("headline") or "") or p.title)
+    authors = p.meta.get("citation_author") or p.meta.get("dc.creator") or []
+    if not authors:
+        la = ld.get("author") or []
+        la = la if isinstance(la, list) else [la]
+        authors = [a.get("name") if isinstance(a, dict) else str(a) for a in la]
+        authors = [a for a in authors if a]
+    date = (_first(p, "citation_publication_date", "citation_date", "dc.date")
+            or str(ld.get("datePublished") or ""))
+    abstract = re.sub(r"\s+", " ", _first(
+        p, "citation_abstract", "dc.description", "og:description")
+        or str(ld.get("description") or "")).strip()
+    meta_desc = " ".join(p.meta_desc)
+    body = abstract
     if len(body) < 120:
-        body = " ".join(p.meta_desc)
+        body = " ".join(p.blocks)
+    if len(body) < 120:
+        body = abstract or meta_desc
     text = body[:20000]
-    lang = detect_language(p.title + " " + text)
-    return {"text": text, "language": lang, "title": p.title,
-            "meta_description": " ".join(p.meta_desc)}
+    lang = detect_language(title + " " + text)
+    return {"text": text, "language": lang, "title": title,
+            "meta_description": meta_desc, "authors": authors,
+            "abstract": abstract, "date": date}
+
+
+def core_text(ex: dict[str, Any], limit: int = 1200) -> str:
+    """Judul + abstrak/inti, dipotong di batas kalimat (maks `limit`)."""
+    title = ex.get("title") or ""
+    body = (ex.get("abstract") or ex.get("text") or "").strip()
+    room = limit - len(title) - 2
+    if len(body) > room:
+        cut = body[:max(room, 0)]
+        m = list(re.finditer(r"[.!?](?=\s|$)", cut))
+        body = cut[:m[-1].end()] if m else cut
+    return (title + ". " + body).strip()[:limit]
 
 
 def _check_public_https(url: str) -> str:
@@ -226,13 +321,20 @@ async def ingest_url(url: str, target_lang: str = "en") -> dict[str, Any]:
                         "navigasi/konten dinamis, teks utama tidak ditemukan. "
                         "Coba buka link-nya dan salin-tempel teks yang relevan."}
         return out
-    summary = extractive_summary(ex["text"])
+    head = ex["title"] or ""
+    if ex.get("authors"):
+        head += f" — {', '.join(ex['authors'][:6])}"
+    if ex.get("date"):
+        head += f" ({ex['date']})"
+    summary = (head + ". " if head else "") + extractive_summary(ex["text"])
     translated = None
     if ex["language"] != target_lang:
-        translated = translate_text(ex["text"][:2000], target_lang)
+        # translate_text pakai asyncio.run -> harus di thread (loop sudah jalan)
+        translated = await asyncio.to_thread(translate_text, core_text(ex), target_lang)
     out = {"ok": True, "url": url, "title": ex["title"] or None,
            "text": ex["text"], "summary": summary,
-           "language": ex["language"], "translated": translated,
+           "authors": ex.get("authors"), "language": ex["language"],
+           "translated": translated,
            "cached": False}
     _cache[url] = (time.monotonic() + CACHE_TTL_SECONDS, out)
     return out
