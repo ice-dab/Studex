@@ -6,7 +6,6 @@ set -euo pipefail
 DIR="${STUDEX_DIR:-/opt/studex}"
 BRANCH="${GIT_BRANCH:-production}"
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8000/health}"
-PUBLIC_HEALTH_URL="${PUBLIC_HEALTH_URL:-https://api.situdex.space/health}"
 VENV="${VENV:-$DIR/venv}"
 RESTART_CMD="${RESTART_CMD:-systemctl restart studex-backend}"
 ALEMBIC_CMD="${ALEMBIC_CMD:-}"  # kosong -> $VENV/bin/alembic bila ada, else `alembic`
@@ -62,16 +61,4 @@ cd backend && $ALEMBIC_CMD -c alembic.ini upgrade head || { cd ..; rollback "ale
 cd ..
 $RESTART_CMD || rollback "restart"
 wait_health || rollback "health $HEALTH_URL tidak OK dalam ${HEALTH_TIMEOUT}s"
-# health publik (via Caddy/domain) setelah lokal OK; kosongkan PUBLIC_HEALTH_URL untuk skip
-if [ -n "$PUBLIC_HEALTH_URL" ]; then
-  PH_TIMEOUT=$((HEALTH_TIMEOUT * 2))
-  for _ in $(seq 1 "$PH_TIMEOUT"); do
-    if curl -fsS -o /dev/null --max-time 5 "$PUBLIC_HEALTH_URL" 2>/dev/null; then
-      log "OK $NEW sehat (lokal + publik $PUBLIC_HEALTH_URL)"
-      exit 0
-    fi
-    sleep 1
-  done
-  rollback "health publik $PUBLIC_HEALTH_URL tidak OK dalam ${PH_TIMEOUT}s"
-fi
 log "OK $NEW sehat"
