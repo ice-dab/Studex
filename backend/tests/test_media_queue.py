@@ -40,9 +40,9 @@ def client(tmp_path, monkeypatch):
     # dijalankan di subproses stub, bukan whisper asli (DEFEK B child path).
     import sys as _sys
 
-    stub = os.path.expanduser(
-        "~/.hermes/cache/scratch/situdex-bugfix-20261203/fix2/stt_child_stub.py")
+    stub = os.path.join(os.path.dirname(__file__), "stt_child_stub.py")
     monkeypatch.setenv("STT_CHILD_CMD", f"{_sys.executable} {stub}")
+    monkeypatch.setitem(_sys.modules, "mlx_whisper", None)  # paksa jalur child (macOS dev)
 
     for m in _RELOAD_CHAIN:
         importlib.reload(importlib.import_module(m))
@@ -326,8 +326,12 @@ def test_not_configured_error_when_chain_missing(client, monkeypatch):
     # child chain mlx->faster->whisper semua ImportError -> 'not configured'
     import sys
 
-    monkeypatch.delenv("STT_CHILD_CMD", raising=False)
-    monkeypatch.setenv("STT_PYTHON", sys.executable)
+    # child simulasi 'tanpa backend whisper': import gagal di PROSES CHILD
+    # (builtins patch di parent tidak menjangkau subproses; mlx/whisper
+    # terpasang di Mac dev sehingga child asli akan sukses/gagal beda).
+    monkeypatch.setenv(
+        "STT_CHILD_CMD",
+        f"{sys.executable} -c \"import sys; sys.stderr.write('ModuleNotFoundError: no whisper'); sys.exit(1)\"")
     h = _auth(client)
     fid = _upload(client, h)
     job_id = client.post("/api/media/transcribe", headers=h, params={"file_id": fid}).json()["job_id"]

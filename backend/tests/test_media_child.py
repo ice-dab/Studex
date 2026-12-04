@@ -53,9 +53,9 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("STUDX_CLEANUP_DISABLED", "1")
     monkeypatch.setenv("STUDEX_TEST_WORKER_FAST", "1")
     # stub sukses default: child tanpa model whisper (no ffmpeg needed)
-    stub = os.path.expanduser(
-        "~/.hermes/cache/scratch/situdex-bugfix-20261203/fix2/stt_child_stub.py")
+    stub = os.path.join(os.path.dirname(__file__), "stt_child_stub.py")
     monkeypatch.setenv("STT_CHILD_CMD", f"{sys.executable} {stub}")
+    monkeypatch.setitem(sys.modules, "mlx_whisper", None)  # paksa jalur child (macOS dev)
 
     for m in _RELOAD_CHAIN:
         importlib.reload(importlib.import_module(m))
