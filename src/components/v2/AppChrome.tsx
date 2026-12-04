@@ -153,7 +153,7 @@ function AppChrome({ children }: { children: ReactNode }) {
         <Sidebar {...common} />
         <div className="flex min-h-0 min-w-0 flex-[999_1_560px] flex-col">
           <TopBar lang={v2Lang} onMenu={() => setMenuOpen(true)} onAdd={openModal} />
-          <main id={mainId} className="min-h-0 flex-1 overflow-y-auto">
+          <main id={mainId} className="relative min-h-0 flex-1 overflow-y-auto">
             <div className="mx-auto flex max-w-[1080px] flex-col gap-10 px-5 py-10 min-[600px]:px-8 min-[900px]:px-10">
               {ready && token ? (
                 <Ctx.Provider value={ctx}>{children}</Ctx.Provider>

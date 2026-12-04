@@ -150,3 +150,11 @@ RUN_ID=38a8f909-0e0c-4323-94f8-f6aa0a93d515
 - Bukti: `scripts/chunk-recover.test.mjs` (assert, ok); `scripts/chunk-recover-e2e.py` Playwright route 404 text/html chunk 249: blok-sekali = 1 reload lalu pulih (banner 0); blok-selalu = 1 reload lalu banner, tanpa loop (chunk request 2). Screenshot `~/workspace/p0/evidence/chunk-recover-*.png`. tsc/lint/build exit 0.
 - Batas: `vision_analyze` 503, screenshot dinilai via DOM (banner count, hscroll). Belum diuji live Amplify (belum deploy).
 RUN_ID=a3955d9e-fe0e-4191-b6f0-ebae7077cc8c
+
+## 2026-12-04 - B3: scroll melewati akhir konten /research/[id] (frontend-engineer)
+- Akar masalah: elemen `.sr-only` (position:absolute) di dalam `<main>` (mis. `<caption>` tabel + `<p>` di CitationChart, `<label>` filter) tidak punya ancestor positioned -> containing block = viewport awal, bukan `<main>`. `<main>` overflow-y:auto tidak meng-clip descendant absolute yang containing block-nya di luar main, jadi tinggi dokumen > innerHeight (1157 vs 900 @1440; 1200 vs 844 @390) -> `document` bisa discroll (wheel/keyboard chain dari main ke dokumen), shell h-dvh ikut tergulir, header hilang. Muncul di halaman panjang dengan konten sr-only di bawah fold (/research/[id]).
+- Perbaikan di sumber: `<main>` AppChrome diberi `relative` (jadi containing block + clip untuk semua absolute descendant). 1 kelas, satu file `src/components/v2/AppChrome.tsx`. Tanpa overflow:hidden global.
+- Audit 18 route x 3 lebar (390/768/1440): hanya /research/[id] gagal sebelum fix; setelah fix semua lulus (54/54). /workspace/[id]/project/[pid] memakai ProjectShell sendiri (main flex, h-dvh) lulus.
+- Tes: `scripts/scroll-bounds-e2e.py` (API mock via Playwright route; assert docSH<=inner+1, document tidak tergulir, header tetap di viewport). Sensitivity: kode lama (git stash AppChrome.tsx) = 3 FAIL (/research/t-b3 x3 lebar, docY 120-356, header top -120..-356); kode baru = 0 gagal.
+- Batas: `vision_analyze` 503 saat QA, screenshot tidak dinilai visual (bukti = metrik DOM). Data mock, bukan akun live. Tidak dipush/deploy (sesuai perintah).
+RUN_ID=1f47138d-2c13-4bb0-88f2-3c662714ae35
