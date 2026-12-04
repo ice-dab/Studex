@@ -49,6 +49,22 @@ MAX_PAPER_BYTES = 15 * 1024 * 1024
 PAPER_TIMEOUT = httpx.Timeout(20.0, connect=5.0)
 MAX_REDIRECTS = 3
 
+# OOM fix (RUN_ID=0a262d8c): raster endpoints (convert images, compress
+# standard/strong) render every page to a pixmap. A scanned 100+ page PDF
+# held ~1.5GB of raster buffers in the API process (OOM-kill on t4g.small).
+# Cap the page count so RSS stays bounded regardless of content.
+PDF_MAX_PAGES = 120
+
+
+def _render_page_shrink(doc: "fitz.Document") -> None:
+    """Drop MuPDF's per-document cache of decompressed images after each page
+    render — without this, every rendered page's bitmap stays in RSS for the
+    life of the document (measured: +150MB per 10 scan pages)."""
+    try:
+        fitz.TOOLS.store_shrink(100)
+    except Exception:
+        pass
+
 
 def _check_public_https(url: str) -> str:
     """SA-04: allow only https to hosts whose every resolved IP is public. Returns host."""
@@ -309,6 +325,13 @@ def pdf_split(req: SplitRequest, user: User = Depends(current_user)) -> ToolFile
 def pdf_compress(req: CompressRequest, user: User = Depends(current_user)) -> CompressResponse:
     row, doc = _open_owned_pdf(user, req.file_id)
     before = row.size_bytes
+    if doc.page_count > PDF_MAX_PAGES:
+        n = doc.page_count
+        doc.close()
+        raise HTTPException(
+            status_code=413,
+            detail=f"PDF has too many pages ({n}); limit is {PDF_MAX_PAGES}",
+        )
     try:
         if req.level == "light":
             # no image downsample — structural rewrite/cleanup only
@@ -328,6 +351,8 @@ def pdf_compress(req: CompressRequest, user: User = Depends(current_user)) -> Co
                 )
                 p = out.new_page(width=page.rect.width, height=page.rect.height)
                 p.insert_image(page.rect, stream=pix.tobytes("png"))
+                del pix, p
+                _render_page_shrink(doc)
             data = out.tobytes(deflate=True, garbage=3)
             out.close()
     finally:
@@ -434,9 +459,15 @@ def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> Conv
                                    download_url=ws.download_url(out_row.id))
 
         if req.target == "images":
+            if doc.page_count > PDF_MAX_PAGES:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"PDF has too many pages ({doc.page_count}); limit is {PDF_MAX_PAGES}",
+                )
             ids: list[str] = []
             for i, page in enumerate(doc, 1):
                 png = page.get_pixmap(dpi=100).tobytes("png")
+                _render_page_shrink(doc)
                 r = _save(user, png, "png", f"page-{i}.png")
                 ids.append(r.id)
             _job(user, "convert", [req.file_id], ids[0] if ids else None, {"target": "images"})
