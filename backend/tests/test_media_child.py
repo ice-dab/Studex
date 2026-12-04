@@ -201,3 +201,12 @@ def test_child_mem_default_covers_virtual_address_space(monkeypatch):
     from app import media_worker as w
     monkeypatch.delenv("STT_CHILD_MEM_MB", raising=False)
     assert w._child_mem_mb() >= 3000
+
+
+def test_segs_keeps_text_from_objects_and_dicts():
+    # faster-whisper memberi objek (bukan dict); bug prod: text jadi '' -> transkrip kosong
+    from types import SimpleNamespace as N
+    from app.stt_child import _segs
+    out = _segs([N(start=0.0, end=2.0, text=" Selamat pagi."), {"start": 2, "end": 3, "text": "Halo"}, N(start=3, end=4, text="  ")])
+    assert [x["text"] for x in out] == ["Selamat pagi.", "Halo"]
+    assert out[0]["end"] == 2.0

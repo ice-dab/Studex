@@ -18,13 +18,14 @@ import sys
 
 
 def _segs(segments) -> list[dict]:
-    return [
-        {"start": float(getattr(s, "start", s.get("start", 0.0) if isinstance(s, dict) else 0.0)),
-         "end": float(getattr(s, "end", s.get("end", 0.0) if isinstance(s, dict) else 0.0)),
-         "text": str(getattr(s, "text", s.get("text", "")) if isinstance(s, dict) else "").strip()}
-        for s in segments
-        if str(getattr(s, "text", "") if not isinstance(s, dict) else s.get("text", "")).strip()
-    ]
+    out = []
+    for s in segments:
+        g = s.get if isinstance(s, dict) else lambda k, d=None: getattr(s, k, d)
+        text = str(g("text", "") or "").strip()
+        if text:
+            out.append({"start": float(g("start", 0.0) or 0.0),
+                        "end": float(g("end", 0.0) or 0.0), "text": text})
+    return out
 
 
 def transcribe_in_child(path: str) -> dict:
