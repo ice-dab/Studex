@@ -3,13 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, uploadFile } from "@/lib/api";
+import { API_BASE as BASE_URL } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { useT } from "@/i18n/w12b";
 import { ErrorBlock, PageHead, PageShell } from "@/components/v2/PageShell";
 import { ACCEPTED_EXTS, MAX_MB, modeLabel, validateFile, validateQuestion } from "./helpers";
 import { askErrorMessage } from "./helpers";
-
-const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
 interface ResearchCitation {
   page: number;

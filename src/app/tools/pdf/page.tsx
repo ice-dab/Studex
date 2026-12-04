@@ -9,6 +9,7 @@ import {
   uploadFile,
   fileDownloadUrl,
 } from "@/lib/api";
+import { API_BASE as BASE_URL } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { useT } from "@/i18n/w12b";
 import { ErrorBlock, PageHead, PageShell } from "@/components/v2/PageShell";
@@ -21,8 +22,6 @@ import {
   validateFile,
 } from "./helpers";
 import type { PdfTarget } from "./helpers";
-
-const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
 const TARGET_LABEL: Record<PdfTarget, string> = {
   md: "Markdown (.md)",

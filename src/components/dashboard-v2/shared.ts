@@ -4,7 +4,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError } from "@/lib/api";
+import { ApiError, API_BASE } from "@/lib/api";
 import type { Lang } from "./i18n";
 
 // ---- kontrak /api/dashboard (locked) ----
@@ -83,7 +83,7 @@ export function useDashboard(): { state: LoadState; data: DashData | null; unaut
   return { state, data, unauthorized, refetch };
 }
 
-const BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+const BASE = API_BASE;
 
 // ---- util tanggal ----
 const MONTHS: Record<"en" | "ms", string[]> = {

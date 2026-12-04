@@ -16,8 +16,11 @@ import type {
   TopicDetail,
 } from "./types";
 
-// ponytail: base URL via env only; no retry logic until a real backend requires it.
-const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+// M1: single source of truth untuk base URL API. Default produksi https://api.situdex.space;
+// override dev lewat NEXT_PUBLIC_API_BASE_URL (lihat .env.example).
+export const API_BASE =
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://api.situdex.space";
+const BASE_URL = API_BASE;
 
 export class ApiError extends Error {
   status: number;

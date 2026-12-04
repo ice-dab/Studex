@@ -11,7 +11,7 @@ import { ErrorBlock, PageHead, PageShell } from "@/components/v2/PageShell";
 import { PaperAiPanel } from "@/components/w14/PaperAiPanel";
 
 const KIND_ORDER: WorkspaceFile["kind"][] = ["pdf", "docx", "txt", "image", "media"];
-const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+import { API_BASE as BASE_URL } from "@/lib/api";
 
 function fmtSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

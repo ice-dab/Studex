@@ -3,7 +3,8 @@
 // Reuse ApiError pattern from src/lib/api.ts via light local wrapper (api.ts
 // keeps request() private; importing it wholesale would duplicate types).
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+// M1: import API_BASE dari api.ts — satu-satunya sumber base URL (fallback localhost dihapus).
+import { API_BASE as BASE_URL } from "./api";
 
 export { ApiError } from "./api";
 

@@ -1,8 +1,7 @@
 // W14 frontend — AI research F5/F6/F7 API client (contract .lead/w14/api-contract.md).
 // Reuse ApiError from lib/api (satu definisi error baku untuk seluruh app).
 import { ApiError } from "./api";
-
-const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+import { API_BASE as BASE_URL } from "./api";
 
 function authHeaders(): Record<string, string> {
   const token = typeof window !== "undefined" ? window.localStorage.getItem("studex-token") : null;
