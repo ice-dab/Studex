@@ -136,11 +136,37 @@ export function SidebarContent({ lang, user, userReady, onNavigate }: SidebarPro
   );
 }
 
-export function Sidebar(props: Omit<SidebarProps, "inDrawer" | "onNavigate">) {
+export function Sidebar(props: Omit<SidebarProps, "inDrawer" | "onNavigate"> & { collapsed?: boolean; onToggleCollapse?: () => void }) {
+  const { collapsed, onToggleCollapse, ...rest } = props;
+  if (collapsed) {
+    return (
+      <aside className="hidden w-[56px] shrink-0 flex-col items-center gap-2 border-r border-[#DCDAD0] py-6 min-[900px]:flex" data-testid="app-sidebar-collapsed">
+        <button
+          type="button" onClick={onToggleCollapse} aria-expanded={false} aria-controls="app-sidebar"
+          aria-label={pick(props.lang, ["Show menu", "Tunjuk menu"])} data-testid="app-sidebar-expand"
+          className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-[8px] text-[#1A1A18] hover:bg-[#ECEBE4] focus-visible:w9-focus"
+        >
+          <V2Icon name="panelLeft" size={18} strokeWidth={1.7} />
+        </button>
+        <Link href="/dashboard" className="flex h-7 w-7 items-center justify-center rounded-[8px] border border-[#1A1A18] focus-visible:w9-focus" aria-label="Situdex">
+          <span className="font-serif text-[16px] leading-none text-[#0E6F59]">S</span>
+        </Link>
+      </aside>
+    );
+  }
   return (
-    <aside className="hidden w-[248px] shrink-0 border-r border-[#DCDAD0] min-[900px]:block">
+    <aside className="relative hidden w-[248px] shrink-0 border-r border-[#DCDAD0] min-[900px]:block">
+      {onToggleCollapse && (
+        <button
+          type="button" onClick={onToggleCollapse} aria-expanded aria-controls="app-sidebar"
+          aria-label={pick(props.lang, ["Hide menu", "Sembunyi menu"])} data-testid="app-sidebar-toggle"
+          className="absolute right-2 top-5 z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-[8px] text-[#1A1A18] hover:bg-[#ECEBE4] focus-visible:w9-focus"
+        >
+          <V2Icon name="panelLeft" size={18} strokeWidth={1.7} />
+        </button>
+      )}
       <div className="h-full p-4 py-6">
-        <SidebarContent {...props} />
+        <SidebarContent {...rest} />
       </div>
     </aside>
   );

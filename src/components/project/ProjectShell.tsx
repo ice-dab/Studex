@@ -13,7 +13,10 @@ import {
   errorKind, getProjectDetail, getProjects, getWorkspace, getWorkspaces,
   type WsDocument, type WsProject, type WsWorkspace,
 } from "@/lib/workspace";
+import { getWorkspaceSources, type SourcesPaper } from "@/lib/sourcesAdapter";
+import { readSidebarOpen, writeSidebarOpen } from "@/lib/sidebarState";
 import type { DashUser } from "@/components/dashboard-v2/shared";
+import { V2Icon } from "@/components/dashboard-v2/icons";
 import { ProjectSidebar } from "./ProjectSidebar";
 import { C, tr, type L } from "./copy";
 
@@ -21,6 +24,8 @@ export interface ProjectCtx {
   lang: L;
   wid: string;
   pid: string;
+  /** M8b: scope shell — "project" (chat proyek) atau "workspace" (chat General). */
+  scope: "workspace" | "project";
   workspace: WsWorkspace | null;
   workspaces: WsWorkspace[] | null;
   projects: WsProject[] | null;
@@ -43,13 +48,43 @@ export function useProject(): ProjectCtx {
 }
 
 export function ProjectShell({
-  wid, pid, user, userReady, onNewProject, children,
+  wid, pid, user, userReady, onNewProject, children, scope = "project",
 }: {
   wid: string; pid: string; user: DashUser | null; userReady: boolean; onNewProject: () => void; children: ReactNode;
+  /** M8b: "workspace" = route /workspace/[id] (chat General); "project" = route proyek. */
+  scope?: "workspace" | "project";
 }) {
   const { lang } = useLang();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  // M8b poin 18: state collapse sidebar project (localStorage, per sidebar).
+  // <768 = drawer (mobile): default tertutup. >=768: nilai tersimpan.
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarIsMobile, setSidebarIsMobile] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const apply = () => {
+      const isMobile = !mq.matches;
+      setSidebarIsMobile(isMobile);
+      setSidebarOpen(readSidebarOpen("project", isMobile));
+      if (isMobile) setMenuOpen(false);
+    };
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, []);
+  const toggleSidebar = useCallback(() => {
+    setSidebarOpen((cur) => {
+      const next = !cur;
+      if (!sidebarIsMobile) writeSidebarOpen("project", next);
+      else setMenuOpen(next);
+      return sidebarIsMobile ? false : next;
+    });
+  }, [sidebarIsMobile]);
+  const openMenu2 = useCallback(() => {
+    setSidebarOpen(true);
+    setMenuOpen(true);
+  }, []);
   const [workspace, setWorkspace] = useState<WsWorkspace | null>(null);
   const [workspaces, setWorkspaces] = useState<WsWorkspace[] | null>(null);
   const [projects, setProjects] = useState<WsProject[] | null>(null);
@@ -85,8 +120,26 @@ export function ProjectShell({
     setProject(null);
     setDocuments(null);
     setError(null);
-    void reload();
-  }, [reload]);
+    if (scope === "project") void reload();
+  }, [reload, scope]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // M8b scope=workspace: "documents" = dokumen source workspace (kontrak
+  // M8b-BE GET /api/workspaces/{wid}/sources) — konteks chat General (poin 16).
+  useEffect(() => {
+    if (scope !== "workspace") return;
+    let alive = true;
+    getWorkspaceSources(wid)
+      .then((r: SourcesPaper[]) => {
+        if (!alive) return;
+        setDocuments(r.map((p: SourcesPaper): WsDocument => ({
+          id: p.id, name: p.title, kind: "pdf", size_bytes: 0, source: "search_saved",
+          paper_id: null, created_at: "",
+        })));
+        setError(null);
+      })
+      .catch((e: unknown) => { if (alive && !onAuthError(e)) setError("loadErr"); });
+    return () => { alive = false; };
+  }, [scope, wid, nonce, onAuthError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let alive = true;
@@ -110,17 +163,44 @@ export function ProjectShell({
   }, [wid, nonce, onAuthError]);
 
   const value = useMemo<ProjectCtx>(() => ({
-    lang, wid, pid, workspace, workspaces, projects, projectsError, project, documents, error,
+    lang, wid, pid, scope, workspace, workspaces, projects, projectsError, project, documents, error,
     reload, reloadProjects: () => setNonce((n) => n + 1), setProject,
-    openMenu: () => setMenuOpen(true), onAuthError,
-  }), [lang, wid, pid, workspace, workspaces, projects, projectsError, project, documents, error, reload, onAuthError]);
+    openMenu: openMenu2, onAuthError,
+  }), [lang, wid, pid, scope, workspace, workspaces, projects, projectsError, project, documents, error, reload, onAuthError, openMenu2]);
+
+  const t = (p: readonly [string, string]) => tr(lang, p);
 
   return (
     <Ctx.Provider value={value}>
-      {/* sidebar desktop/tablet (>=768) */}
-      <aside className="hidden w-[272px] shrink-0 border-r border-[var(--line)] bg-[var(--bg)] md:block">
-        <ProjectSidebar user={user} userReady={userReady} onNewProject={onNewProject} />
-      </aside>
+      {/* M8b poin 18: tombol collapse sidebar project (>=768). Sidebar project
+          isi/posisinya TIDAK diubah. Saat tertutup tombol buka tetap di tepi. */}
+      {sidebarOpen && !sidebarIsMobile ? (
+        <aside className="relative hidden w-[272px] shrink-0 border-r border-[var(--line)] bg-[var(--bg)] md:block">
+          <button
+            type="button" onClick={toggleSidebar} aria-expanded={sidebarOpen} aria-controls="pj-sidebar"
+            aria-label={t(C.hideSidebar)} data-testid="pj-sidebar-toggle"
+            className="absolute right-0 top-4 z-10 flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+          >
+            <V2Icon name="panelLeft" size={18} strokeWidth={1.7} />
+          </button>
+          <div id="pj-sidebar" data-testid="pj-sidebar">
+            <ProjectSidebar user={user} userReady={userReady} onNewProject={onNewProject} />
+          </div>
+        </aside>
+      ) : (
+        !sidebarIsMobile && (
+          <div className="hidden shrink-0 md:flex md:w-[56px] md:flex-col md:items-center md:gap-2 md:border-r md:border-[var(--line)] md:bg-[var(--bg)] md:py-4" data-testid="pj-sidebar-collapsed">
+            <button
+              type="button" onClick={toggleSidebar} aria-expanded={false} aria-controls="pj-sidebar"
+              aria-label={t(C.showSidebar)} data-testid="pj-sidebar-expand"
+              className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] text-[var(--ink)] hover:bg-[var(--hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            >
+              <V2Icon name="panelLeft" size={18} strokeWidth={1.7} />
+            </button>
+            <span aria-hidden="true" className="mt-2 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--ok-bg)] font-mono text-[12px] text-[var(--accent)]">1</span>
+          </div>
+        )
+      )}
       {/* menu (<768): drawer dari kiri */}
       <div className={`fixed inset-0 z-50 md:hidden ${menuOpen ? "" : "pointer-events-none"}`} aria-hidden={!menuOpen}>
         <div

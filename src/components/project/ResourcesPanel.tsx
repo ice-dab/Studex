@@ -13,9 +13,9 @@ type Uploads = ReturnType<typeof useUploads>;
 const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]";
 
 export function ResourcesPanel({
-  uploads, onClose, onQuick,
+  uploads, onClose, onQuick, inDialog,
 }: {
-  uploads: Uploads; onClose: () => void; onQuick: (p: { mode: Mode; text: string; docId?: string }) => void;
+  uploads: Uploads; onClose: () => void; onQuick: (p: { mode: Mode; text: string; docId?: string }) => void; inDialog?: boolean;
 }) {
   const { lang, workspace, project, documents, error, reload } = useProject();
   const t = (p: Pair) => tr(lang, p);

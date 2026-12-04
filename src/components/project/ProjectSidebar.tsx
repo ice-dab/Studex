@@ -21,7 +21,7 @@ export function ProjectSidebar({
 }: {
   user: DashUser | null; userReady: boolean; onNewProject: () => void; onNavigate?: () => void; onClose?: () => void;
 }) {
-  const { lang, wid, pid, workspace, workspaces, projects, projectsError, reloadProjects } = useProject();
+  const { lang, wid, pid, scope, workspace, workspaces, projects, projectsError, reloadProjects } = useProject();
   const router = useRouter();
   const { profile, rev } = useSharedProfile();
   const name = displayUserName(profile, user);
@@ -87,7 +87,7 @@ export function ProjectSidebar({
           <p className="px-3 py-2 text-[14px] text-[var(--muted)]">{t(C.projectsEmpty)}</p>
         )}
         {/* M8: sesi awal "General" (urutan 1) = chat tingkat workspace; project bernomor mulai 2 di bawahnya */}
-        <Link href={`/workspace/${wid}`} onClick={onNavigate} className={ROW}>
+        <Link href={`/workspace/${wid}`} onClick={onNavigate} aria-current={scope === "workspace" ? "page" : undefined} className={`${ROW} ${scope === "workspace" ? "bg-[var(--surface)] font-medium text-[var(--ink)] ring-1 ring-[var(--line)]" : ""}`}>
           <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--ok-bg)] font-mono text-[12px] text-[var(--accent)]">1</span>
           <span className="min-w-0 flex-1 truncate">{tr8(lang, M8.general)}</span>
         </Link>

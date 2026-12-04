@@ -21,20 +21,28 @@ import { Bubble, MODE_HINT, MODE_LABEL, type Msg, type SaveState } from "./Bubbl
 import { MODES, eligibleDocs, needsDoc, needsText, type Mode } from "./logic";
 import { useProject } from "./ProjectShell";
 import { C, tr, type Pair } from "./copy";
+import { S } from "./sourcesCopy";
+import { SourcesDialog } from "./SourcesDialog";
+import type { SourcesState } from "@/lib/sourcesAdapter";
+import type { useUploads } from "./useUploads";
 
 let seq = 0;
 const nid = () => ++seq;
 const ICON_BTN = "flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--ink)] hover:bg-[var(--hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]";
+const FOCUS_BTN = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]";
 const MENU_ROW = "flex min-h-[44px] w-full items-center rounded-[var(--radius-sm)] px-3 text-left text-[16px] hover:bg-[var(--hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]";
 
 export interface Preset { mode: Mode; text: string; n: number; docId?: string }
 
 export function ChatPane({
-  panelOpen, onTogglePanel, onAttach, attachBusy, preset,
+  onAttach, attachBusy, preset, onOpenSources, sources,
 }: {
-  panelOpen: boolean; onTogglePanel: () => void; onAttach: (files: FileList | null) => void; attachBusy: boolean; preset: Preset | null;
+  onAttach: (files: FileList | null) => void; attachBusy: boolean; preset: Preset | null;
+  onOpenSources: () => void;
+  sources: SourcesState;
 }) {
-  const { lang, wid, pid, workspace, project, documents, error, reload, setProject, onAuthError, reloadProjects, openMenu: openSidebar } = useProject();
+  const { lang, wid, pid, scope, workspace, project, documents, error, reload, setProject, onAuthError, reloadProjects, openMenu: openSidebar } = useProject();
+  const openSources = onOpenSources;
   const t = (p: Pair) => tr(lang, p);
   const router = useRouter();
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -110,7 +118,7 @@ export function ChatPane({
         setMsgs((m) => [...m, { id: nid(), kind: "chat", res: r }]);
       } else if (mode === "literature") {
         const r = await searchPapers(q);
-        setMsgs((m) => [...m, { id: nid(), kind: "lit", query: q, papers: r.results }]);
+        setMsgs((m) => [...m, { id: nid(), kind: "lit", query: q, papers: r.results, source_errors: r.source_errors }]);
       } else if (mode === "assistant") {
         const r = await askDocument(docId, q);
         setMsgs((m) => [...m, { id: nid(), kind: "assist", res: r, doc: docName }]);
@@ -222,8 +230,13 @@ export function ChatPane({
           <button type="button" onClick={toggleMenu} aria-haspopup="menu" aria-expanded={menuOpen} aria-label={t(C.more)} className={ICON_BTN}>
             <span aria-hidden="true" className="text-[22px] leading-none">⋯</span>
           </button>
-          <button type="button" onClick={onTogglePanel} aria-expanded={panelOpen} aria-controls="pj-panel" aria-label={panelOpen ? t(C.panelClose) : t(C.panelOpen)} className={ICON_BTN}>
-            <V2Icon name="fileText" size={18} strokeWidth={1.6} />
+          {/* M8b poin 17: tombol "Sources (n)" menggantikan kolom Resources permanen. */}
+          <button
+            type="button" onClick={openSources} aria-haspopup="dialog" data-testid="chat-sources-btn"
+            className={`flex min-h-[44px] shrink-0 items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface)] px-3 text-[16px] font-medium text-[var(--ink)] hover:border-[var(--ink)] ${FOCUS_BTN}`}
+          >
+            <V2Icon name="book" size={18} strokeWidth={1.6} className="text-[var(--accent)]" />
+            <span>{t(S.sourcesBtn)}{documents ? ` (${documents.length})` : ""}</span>
           </button>
           {menuOpen && (
             <div role="menu" aria-label={t(C.more)} className="absolute right-0 top-12 z-30 w-[300px] max-w-[85vw] rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] p-2" onKeyDown={(e) => { if (e.key === "Escape") setMenuOpen(false); }}>
@@ -279,7 +292,7 @@ export function ChatPane({
               </ul>
             </div>
           )}
-          {msgs.map((m) => <Bubble key={m.id} m={m} lang={lang} saved={saved} onSave={savePaper} />)}
+          {msgs.map((m) => <Bubble key={m.id} m={m} lang={lang} saved={saved} onSave={savePaper} onOpenSources={openSources} />)}
           {busy && (
             <div role="status" aria-busy="true" className="flex max-w-[560px] flex-col gap-2 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] p-4">
               <span className="v2-skeleton block h-4 w-[80%]" />

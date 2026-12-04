@@ -7,10 +7,11 @@
    login/signup, onboarding, /search/[id]) tetap <main> lama tanpa shell. */
 
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useLang } from "@/i18n";
 import { useAuth, clearSession } from "@/lib/auth";
+import { readSidebarOpen, writeSidebarOpen } from "@/lib/sidebarState";
 import { MobileDrawer, Sidebar } from "@/components/dashboard-v2/Sidebar";
 import type { SidebarView } from "@/components/dashboard-v2/Sidebar";
 import { TopBar } from "@/components/dashboard-v2/TopBar";
@@ -68,6 +69,32 @@ function AppChrome({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  // M8b poin 18: collapse sidebar aplikasi (nav) — state localStorage per sidebar.
+  const [appSidebarCollapsed, setAppSidebarCollapsed] = useState(false);
+  const [appSidebarIsMobile, setAppSidebarIsMobile] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 900px)");
+    const apply = () => {
+      const isMobile = !mq.matches;
+      setAppSidebarIsMobile(isMobile);
+      // Mobile: selalu mode drawer (collapsed=false, menu lewat MobileDrawer),
+      // bukan aside collapsed yang display:none (bug: collapsed=true di <900px
+      // merender aside tersembunyi + tombol expand tidak bisa diakses).
+      setAppSidebarCollapsed(isMobile ? false : readSidebarOpen("app", false) === false);
+      if (isMobile) setMenuOpen(false);
+    };
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, []);
+  const toggleAppSidebar = useCallback(() => {
+    setAppSidebarCollapsed((cur) => {
+      const next = !cur;
+      if (!appSidebarIsMobile) writeSidebarOpen("app", !next);
+      else setMenuOpen(!next);
+      return appSidebarIsMobile ? false : next;
+    });
+  }, [appSidebarIsMobile]);
   const [modalOpen, setModalOpen] = useState(false);
   const [projModalOpen, setProjModalOpen] = useState(false);
   const [wsList, setWsList] = useState<WsWorkspace[] | null>(null);
@@ -77,6 +104,9 @@ function AppChrome({ children }: { children: ReactNode }) {
   const isDash = pathname === "/dashboard";
   // M7: halaman proyek memakai shell 3 kolom sendiri (tanpa Sidebar/TopBar global).
   const proj = parseProjectPath(pathname);
+  // M8b poin 16: /workspace/{wid} = chat General lebar penuh, shell sama (ProjectShell
+  // scope=workspace). /workspace (daftar) tetap memakai Sidebar+TopBar.
+  const wsChat = (() => { const m = /^\/workspace\/([^/]+)\/?$/.exec(pathname ?? ""); return m ? { wid: m[1] } : null; })();
 
   // W20: daftar workspace nyata untuk picker New Project global (refresh saat
   // modal dibuka supaya workspace baru langsung muncul).
@@ -132,12 +162,18 @@ function AppChrome({ children }: { children: ReactNode }) {
       >
         {lang === "en" ? "Skip to main content" : "Langkau ke kandungan utama"}
       </a>
-      {!proj && <MobileDrawer open={menuOpen} onClose={() => setMenuOpen(false)} {...common} />}
+      {!proj && !wsChat && <MobileDrawer open={menuOpen} onClose={() => setMenuOpen(false)} {...common} />}
       <div className="flex min-h-0 min-w-0 flex-1">
-        {proj ? (
+        {proj || wsChat ? (
           ready && token ? (
             <Ctx.Provider value={ctx}>
-              <ProjectShell key={proj.wid} wid={proj.wid} pid={proj.pid} user={user} userReady={state === "ok"} onNewProject={openNewProject}>
+              <ProjectShell
+                key={proj ? proj.wid : wsChat!.wid}
+                wid={proj ? proj.wid : wsChat!.wid}
+                pid={proj ? proj.pid : "general"}
+                scope={proj ? "project" : "workspace"}
+                user={user} userReady={state === "ok"} onNewProject={openNewProject}
+              >
                 {children}
               </ProjectShell>
             </Ctx.Provider>
@@ -150,7 +186,7 @@ function AppChrome({ children }: { children: ReactNode }) {
           )
         ) : (
         <>
-        <Sidebar {...common} />
+        <Sidebar {...common} collapsed={appSidebarCollapsed} onToggleCollapse={toggleAppSidebar} />
         <div className="flex min-h-0 min-w-0 flex-[999_1_560px] flex-col">
           <TopBar lang={v2Lang} onMenu={() => setMenuOpen(true)} onAdd={openModal} />
           <main id={mainId} className="relative min-h-0 flex-1 overflow-y-auto">

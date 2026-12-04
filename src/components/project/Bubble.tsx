@@ -9,12 +9,13 @@ import type { AdvisorResponse, WsAskResponse } from "@/lib/workspace";
 import type { AssistAnswer } from "./api";
 import type { Mode } from "./logic";
 import { C, tr, type L, type Pair } from "./copy";
+import { S } from "./sourcesCopy";
 
 export type Msg =
   | { id: number; kind: "user"; text: string; mode: Mode }
   | { id: number; kind: "chat"; res: WsAskResponse }
   | { id: number; kind: "assist"; res: AssistAnswer; doc: string }
-  | { id: number; kind: "lit"; query: string; papers: Paper[] }
+  | { id: number; kind: "lit"; query: string; papers: Paper[]; source_errors?: { source: string; reason: string }[] }
   | { id: number; kind: "adv"; res: AdvisorResponse; doc: string }
   | { id: number; kind: "history"; q: string; a: string }
   | { id: number; kind: "error"; text: string };
@@ -28,7 +29,7 @@ const USER = "max-w-[85%] whitespace-pre-line rounded-[var(--radius-md)] bg-[var
 
 export type SaveState = "saving" | "saved" | "error";
 
-export function Bubble({ m, lang, saved, onSave }: { m: Msg; lang: L; saved: Record<string, SaveState>; onSave: (p: Paper) => void }) {
+export function Bubble({ m, lang, saved, onSave, onOpenSources }: { m: Msg; lang: L; saved: Record<string, SaveState>; onSave: (p: Paper) => void; onOpenSources?: () => void }) {
   const t = (p: Pair) => tr(lang, p);
   const [openCite, setOpenCite] = useState<number | null>(null);
 
@@ -104,32 +105,38 @@ export function Bubble({ m, lang, saved, onSave }: { m: Msg; lang: L; saved: Rec
   }
 
   if (m.kind === "lit") {
+    // M8b poin 13: chat menampilkan ringkasan + tombol "Buka di Sources", bukan daftar panjang.
     return (
       <div className={CARD}>
         <span className="text-[14px] text-[var(--muted)]">{t(C.modeLit)} · {m.query}</span>
+        {m.source_errors && m.source_errors.length > 0 && (
+          <div role="status" className="v2-empty px-3 py-2 text-[14px]">
+            {m.source_errors.map((e) => (
+              <p key={e.source}>{e.source} {t(S.sourceUnavailable)}</p>
+            ))}
+          </div>
+        )}
         {m.papers.length === 0 ? (
           <p className="v2-empty px-3 py-3 text-[16px] text-[var(--ink-2)]">{t(C.litEmpty)}</p>
         ) : (
-          <ul className="flex flex-col gap-3">
-            {m.papers.map((p) => {
-              const st = saved[p.id];
-              const href = p.source_url ?? (p.doi ? `https://doi.org/${p.doi}` : null);
-              return (
-                <li key={p.id} className="flex flex-col gap-1 border-b border-[var(--line-soft)] pb-3 last:border-b-0 last:pb-0">
-                  <p className="text-[16px] font-medium text-[var(--ink)] [overflow-wrap:anywhere]">{p.title}</p>
-                  <p className="text-[14px] text-[var(--muted)]">{p.authors.slice(0, 3).join(", ")}{p.authors.length > 3 ? " et al." : ""} · {p.year}</p>
-                  <CredibilityBadge paper={p} />
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <button type="button" className="v2-btn-secondary" disabled={st === "saving" || st === "saved"} onClick={() => onSave(p)}>
-                      {st === "saving" ? t(C.saving) : st === "saved" ? t(C.saved) : t(C.savePaper)}
-                    </button>
-                    {href && <a href={href} target="_blank" rel="noreferrer" className="v2-link inline-flex min-h-[44px] items-center !text-[16px]">{t(C.openPaper)}</a>}
-                  </div>
-                  {st === "error" && <p role="alert" className="text-[16px] text-[var(--bad-fg)]">{t(C.saveFail)}</p>}
-                </li>
-              );
-            })}
-          </ul>
+          <div className="flex flex-col gap-2">
+            <p className="text-[16px] text-[var(--ink)]">
+              {m.papers.length} {t(S.litFound)}: {m.papers.slice(0, 3).map((p) => p.title).join("; ")}{m.papers.length > 3 ? "…" : ""}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {onOpenSources && (
+                <button
+                  type="button" onClick={onOpenSources} data-testid="lit-open-sources"
+                  className="v2-btn-secondary w-fit"
+                >{t(S.openInSources)}</button>
+              )}
+              {m.papers.slice(0, 1).map((p) => (
+                <button key={p.id} type="button" className="v2-btn-secondary w-fit" disabled={saved[p.id] === "saving" || saved[p.id] === "saved"} onClick={() => onSave(p)}>
+                  {saved[p.id] === "saving" ? t(C.saving) : saved[p.id] === "saved" ? t(C.saved) : t(C.savePaper)}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
       </div>
     );
