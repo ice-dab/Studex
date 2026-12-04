@@ -237,7 +237,7 @@ def _profile_of(db: OrmSession, user: User) -> ProfileRow:
 @app.get("/health")
 def health_root() -> dict:
     """Liveness untuk deploy/update.sh (tanpa auth, tanpa DB)."""
-    return {"status": "ok", "build": os.environ.get("BUILD_VERSION", "dev")}
+    return {"status": "ok"}
 
 
 @app.get("/api/health")
