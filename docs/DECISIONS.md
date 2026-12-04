@@ -94,3 +94,13 @@ RUN_ID=0f727129-fcb2-41b4-a869-5e01f3377585
 - Gerbang lokal: tsc 0, next lint 0 (2 warning lama), next build 0.
 RUN_ID=0eff2f53-24f9-4508-9a98-94b74622b86b
 - RUN_ID=9b2229d7-4508-4594-808b-ff060068c67d
+
+## 2026-12-04 — Gerbang tes cepat: pytest-xdist + marker slow (backend-engineer)
+- Tujuan: gerbang deploy `pytest -n auto -m "not slow"` < 2 menit di macOS; suite penuh tetap hijau sebelum milestone ditutup; tanpa menyentuh src/ dan tanpa mengubah logika aplikasi.
+- Deps: `pytest-xdist>=3.6` ditambah ke `[project.optional-dependencies].dev` backend/pyproject.toml (dev saja; requirements.txt runtime tidak diubah; EC2 tidak terpengaruh). Terpasang di .venv lokal.
+- Marker `slow` didaftarkan di `[tool.pytest.ini_options].markers`. Kandidat berdasar `--durations=0` (serial 6m59s): tes STT/media memakai stub (semua < 1.3s, TIDAK ditandai); lambat nyata hanya 2 tes RSS OOM di tests/test_w22_oom_fix.py (15.2s + 8.3s; membuat PDF 100/40 hal + ukur ru_maxrss proses terpisah) -> ditandai `pytest.mark.slow`. PDF besar lainnya (wave5/wave6) 30-85s per tes di serial, tapi hanya ~3s di bawah xdist karena paralel — ditandai akan mengecilkan jangkauan gerbang tanpa perlu; tidak ditandai.
+- Keamanan xdist: semua fixture memakai `tmp_path` per-tes (sqlite + workspace terpisah, conftest + w19 own fixture), tidak ada DB/tmp bersama. Diverifikasi 2x penuh: GATE `not slow` = 397 pass/1 skip, 28.9s lalu 56.8s (target <120s ✓, margin >2x). FULL = 399 pass/1 skip, 51.0s lalu 93.0s. Banding baseline serial 393+ pass (sebelum w22): kini 399 pass = baseline + 6 (5 tes w22 + delta lain di HEAD 41b388c). Angka identik antar 2 run; 0 fail di kedua mode (1 flake `test_w19_autopilot.py::test_pause_resume_stop` UNIQUE run_events(run_id,seq) muncul sekali di run pengukuran pertama serial-mau-xdist; serial 4x berikut + 4 run verifikasi = hijau; race pause-vs-worker-event sudah ada sebelum xdist, bukan caused oleh xdist; dicatat, tidak diubah — di luar scope).
+- Sensitivity: worktree /tmp/wt-sens @62d173c, `git checkout 6ff47d5 -- backend/app/pdfstudio.py` (revert fix OOM PDF) -> `pytest tests/test_w22_oom_fix.py` = 5 failed (2 RSS + 3 cap). Gerbang sensitif thd fix. Worktree dibersihkan.
+- Perintah: gerbang deploy = `python -m pytest -n auto -m "not slow"`; suite penuh (background, output ke file) = `python -m pytest -n auto`.
+- Commit file spesifik: backend/pyproject.toml, backend/tests/test_w22_oom_fix.py, docs/DECISIONS.md. `git add -A` tidak dipakai (file `backend/scripts/qa_latency_bench.py` untracked bukan milik task ini, tidak di-commit). Tidak push (OWL push).
+RUN_ID=3d43d648-fc61-4955-a47c-27bbe583185c

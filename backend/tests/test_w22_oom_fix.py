@@ -57,11 +57,13 @@ def _peak_delta_mb(tmp_path, pages: int, mode: str) -> int:
     return int(re.search(r"delta_MB=(\d+)", out).group(1))
 
 
+@pytest.mark.slow  # membuat PDF 100 hal + ukur RSS proses terpisah (~15s)
 def test_convert_images_rss_bounded(tmp_path):
     d = _peak_delta_mb(tmp_path, 100, "images")  # sebelum fix ~289MB, sesudah ~42MB
     assert d < 120, f"convert images peak RSS delta {d} MB — unbounded"
 
 
+@pytest.mark.slow  # PDF 40 hal + ukur RSS proses terpisah (~8s)
 def test_compress_standard_rss_bounded(tmp_path):
     d = _peak_delta_mb(tmp_path, 40, "compress")  # sebelum ~580MB, sesudah ~315MB
     assert d < 450, f"compress standard peak RSS delta {d} MB — unbounded"
