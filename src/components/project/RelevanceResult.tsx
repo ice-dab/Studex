@@ -6,6 +6,7 @@ import { useState } from "react";
 import { tr, type L, type Pair } from "./copy";
 import { S } from "./sourcesCopy";
 import { relevanceTierOf, type AskRelevanceResponse } from "@/lib/relevanceAdapter";
+import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 
 export function RelevanceResult({ r, lang }: { r: AskRelevanceResponse; lang: L }) {
   const t = (p: Pair) => tr(lang, p);
@@ -86,10 +87,8 @@ export function RelevanceAskButton({
         {state === "loading" ? t(S.askingRelevance) : t(S.askRelevance)}
       </button>
       {state === "loading" && (
-        <div role="status" aria-busy="true" className="flex flex-col gap-2">
-          <span className="v2-skeleton block h-4 w-[80%]" /><span className="v2-skeleton block h-4 w-[50%]" />
-          <span className="sr-only">{t(S.askingRelevance)}</span>
-        </div>
+        // M8b-4: skeleton -> ThinkingIndicator.
+        <ThinkingIndicator lang={lang} stage="stComposing" dotsLabel={t(S.askingRelevance)} />
       )}
       {state === "error" && (
         <p role="alert" className="v2-error px-3 py-2 text-[16px]">{t(S.relErr)}</p>

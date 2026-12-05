@@ -8,6 +8,9 @@ import { fmt, useLang } from "@/i18n";
 import { DeleteAction } from "@/components/m8/DeleteAction";
 import { M } from "@/components/m8/copy";
 import { useT } from "@/i18n/w12b";
+import { splitAnswer } from "@/lib/citationParse";
+import { ParsedCitations } from "@/components/project/Bubble";
+import { tr } from "@/components/project/copy";
 import {
   askProject,
   askWorkspace,
@@ -31,7 +34,7 @@ export function AskPanel({
   onAuthError: (e: unknown) => boolean;
   ariaTitleId: string;
 }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { t: x } = useT();
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
@@ -171,6 +174,11 @@ export function AskPanel({
 
       {result && (
         <div className="v2-card flex flex-col gap-3 p-4">
+          {/* M8b-4: buang fence json/Note bocor dari jawaban -> panel citation. */}
+          {(() => {
+            const parsed = splitAnswer(result.answer);
+            return (
+              <>
           <div className="flex flex-wrap items-center gap-2">
             <p className="inline-flex w-fit items-center rounded bg-[var(--ok-bg)] px-2 py-0.5 text-xs font-medium text-[var(--accent)]">
               {modeLabel} · {result.mode}
@@ -188,7 +196,9 @@ export function AskPanel({
               </span>
             )}
           </div>
-          <p className="whitespace-pre-line text-[16px] text-[var(--ink)]">{result.answer}</p>
+          <p className="whitespace-pre-line text-[16px] text-[var(--ink)]">{parsed.text}</p>
+          {/* M8b-4: citation hasil parse blok mentah (fence json/Note bocor). */}
+          <ParsedCitations cites={parsed.citations} lang={lang} t={(p) => tr(lang, p)} />
           {/* M2: mode general tanpa degraded = belum ada dokumen (label, bukan error) */}
           {result.mode === "general" && !result.degraded_reason && (
             <p className="v2-error px-4 py-3" role="status">
@@ -268,6 +278,9 @@ export function AskPanel({
               )}
             </div>
           )}
+              </>
+            );
+          })()}
         </div>
       )}
 
@@ -297,7 +310,7 @@ export function AskPanel({
           {openSession.results.map((r, i) => (
             <div key={i} className="flex flex-col gap-1 border-b border-[var(--line-soft)] pb-3 last:border-b-0 last:pb-0">
               <p className="text-[16px] font-medium text-[var(--ink)]">{r.question}</p>
-              <p className="whitespace-pre-line text-[16px] text-[var(--ink-2)]">{r.answer}</p>
+              <p className="whitespace-pre-line text-[16px] text-[var(--ink-2)]">{splitAnswer(r.answer).text}</p>
               {r.citations.length > 0 && (
                 <ul className="flex flex-col gap-1">
                   {r.citations.map((c, j) => (

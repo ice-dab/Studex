@@ -18,6 +18,7 @@ import {
 } from "@/lib/workspace";
 import { askDocument } from "./api";
 import { Bubble, MODE_HINT, MODE_LABEL, type Msg, type SaveState } from "./Bubble";
+import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 import { MODES, eligibleDocs, needsDoc, needsText, type Mode } from "./logic";
 import { useProject } from "./ProjectShell";
 import { C, tr, type Pair } from "./copy";
@@ -330,12 +331,13 @@ export function ChatPane({
             </div>
           )}
           {msgs.map((m) => <Bubble key={m.id} m={m} lang={lang} saved={saved} onSave={savePaper} onOpenSources={openSources} />)}
+          {/* M8b-4: skeleton -> ThinkingIndicator (label bertahap, a11y). */}
           {busy && (
-            <div role="status" aria-busy="true" className="flex max-w-[560px] flex-col gap-2 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] p-4">
-              <span className="v2-skeleton block h-4 w-[80%]" />
-              <span className="v2-skeleton block h-4 w-[60%]" />
-              <span className="sr-only">{t(C.sending)}</span>
-            </div>
+            <ThinkingIndicator
+              lang={lang}
+              stage={mode === "literature" ? "stSearchSources" : mode === "assistant" ? "stSearching" : undefined}
+              dotsLabel={t(C.sending)}
+            />
           )}
           <div ref={endRef} />
         </div>

@@ -7,6 +7,7 @@
 // on-demand, Citation APA/MLA/IEEE/BibTeX, PRISMA).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PrismaFlow } from "@/components/PrismaFlow";
+import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 import { V2Icon } from "@/components/dashboard-v2/icons";
 import { ApiError } from "@/lib/api";
 import { useProject } from "./ProjectShell";
@@ -187,12 +188,8 @@ function SourcesTab({ sources, onSummarize, onAskRelevance, topic }: {
     );
   }
   if (papers === null) {
-    return (
-      <div role="status" aria-busy="true" className="flex flex-col gap-2">
-        <span className="v2-skeleton block h-24 w-full" /><span className="v2-skeleton block h-24 w-full" />
-        <span className="sr-only">{t(S.sourcesLoading)}</span>
-      </div>
-    );
+    // M8b-4: skeleton -> ThinkingIndicator.
+    return <ThinkingIndicator lang={lang} stage="stSearchSources" dotsLabel={t(S.sourcesLoading)} />;
   }
 
   return (
@@ -320,10 +317,8 @@ function SourceCard({ p, onSummarize, onAskRelevance, topic }: {
       />
 
       {sumState === "loading" && (
-        <div role="status" aria-busy="true" className="flex flex-col gap-2">
-          <span className="v2-skeleton block h-4 w-[80%]" /><span className="v2-skeleton block h-4 w-[60%]" />
-          <span className="sr-only">{t(S.summarizing)}</span>
-        </div>
+        // M8b-4: skeleton -> ThinkingIndicator.
+        <ThinkingIndicator lang={lang} stage="stSummarizing" dotsLabel={t(S.summarizing)} />
       )}
       {sumState === "error" && (
         <div role="alert" className="v2-error flex flex-col gap-2 px-3 py-2 text-[16px]">
