@@ -30,6 +30,7 @@ const csp = [
 ].join("; ");
 
 const securityHeaders = [
+  { key: "Strict-Transport-Security", value: "max-age=31536000" }, // QA-003: tanpa includeSubDomains — www & api host lain di zona sama
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

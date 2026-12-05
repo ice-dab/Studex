@@ -131,7 +131,7 @@ app.add_middleware(
 # rejections and 404s get them too. Pure ASGI (no BaseHTTPMiddleware) keeps
 # FileResponse streaming intact.
 _SECURITY_HEADERS = [
-    (b"strict-transport-security", b"max-age=63072000; includeSubDomains"),
+    (b"strict-transport-security", b"max-age=31536000"),  # QA-003: turunkan dari 63072000+includeSubDomains (2y, situdex.space punya host lain di zona) ke nilai kontrak 1y tanpa subdomain
     (b"x-content-type-options", b"nosniff"),
     (b"x-frame-options", b"DENY"),
     (b"referrer-policy", b"no-referrer"),
