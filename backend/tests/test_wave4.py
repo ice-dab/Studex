@@ -519,8 +519,14 @@ def _make_topic_with_journals(client, h, monkeypatch, included=2):
     async def fake_oa(query, limit, language=None):
         return []
 
+    async def fake_cr(query, limit):
+        # RUN_ID f589d790: crossref select fix membuat fetcher ini benar-benar
+        # jalan (dulu 400 diam-diam) — mock supaya test tetap offline.
+        return []
+
     monkeypatch.setattr(src, "_fetch_semantic_scholar", fake_ss)
     monkeypatch.setattr(src, "_fetch_openalex", fake_oa)
+    monkeypatch.setattr(src, "_fetch_crossref", fake_cr)
     monkeypatch.setattr(src, "_get_cache", lambda key: None)
 
     r = client.post("/api/research/start", json={"purpose": "literature_review"}, headers=h)

@@ -246,7 +246,11 @@ async def _fetch_crossref(query: str, limit: int) -> list[Paper]:
     params = {
         "query.bibliographic": query,
         "rows": min(limit, 100),
-        "select": "DOI,title,author,issued,container-title,publisher,is-referenced-by-count,type,abstract,update-to,language",
+        # ponytail: 'language' tidak valid lagi di select Crossref (API kini
+        # 400 "select-not-available") — kolom Paper.language jadi None dari
+        # sumber ini; upgrade: pakai field 'language' non-select bila API
+        # menyediakannya kembali.
+        "select": "DOI,title,author,issued,container-title,publisher,is-referenced-by-count,type,abstract,update-to",
     }
     async with httpx.AsyncClient(timeout=FETCH_TIMEOUT) as client:
         r = await client.get(CROSSREF_URL, params=params)

@@ -103,8 +103,14 @@ def mock_sources(monkeypatch, ss=None, oa=None, ss_error=False):
             for p in papers
         ]
 
+    async def fake_cr(query, limit):
+        # RUN_ID f589d790: crossref select fix membuat fetcher ini benar-benar
+        # jalan (dulu 400 diam-diam) — mock supaya test tetap offline.
+        return []
+
     monkeypatch.setattr(src, "_fetch_semantic_scholar", fake_ss)
     monkeypatch.setattr(src, "_fetch_openalex", fake_oa)
+    monkeypatch.setattr(src, "_fetch_crossref", fake_cr)
     # force cache off
     monkeypatch.setattr(src, "_get_cache", lambda key: None)
 
