@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ApiError, mergePdfs, splitPdf, compressPdf, convertPdf } from "@/lib/api";
 import type { WorkspaceFile } from "@/lib/api";
+import { clearSession } from "@/lib/auth";
 
 export interface ToolResult {
   label: string;
@@ -38,7 +39,7 @@ export function ToolkitBar({ selectedIds, onSelectionChange, pdfFiles, onResult 
     } catch (e) {
       setError(e instanceof Error ? e.message : `${label} failed`);
       if (e instanceof ApiError && e.status === 401) {
-        window.localStorage.removeItem("studex-token");
+        clearSession();
         window.location.href = "/login";
       }
     } finally {

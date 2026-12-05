@@ -288,6 +288,7 @@ function TranscriberPageInner() {
           <input
             id="media-file-input"
             type="file"
+            aria-label={x("tr.drop")}
             accept={acceptAttr(mediaExts.length ? mediaExts : latestFiletypes().audio.concat(latestFiletypes().video))}
             className="sr-only"
             tabIndex={-1}

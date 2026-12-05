@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ApiError, chatPdf, translatePdf } from "@/lib/api";
 import type { ChatPdfResponse, Citation } from "@/lib/api";
+import { clearSession } from "@/lib/auth";
 
 interface Props {
   fileId: string | null;
@@ -30,7 +31,7 @@ export function AiPanel({ fileId, onGoToPage }: Props) {
 
   const handleErr = (e: unknown) => {
     if (e instanceof ApiError && e.status === 401) {
-      window.localStorage.removeItem("studex-token");
+      clearSession();
       window.location.href = "/login";
       return true;
     }

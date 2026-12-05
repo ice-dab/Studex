@@ -174,6 +174,7 @@ export default function ResearchAssistantPage() {
             ref={inputRef}
             id="research-file-input"
             type="file"
+            aria-label={x("ra.drop")}
             accept={acceptAttr(askExts.length ? askExts : ACCEPTED_EXTS)}
             className="sr-only"
             tabIndex={-1}

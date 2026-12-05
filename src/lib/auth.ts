@@ -22,10 +22,14 @@ export function useAuth(): AuthState {
 
 export function saveSession(token: string) {
   window.localStorage.setItem("studex-token", token);
+  // QA-005 FE: cookie mirror (hanya flag "ada sesi", tanpa token) supaya
+  // middleware Edge bisa 307 rute protected -> /login sebelum render.
+  document.cookie = "studex-session=1; path=/; max-age=2592000; samesite=lax";
 }
 
 export function clearSession() {
   window.localStorage.removeItem("studex-token");
+  document.cookie = "studex-session=; path=/; max-age=0; samesite=lax";
 }
 
 export function isAuthError(e: unknown): boolean {

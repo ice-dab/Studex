@@ -215,6 +215,7 @@ export default function PdfConverterPage() {
             ref={inputRef}
             id="pdf-convert-file-input"
             type="file"
+            aria-label={x("pdf.drop")}
             accept={acceptAttr(converterExts.length ? converterExts : ACCEPTED_EXTS)}
             className="sr-only"
             tabIndex={-1}

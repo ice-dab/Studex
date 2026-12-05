@@ -1,0 +1,55 @@
+[
+ {
+  "page": "/dashboard",
+  "unnamed": []
+ },
+ {
+  "page": "/workspace",
+  "unnamed": []
+ },
+ {
+  "page": "/search",
+  "unnamed": []
+ },
+ {
+  "page": "/library",
+  "unnamed": []
+ },
+ {
+  "page": "/library/synthesis",
+  "unnamed": []
+ },
+ {
+  "page": "/history",
+  "unnamed": []
+ },
+ {
+  "page": "/settings",
+  "unnamed": []
+ },
+ {
+  "page": "/rubric",
+  "unnamed": []
+ },
+ {
+  "page": "/transcriber",
+  "unnamed": []
+ },
+ {
+  "page": "/tools/pdf",
+  "unnamed": []
+ },
+ {
+  "page": "/tools/research",
+  "unnamed": []
+ },
+ {
+  "page": "/research/new",
+  "unnamed": []
+ },
+ {
+  "page": "/research/advisor",
+  "unnamed": []
+ }
+]
+PAGES_WITH_UNNAMED: 0

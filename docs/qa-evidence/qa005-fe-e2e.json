@@ -1,0 +1,19 @@
+{
+ "no_cookie_dashboard": [
+  307,
+  "/login"
+ ],
+ "auth_requests": [
+  "http://127.0.0.1:8099/api/auth/signup",
+  "201 http://127.0.0.1:8099/api/auth/signup"
+ ],
+ "form_errors": null,
+ "after_signup_url": "/onboarding",
+ "cookie_set": true,
+ "localStorage_token": true,
+ "dashboard_with_session": "/dashboard",
+ "after_logout": [
+  "/login",
+  null
+ ]
+}

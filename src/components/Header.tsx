@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useLang } from "@/i18n";
 import { isAppPath } from "@/components/v2/AppChrome";
+import { clearSession } from "@/lib/auth";
 
 export function Header() {
   const { t } = useLang();
@@ -43,7 +44,7 @@ export function Header() {
         ) : (
           <button
             onClick={() => {
-              window.localStorage.removeItem("studex-token");
+              clearSession();
               window.location.href = "/";
             }}
             className="min-h-[44px] px-2 py-2 leading-[28px] hover:underline"

@@ -88,7 +88,7 @@ export function TargetDialog({
                       key={r.ext} data-blocked={blocked || undefined}
                       className={`flex min-h-[56px] items-start gap-3 rounded-[var(--radius-sm)] border px-3 py-2.5 ${blocked ? "cursor-not-allowed border-[var(--line-soft)] bg-[var(--bg)] opacity-70" : on ? "cursor-pointer border-[var(--accent)] bg-[var(--ok-bg)]" : "cursor-pointer border-[var(--line)] hover:border-[var(--ink)]"} focus-within:outline focus-within:outline-2 focus-within:outline-[var(--accent)]`}
                     >
-                      <input type="radio" name={`${id}-target`} value={r.ext} checked={on} disabled={blocked} onChange={() => setSel(r.ext)} className="mt-1.5 h-4 w-4 shrink-0 accent-[var(--accent)]" />
+                      <input type="radio" name={`${id}-target`} value={r.ext} checked={on} disabled={blocked} onChange={() => setSel(r.ext)} aria-label={r.label} className="mt-1.5 h-4 w-4 shrink-0 accent-[var(--accent)]" />
                       <span className="min-w-0 flex-1">
                         <span className="block text-[16px] font-medium text-[var(--ink)]">{r.label} <span className="font-mono text-[14px] font-normal text-[var(--muted)]">.{r.ext === "images" ? "png" : r.ext}</span></span>
                         <span className="block text-[16px] text-[var(--ink-2)]">{lang === "en" ? r.en : r.ms}</span>
