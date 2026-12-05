@@ -126,7 +126,7 @@ async def _fetch_semantic_scholar(query: str, limit: int) -> list[Paper]:
     params = {
         "query": query,
         "limit": min(limit, 100),
-        "fields": "title,authors,year,citationCount,isRetracted,externalIds,venue,url,publicationVenue,publicationTypes,abstract,openAccessPdf",
+        "fields": "title,authors,year,citationCount,externalIds,venue,url,publicationVenue,publicationTypes,abstract,openAccessPdf",
     }
     async with httpx.AsyncClient(timeout=FETCH_TIMEOUT) as client:
         r = await client.get(SEMANTIC_SCHOLAR_URL, params=params, headers=_ss_headers())
@@ -147,7 +147,7 @@ async def _fetch_semantic_scholar(query: str, limit: int) -> list[Paper]:
             authors=_clean_authors([a.get("name") or "" for a in (it.get("authors") or [])]),
             year=it.get("year"),
             citation_count=it.get("citationCount") or 0,
-            is_retracted=bool(it.get("isRetracted")),
+            is_retracted=False,  # ponytail: S2 API tidak dukung field isRetracted (400); retraction flag via Crossref update_to
             doi=doi,
             source_url=(f"https://doi.org/{doi}" if doi else (it.get("url") or None)),
             journal=_clean_text(venue) or None,
