@@ -1,3 +1,7 @@
+# [archived] aiaudit-goal.md — Studex Wave 2 goal brief
+
+Diarsipkan dari root repo 2026-12-06 (RUN_ID=dc-20261206-owl). Brief delegasi wave 2; gate reports ada di .lead/wave2-20261201/.
+
 # GOAL — ai-code-auditor — AI Code Audit Gate, Studex Wave 2
 
 Review code (NOT build): local repos.
