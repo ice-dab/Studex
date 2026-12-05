@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLang } from "@/i18n";
-import { ApiError, postLogin, postSignup } from "@/lib/api";
+import { API_BASE, ApiError, postLogin, postSignup } from "@/lib/api";
 import { saveSession } from "@/lib/auth";
 
 const USE_NEON_AUTH = process.env.NEXT_PUBLIC_AUTH_PROVIDER === "neon";
@@ -21,6 +21,26 @@ function strengthScore(pw: string): number {
   return s;
 }
 const STRENGTH_KEYS = ["auth.strengthWeak", "auth.strengthFair", "auth.strengthGood", "auth.strengthStrong"];
+
+// D2: ambil JWT Neon dari authClient lalu validasi ke backend dual-mode
+// (resolve_token di deps.py/main.py current_user — semua endpoint /api/*).
+// 200/404 = token diterima (user ada / belum ada profil); 401 = ditolak.
+// Sukses -> saveSession(bearer) sehingga middleware QA-005 + authHeaders()
+// melihat sesi. Gagal -> lempar supaya caller tampilkan error, jangan push.
+export async function establishBackendSession(): Promise<void> {
+  const { authClient } = await import("@/lib/auth/client");
+  const { data } = await authClient.token();
+  const jwt = data?.token;
+  if (!jwt) throw new Error("neon auth: no JWT after sign-in");
+  const res = await fetch(`${API_BASE}/api/profile`, {
+    headers: { Authorization: `Bearer ${jwt}` },
+  });
+  // 404 = user valid tapi belum ada baris profil -> tetap sesi valid.
+  if (res.status !== 200 && res.status !== 404) {
+    throw new ApiError(res.status, `neon token exchange failed (${res.status})`);
+  }
+  saveSession(jwt);
+}
 
 function IconEye({ off = false }: { off?: boolean }) {
   return (
@@ -59,6 +79,21 @@ export function AuthPanel({ mode, locked, onSwitch }: AuthPanelProps) {
   const [termsError, setTermsError] = useState<string | null>(null);
   const [socialBusy, setSocialBusy] = useState<SocialProvider | null>(null);
 
+  // D2: callback social (Google/Microsoft) — middleware QA-005 307 ke /login
+  // setelah redirect provider karena cookie mirror belum ada. Saat AuthPanel
+  // mount dengan sesi Neon valid di cookie SDK: establish backend session
+  // (JWT -> dual-mode resolve) lalu push /dashboard. Sekali per mount.
+  const socialCallbackDone = useRef(false);
+  useEffect(() => {
+    if (!USE_NEON_AUTH || socialCallbackDone.current) return;
+    socialCallbackDone.current = true;
+    if (localStorage.getItem("studex-token")) return; // legacy/neon session sudah ada
+    establishBackendSession()
+      .then(() => router.push("/dashboard"))
+      .catch(() => { /* tidak ada sesi Neon valid -> form login normal */ });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const switchMode = (next: AuthMode) => {
     if (busy || locked) return;
     onSwitch(next); // shell pushes URL + runs the timeline; focus is set after it ends
@@ -93,6 +128,11 @@ export function AuthPanel({ mode, locked, onSwitch }: AuthPanelProps) {
           return;
         }
         void data;
+        // D2 (design-review 2026-12-05): amankan sesi FE. Ambil JWT Neon lalu
+        // exchange ke backend dual-mode (resolve_token, 2b3581d): call ringan
+        // GET /api/profile dengan JWT — 200 = dual-mode menerima token ->
+        // saveSession(bearer). Tanpa ini: /dashboard -> 307 balik /login (loop).
+        await establishBackendSession();
         router.push(mode === "sign-up" ? "/onboarding" : "/dashboard");
         return;
       }

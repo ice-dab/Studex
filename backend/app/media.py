@@ -90,7 +90,8 @@ def transcribe_audio(path: str) -> list[dict]:
                     model = WhisperModel(os.environ.get("STT_MODEL", "small"),
                                          device=os.environ.get("STT_DEVICE", "cpu"),
                                          compute_type="int8")
-                    segments, _info = model.transcribe(path, vad_filter=True)                    return _segs({"segments": [
+                    segments, _info = model.transcribe(path, vad_filter=True)
+                    return _segs({"segments": [
                         {"start": s.start, "end": s.end, "text": s.text} for s in segments]})
                 except (ImportError, RuntimeError, OSError):
                     import whisper

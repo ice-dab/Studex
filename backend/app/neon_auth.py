@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import threading
 import time
@@ -26,6 +27,34 @@ _LEEWAY_SECONDS = 60.0
 _lock = threading.Lock()
 _jwks_cache: dict | None = None
 _jwks_fetched_at: float = 0.0
+
+# D1 (design-review 2026-12-05): revoke server-side untuk token JWT Neon.
+# Logout POST /api/auth/logout memanggil revoke_neon_token; resolve_token
+# menolak token yang ada di denylist. In-memory (tanpa ubah schema DB —
+# batasan sengaja): cukup untuk proses single-instance; saat multi-instance
+# atau persisten lintas restart, pindahkan ke tabel/Redis.
+# ponytail: ceiling = shared revocation store.
+_revoked_lock = threading.Lock()
+_revoked: dict[str, float] = {}  # sha256(token) -> revoke-time (monotonic)
+
+
+def _revocation_key(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def revoke_neon_token(token: str) -> None:
+    """Catat token JWT Neon sebagai dicabut (dipanggil endpoint logout)."""
+    with _revoked_lock:
+        _revoked[_revocation_key(token)] = time.monotonic()
+
+
+def _is_revoked(token: str) -> bool:
+    with _revoked_lock:
+        # prune entri lebih tua dari TTL JWT Neon (1 h) supaya map bounded.
+        now = time.monotonic()
+        for k in [k for k, t in _revoked.items() if now - t > 3600.0]:
+            del _revoked[k]
+        return _revocation_key(token) in _revoked
 
 
 def _jwks_url() -> str:
@@ -99,6 +128,8 @@ def verify_neon_token(token: str) -> dict:
             token,
             key.key,
             algorithms=["EdDSA"],
+            # Neon Auth menaruh aud == iss (issuer origin); verifikasi keduanya.
+            audience=issuer,
             issuer=issuer,
             leeway=_LEEWAY_SECONDS,
             options={"require": ["exp", "iss", "sub", "iat"]},
@@ -134,6 +165,8 @@ def is_jwt_shape(token: str) -> bool:
 def resolve_token(db: OrmSession, token: str) -> User:
     """Dual-mode entry point. NeonAuthError -> 401 (biar pemanggil map)."""
     if is_jwt_shape(token):
+        if _is_revoked(token):  # D1: token Neon yang sudah di-logout
+            raise NeonAuthError("Token revoked")
         claims = verify_neon_token(token)  # raise NeonAuthError -> 401
         return _upsert_neon_user(db, claims)
     return user_for_token(db, token)  # legacy: None -> 401

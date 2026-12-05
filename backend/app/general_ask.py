@@ -12,7 +12,8 @@ Contract: mode="general", grounded=false, degraded_reason in
 from __future__ import annotations
 
 import asyncio
-import loggingimport os
+import logging
+import os
 from typing import Any
 
 from . import research
