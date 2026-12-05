@@ -7,13 +7,12 @@ workspace file (source=generated) plus a PdfToolJob audit row.
 from __future__ import annotations
 
 import html
-import ipaddress
+import logging
 import os
 import re
-import socket
 from datetime import datetime, timedelta, timezone
 from typing import Any
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin
 
 import fitz
 import httpx
@@ -67,33 +66,35 @@ def _render_page_shrink(doc: "fitz.Document") -> None:
 
 
 def _check_public_https(url: str) -> str:
-    """SA-04: allow only https to hosts whose every resolved IP is public. Returns host."""
-    u = urlparse(url)
-    host = (u.hostname or "").lower()
-    if u.scheme != "https" or not host or u.username or u.password:
-        raise HTTPException(status_code=400, detail="Paper URL must be a public https URL")
+    """SA-04 + M8b-3 F3: https, semua IP publik, port 443. Returns host."""
+    from .ssrf_pin import check_public_https
+
     try:
-        infos = socket.getaddrinfo(host, u.port or 443, proto=socket.IPPROTO_TCP)
-    except (socket.gaierror, UnicodeError):
-        raise HTTPException(status_code=400, detail="Paper URL host does not resolve")
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0].split("%")[0])
-        ip = getattr(ip, "ipv4_mapped", None) or ip
-        if not ip.is_global or ip.is_multicast:  # private/loopback/link-local(169.254 metadata)/reserved
-            raise HTTPException(status_code=400, detail="Paper URL host is not allowed")
-    return host
+        return check_public_https(url)
+    except ValueError as e:
+        msg = str(e)
+        if "resolve" in msg:
+            raise HTTPException(status_code=400, detail="Paper URL host does not resolve") from None
+        if "port" in msg:
+            raise HTTPException(status_code=400, detail="Paper URL port must be 443") from None
+        raise HTTPException(status_code=400, detail="Paper URL must be a public https URL") from None
 
 
 def _fetch_paper_pdf(url: str) -> bytes:
     """Fetch with SSRF guard: https+public IP, same-host redirects only, size cap, timeout.
 
-    ponytail: DNS is re-resolved by httpx after our check (rebinding TOCTOU window);
-    upgrade to an IP-pinned transport or egress proxy if this endpoint becomes a target.
+    M8b-3 F1: DNS rebinding TOCTOU ditutup — IP hasil resolve guard DIPIN
+    di URL request (Host header + SNI asli via request_kwargs), httpx tidak
+    resolve ulang hostname.
     """
+    from .ssrf_pin import pin_url, request_kwargs, resolve_pinned_ip
+
     host = _check_public_https(url)
     with httpx.Client(timeout=PAPER_TIMEOUT, follow_redirects=False) as client:
         for _ in range(MAX_REDIRECTS + 1):
-            with client.stream("GET", url) as r:
+            ip = resolve_pinned_ip(url)
+            with client.stream("GET", pin_url(url, ip),
+                               **request_kwargs(host)) as r:
                 if r.is_redirect:
                     nxt = urljoin(url, r.headers.get("location", ""))
                     if _check_public_https(nxt) != host:
@@ -127,6 +128,9 @@ def _save(user: User, data: bytes, ext: str, name: str, kind: str | None = None,
                              source="generated", paper_id=paper_id, db=db)
     finally:
         db.close()
+
+
+log = logging.getLogger("studex.pdfstudio")
 
 
 def _job(user: User, operation: str, input_ids: list[str], output_id: str | None,
@@ -227,12 +231,14 @@ def save_paper(req: SavePaperRequest, user: User = Depends(current_user)) -> Sav
             raise HTTPException(status_code=404, detail="Paper not found")
         url = paper.source_url or ""
         if url.lower().endswith(".pdf") or "://arxiv.org/pdf/" in url:
+            data = None
             try:
                 data = _fetch_paper_pdf(url)
-            except HTTPException:
-                raise
-            except Exception:
-                data = None
+            except (httpx.HTTPError, ValueError) as e:
+                # QA-001: catch HTTP/network/content error only, log the real
+                # reason; a TypeError (kwargs/contract bug) must propagate.
+                log.warning("save-paper PDF fetch gagal paper_id=%s url=%r: %s: %s",
+                            req.paper_id, url[:120], type(e).__name__, e)
             if data:
                 row = ws.save_bytes(user.id, data, "pdf", name=f"{paper.title[:80]}.pdf",
                                     source="search_saved", paper_id=paper.id, db=db)

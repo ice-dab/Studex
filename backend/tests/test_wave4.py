@@ -636,8 +636,10 @@ def test_save_paper_pdf_direct(client, monkeypatch):
         def __exit__(self, *a):
             return False
 
-        def stream(self, method, url):
-            assert url == paper["source_url"]
+        def stream(self, method, url, **kw):
+            # M8b-3 S1 fix (RUN_ID 0d48c6a2): produksi kirim headers/ekstensi
+            # (Host + SNI pin F1) dan URL host = IP pin, bukan hostname.
+            assert url == f"https://93.184.216.34/{paper['source_url'].rsplit('/', 1)[1]}"
             return FakeResp()
 
     monkeypatch.setattr(pdf_mod.httpx, "Client", FakeClient)
@@ -680,6 +682,40 @@ def test_save_paper_unknown_404(client):
     h = signup(client)
     r = client.post("/api/files/save-paper", json={"paper_id": "zzz"}, headers=h)
     assert r.status_code == 404
+
+
+def test_save_paper_qa001_unexpected_error_not_swallowed(client, monkeypatch, caplog):
+    """QA-001 (RUN_ID b581e5da): bug kontrak (mis. TypeError dari kwargs)
+    HARUS 500, bukan stub .txt senyap. Catch hanya httpx.HTTPError/ValueError.
+    """
+    h = signup(client)
+    tid, journals = _make_topic_with_journals(client, h, monkeypatch, included=2)
+    paper = [j for j in journals if j["prisma_stage"] == "included"][0]
+
+    import logging
+
+    import app.pdfstudio as pdf_mod
+
+    def boom(url):
+        raise TypeError("request_kwargs() got an unexpected keyword argument")
+
+    monkeypatch.setattr(pdf_mod, "_fetch_paper_pdf", boom)
+    # TestClient me-raise exception tak tertangani; di prod = 500. Yang diuji
+    # di sini: TypeError TIDAK ditelan (tidak jadi stub .txt senyap).
+    with pytest.raises(TypeError):
+        client.post("/api/files/save-paper", json={"paper_id": paper["id"]}, headers=h)
+    assert not any("save-paper PDF fetch" in m for m in caplog.messages)
+
+    # path happy: error HTTP/ValueError -> tetap stub best-effort + log alasan
+    def net_err(url):
+        raise pdf_mod.httpx.ConnectError("boom")
+
+    monkeypatch.setattr(pdf_mod, "_fetch_paper_pdf", net_err)
+    with caplog.at_level(logging.WARNING, logger="studex.pdfstudio"):
+        r2 = client.post("/api/files/save-paper", json={"paper_id": paper["id"]}, headers=h)
+    assert r2.status_code == 201, r2.text
+    assert r2.json()["kind"] == "txt"
+    assert any("ConnectError" in m for m in caplog.messages), caplog.messages
 
 
 # ---- unauth ----

@@ -308,10 +308,15 @@ def ask_relevance(req: AskRelevanceRequest,
     """Poin 21: tanya relevansi satu referensi vs topik SEBELUM masuk
     workspace. Deterministik (reranker + alasan konsep), tanpa LLM.
 
+    M8b-3 F4: rate limit per-user (jalur ber-egress bila translate aktif).
+
     Kontrak: {relevant, relevance_score, reasons[], covered_concepts[],
     missing[], recommendation: 'include'|'skip', language, translated}.
     """
     from .relevance import score_relevance
+    from .rate_limit import ask_rate_check
+
+    ask_rate_check(user.id)  # M8b-3 F4
 
     title, abstract = req.paper.title, req.paper.abstract or ""
     lang = (req.paper.language or

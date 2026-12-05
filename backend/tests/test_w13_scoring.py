@@ -171,12 +171,17 @@ def test_normalize_weights_validation():
 
 # 15. Score range + component weights present
 def test_score_structure():
+    # RUN_ID b581e5da: import in-function — test lain (route audit) me-reload
+    # app.*; kelas pydantic dari import modul-level = identitas lama, objek
+    # baru isinstance False walau struktur identik.
+    from app.scoring import ScoreBreakdownComponent as _SBC
+
     r = score_paper_v2(paper())
     assert 0 <= r.score <= 100
     names = {c.name for c in r.breakdown}
     assert names == set(DEFAULT_WEIGHTS)
     for c in r.breakdown:
-        assert isinstance(c, ScoreBreakdownComponent)
+        assert isinstance(c, _SBC)
         assert 0 <= c.points <= 100
         assert c.reasons  # every component explains itself
     # weights sum to 100

@@ -40,6 +40,7 @@ from .db import (
 from .deps import current_user
 from .general_ask import ask_general
 from .ingest import find_urls, ingest_url  # M8b B8
+from .rate_limit import ask_rate_check  # M8b-3 F4
 from .research_assistant import ask_question, doc_chunks
 from .sources import guided_fetch  # M2: helper search — hanya dipanggil, tidak diubah
 from .workspace import owned_file, save_file_handle, validate_ext
@@ -1066,7 +1067,8 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
         if urls:
             for u in urls:
                 try:
-                    ingest_notes.append(asyncio.run(ingest_url(u)))
+                    ingest_notes.append(asyncio.run(
+                        ingest_url(u, user_id=user.id)))  # F2: cache per-user
                 except Exception:  # noqa: BLE001 — ingest gagal -> catat jujur
                     ingest_notes.append({"ok": False, "url": u,
                                          "error": "ingest gagal"})
@@ -1102,6 +1104,7 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
 
 @router.post("/workspaces/{wid}/ask")
 def ask_workspace(wid: str, req: AskScopedRequest, user: User = Depends(current_user)) -> dict:
+    ask_rate_check(user.id)  # M8b-3 F4: rute ber-egress (ingest URL + LLM)
     db = _db()
     try:
         _owned_workspace(db, user, wid)
@@ -1112,6 +1115,7 @@ def ask_workspace(wid: str, req: AskScopedRequest, user: User = Depends(current_
 
 @router.post("/workspaces/{wid}/projects/{pid}/ask")
 def ask_project(wid: str, pid: str, req: AskScopedRequest, user: User = Depends(current_user)) -> dict:
+    ask_rate_check(user.id)  # M8b-3 F4
     db = _db()
     try:
         _owned_project(db, user, wid, pid)

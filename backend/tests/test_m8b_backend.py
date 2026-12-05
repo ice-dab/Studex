@@ -391,7 +391,9 @@ def test_b8_chat_uses_ingested_url(client, monkeypatch):
     import app.projects as projects_mod
     from app import ingest
 
-    async def fake_ingest(url, target_lang="en"):
+    async def fake_ingest(url, target_lang="en", user_id=None):
+        # M8b-3 S1 fix (RUN_ID 0d48c6a2): produksi kini kirim user_id (F2 cache
+        # per-user) — fake ikut kontrak baru; asser isi jawaban tidak berubah.
         ex = ingest.extract_main_text(FAKE_PAGE)
         return {"ok": True, "url": url, "title": ex["title"], "text": ex["text"],
                 "summary": ingest.extractive_summary(ex["text"]),

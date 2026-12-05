@@ -1,10 +1,13 @@
-# RUN_ID=473942a4-1576-460d-9f7e-a040601354e1
+# RUN_ID=cd8a80a2-59d0-4158-ac4c-415a12a4849b
 """M8b B8: ingest URL server-side untuk chat.
 
 fetch URL (SSRF-guard https+public, pola pdfstudio) -> extract teks
 (readability sederhana: <article>/<main>/<p> terpanjang; fallback meta
 description) -> deteksi bahasa -> terjemah bila perlu -> ringkasan
 (ekstraktif deterministik; LLM hanya bila aktif). Cache per URL (TTL).
+
+M8b-3 AppSec: F1 pin IP hasil resolve di transport (anti DNS-rebinding
+TOCTOU), F2 cache per (user, url) + evict + cap, F3 port wajib 443.
 
 Jawaban jujur bila ekstraksi gagal — bukan 'belum ada dokumen' generik.
 ponytail: html.parser stdlib (tanpa dependensi baru); readability
@@ -13,24 +16,41 @@ penuh (readability-lxml) bila halaman nyata prod terbukti buruk.
 from __future__ import annotations
 
 import asyncio
-import ipaddress
 import re
-import socket
 import time
 from html.parser import HTMLParser
 from typing import Any
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin
 
 import httpx
 
 from .langdetect import detect_language, translate_text
+from .ssrf_pin import check_public_https, pin_url, request_kwargs, resolve_pinned_ip
 
 INGEST_TIMEOUT = httpx.Timeout(15.0, connect=5.0)
 MAX_PAGE_BYTES = 2 * 1024 * 1024
 MAX_REDIRECTS = 3
 CACHE_TTL_SECONDS = float(
     __import__("os").environ.get("M8B_INGEST_CACHE_TTL_S", "3600"))
-_cache: dict[str, tuple[float, dict[str, Any]]] = {}
+CACHE_MAX_ENTRIES = 256  # F2: cap ukuran cache
+_cache: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
+
+
+def _cache_get(key: tuple[str, str]) -> dict[str, Any] | None:
+    """F2: ambil + evict entri kedaluwarsa (tak pernah dihapus = leak)."""
+    now = time.monotonic()
+    for k in [k for k, (exp, _) in _cache.items() if exp <= now]:
+        del _cache[k]
+    hit = _cache.get(key)
+    return hit[1] if hit else None
+
+
+def _cache_put(key: tuple[str, str], out: dict[str, Any]) -> None:
+    """F2: simpan; cap entri (FIFO evict bila > CACHE_MAX_ENTRIES)."""
+    if len(_cache) >= CACHE_MAX_ENTRIES:
+        for k in list(_cache)[:len(_cache) - CACHE_MAX_ENTRIES + 1]:
+            del _cache[k]
+    _cache[key] = (time.monotonic() + CACHE_TTL_SECONDS, out)
 
 _NOISY = re.compile(r"bibtex|cite|citation|export|nav|menu|breadcrumb", re.I)
 # Label UI portal riset Pure (FI/EN) — dibuang SETELAH fallback body (RUN_ID=859b64a3)
@@ -246,29 +266,21 @@ def core_text(ex: dict[str, Any], limit: int = 1200) -> str:
 
 
 def _check_public_https(url: str) -> str:
-    """SA-04 pattern: https ke host dengan semua IP publik."""
-    u = urlparse(url)
-    host = (u.hostname or "").lower()
-    if u.scheme != "https" or not host or u.username or u.password:
-        raise ValueError("URL harus https publik")
-    try:
-        infos = socket.getaddrinfo(host, u.port or 443, proto=socket.IPPROTO_TCP)
-    except (socket.gaierror, UnicodeError) as e:
-        raise ValueError("host tidak resolve") from e
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0].split("%")[0])
-        ip = getattr(ip, "ipv4_mapped", None) or ip
-        if not ip.is_global or ip.is_multicast:
-            raise ValueError("host tidak diizinkan")
-    return host
+    """SA-04 pattern: https ke host dengan semua IP publik (F3: port 443)."""
+    return check_public_https(url)
 
 
 async def _fetch_html(url: str) -> str:
-    """Fetch dengan SSRF guard + cap ukuran. Raise ValueError/HTTPError."""
+    """Fetch dengan SSRF guard + cap ukuran. Raise ValueError/HTTPError.
+
+    F1: host diverifikasi sekali, lalu IP hasil resolve DIPIN — request
+    dikirim ke IP (Host/SNI asli), httpx tidak resolve ulang hostname.
+    """
     host = _check_public_https(url)
     async with httpx.AsyncClient(timeout=INGEST_TIMEOUT, follow_redirects=False) as client:
         for _ in range(MAX_REDIRECTS + 1):
-            r = await client.get(url)
+            ip = resolve_pinned_ip(url)  # pin di-refresh tiap iterasi (redirect)
+            r = await client.get(pin_url(url, ip), **request_kwargs(host))
             if r.is_redirect:
                 nxt = urljoin(url, r.headers.get("location", ""))
                 if _check_public_https(nxt) != host:
@@ -309,12 +321,18 @@ def extractive_summary(text: str, max_sentences: int = 3) -> str:
     return " ".join(out)[:1200]
 
 
-async def ingest_url(url: str, target_lang: str = "en") -> dict[str, Any]:
+async def ingest_url(url: str, target_lang: str = "en",
+                    user_id: str | None = None) -> dict[str, Any]:
     """-> {ok, url, title, text, summary, language, translated, cached,
-    error?}. Jawaban jujur bila gagal (ok=False + error manusiawi)."""
-    cached = _cache.get(url)
-    if cached and cached[0] > time.monotonic():
-        return dict(cached[1], cached=True)
+    error?}. Jawaban jujur bila gagal (ok=False + error manusiawi).
+
+    F2: bila konteks user ada di call path, cache dikunci (user_id, url)
+    supaya konten/entri satu user tidak dibagikan ke user lain.
+    """
+    key = (user_id or "", url)
+    hit = _cache_get(key)
+    if hit is not None:
+        return dict(hit, cached=True)
     try:
         html = await _fetch_html(url)
         ex = extract_main_text(html)
@@ -358,7 +376,7 @@ async def ingest_url(url: str, target_lang: str = "en") -> dict[str, Any]:
            "authors": ex.get("authors"), "language": ex["language"],
            "translated": translated,
            "cached": False}
-    _cache[url] = (time.monotonic() + CACHE_TTL_SECONDS, out)
+    _cache_put(key, out)
     return out
 
 
