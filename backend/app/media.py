@@ -42,6 +42,7 @@ _FFMPEG = shutil.which("ffmpeg")
 # 16kHz mono wav first because whisper expects raw audio, not a video file.
 _AUDIO_EXTS = {"mp3", "wav", "m4a"}
 
+_FFMPEG = shutil.which("ffmpeg")
 
 def _extract_wav_16k_mono(src: str) -> str:
     """ffmpeg mp4 -> temp wav 16kHz mono. Caller must delete the temp file."""
@@ -89,8 +90,7 @@ def transcribe_audio(path: str) -> list[dict]:
                     model = WhisperModel(os.environ.get("STT_MODEL", "small"),
                                          device=os.environ.get("STT_DEVICE", "cpu"),
                                          compute_type="int8")
-                    segments, _info = model.transcribe(path, vad_filter=True)
-                    return _segs({"segments": [
+                    segments, _info = model.transcribe(path, vad_filter=True)                    return _segs({"segments": [
                         {"start": s.start, "end": s.end, "text": s.text} for s in segments]})
                 except (ImportError, RuntimeError, OSError):
                     import whisper

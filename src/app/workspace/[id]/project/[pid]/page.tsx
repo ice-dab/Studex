@@ -14,7 +14,6 @@ import { SourcesDialog } from "@/components/project/SourcesDialog";
 import { useProject } from "@/components/project/ProjectShell";
 import { useUploads } from "@/components/project/useUploads";
 import { useSources } from "@/lib/sourcesAdapter";
-
 export default function ProjectViewPage() {
   const { lang } = useLang();
   const { wid, pid, reload, onAuthError } = useProject();

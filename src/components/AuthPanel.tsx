@@ -6,7 +6,10 @@ import { useLang } from "@/i18n";
 import { ApiError, postLogin, postSignup } from "@/lib/api";
 import { saveSession } from "@/lib/auth";
 
+const USE_NEON_AUTH = process.env.NEXT_PUBLIC_AUTH_PROVIDER === "neon";
+
 export type AuthMode = "sign-in" | "sign-up";
+type SocialProvider = "google" | "microsoft";
 
 /* Password strength (design.md §9): 1pt each — len≥8, len≥12, mixed case+digit, symbol. */
 function strengthScore(pw: string): number {
@@ -54,6 +57,7 @@ export function AuthPanel({ mode, locked, onSwitch }: AuthPanelProps) {
   const [pwError, setPwError] = useState<string | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [termsError, setTermsError] = useState<string | null>(null);
+  const [socialBusy, setSocialBusy] = useState<SocialProvider | null>(null);
 
   const switchMode = (next: AuthMode) => {
     if (busy || locked) return;
@@ -73,6 +77,25 @@ export function AuthPanel({ mode, locked, onSwitch }: AuthPanelProps) {
     }
     setBusy(true);
     try {
+      if (USE_NEON_AUTH) {
+        const { authClient } = await import("@/lib/auth/client");
+        const { data, error: neonError } =
+          mode === "sign-up"
+            ? await authClient.signUp.email({ email, password, name: name || email })
+            : await authClient.signIn.email({ email, password });
+        if (neonError) {
+          if (neonError.code === "account_not_linked") setError(t("auth.accountNotLinked"));
+          else if (neonError.code === "INVALID_EMAIL_OR_PASSWORD" || neonError.status === 401)
+            setError(t("auth.invalid"));
+          else if (neonError.code === "USER_ALREADY_EXISTS" || neonError.code === "USER_EXISTS" || neonError.status === 409)
+            setError(t("auth.emailTaken"));
+          else setError(t("auth.genericError"));
+          return;
+        }
+        void data;
+        router.push(mode === "sign-up" ? "/onboarding" : "/dashboard");
+        return;
+      }
       const res =
         mode === "sign-up" ? await postSignup(email, password, name || undefined) : await postLogin(email, password);
       saveSession(res.token);
@@ -89,6 +112,66 @@ export function AuthPanel({ mode, locked, onSwitch }: AuthPanelProps) {
       setBusy(false);
     }
   };
+
+  const signInSocial = async (provider: SocialProvider) => {
+    if (busy || socialBusy || locked) return;
+    setError(null);
+    setSocialBusy(provider);
+    try {
+      const { authClient } = await import("@/lib/auth/client");
+      const { data, error } = await authClient.signIn.social({
+        provider,
+        callbackURL: window.location.origin + "/dashboard",
+      });
+      if (error) {
+        if (error.code === "account_not_linked") setError(t("auth.accountNotLinked"));
+        else setError(t("auth.socialError"));
+        setSocialBusy(null);
+        return;
+      }
+      // berhasil: SDK navigasi ke redirect provider (data.redirect) atau callbackURL
+      if (data?.url) window.location.href = data.url;
+    } catch {
+      setError(t("auth.socialError"));
+      setSocialBusy(null);
+    }
+  };
+
+  // Social sign-in (Neon only): Google + Microsoft, tanpa GitHub. Cukup di panel masuk.
+  const socialButtons = USE_NEON_AUTH ? (
+    <div className="ax-social">
+      <button
+        type="button"
+        className="ax-social-btn"
+        onClick={() => signInSocial("google")}
+        disabled={socialBusy !== null}
+        aria-label={t("auth.google")}
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.66-.22-2.45H12v4.64h6.45a5.5 5.5 0 0 1-2.4 3.62v3h3.87c2.27-2.09 3.58-5.17 3.58-8.8Z" />
+          <path fill="#34A853" d="M12 24c3.24 0 5.96-1.08 7.95-2.9l-3.87-3a7.2 7.2 0 0 1-10.7-3.77H1.4v3.1A12 12 0 0 0 12 24Z" />
+          <path fill="#FBBC05" d="M5.38 14.33a7.2 7.2 0 0 1 0-4.6V6.6H1.4a12 12 0 0 0 0 10.8l3.98-3.07Z" />
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.6 4.6 1.8l3.42-3.42A11.97 11.97 0 0 0 12 0 12 12 0 0 0 1.4 6.6l3.98 3.13A7.16 7.16 0 0 1 12 4.75Z" />
+        </svg>
+        <span>{socialBusy === "google" ? t("common.loading") : t("auth.google")}</span>
+      </button>
+      <button
+        type="button"
+        className="ax-social-btn"
+        onClick={() => signInSocial("microsoft")}
+        disabled={socialBusy !== null}
+        aria-label={t("auth.microsoft")}
+      >
+        <svg viewBox="0 0 23 23" width="18" height="18" aria-hidden="true">
+          <path fill="#F25022" d="M1 1h10.5v10.5H1z" />
+          <path fill="#7FBA00" d="M12.5 1H23v10.5H12.5z" />
+          <path fill="#00A4EF" d="M1 12.5h10.5V23H1z" />
+          <path fill="#FFB900" d="M12.5 12.5H23V23H12.5z" />
+        </svg>
+        <span>{socialBusy === "microsoft" ? t("common.loading") : t("auth.microsoft")}</span>
+      </button>
+    </div>
+  ) : null;
 
   const isSignIn = mode === "sign-in";
   const strength = strengthScore(password);
@@ -168,6 +251,7 @@ export function AuthPanel({ mode, locked, onSwitch }: AuthPanelProps) {
       <button type="submit" disabled={busy} className="ax-submit ax-submit-ink">
         {busy ? t("auth.submitting") : t("auth.signInAction")}
       </button>
+      {socialButtons}
       <p className="ax-switch">
         {t("auth.needAccountQ")}{" "}
         <button type="button" className="ax-link" onClick={() => switchMode("sign-up")}>
@@ -328,6 +412,7 @@ export function AuthPanel({ mode, locked, onSwitch }: AuthPanelProps) {
       <button type="submit" disabled={busy} className="ax-submit ax-submit-green">
         {busy ? t("auth.signupSubmitting") : t("auth.createAccount")}
       </button>
+      {socialButtons}
       <p className="ax-switch">
         {t("auth.haveAccountQ")}{" "}
         <button type="button" className="ax-link" onClick={() => switchMode("sign-in")}>

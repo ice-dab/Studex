@@ -1104,8 +1104,7 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
             result = _answer_with_ingest(req.question, result, ingest_notes)
         # M8b poin 13 + poin 12-15: konteks project (nama + dokumen) untuk
         # relevansi; chat ringkas + deep-link 'Buka di Sources'.
-        search_results = literature_search(req.question, context=_scope_context(db, wid, pid))
-        citations: list = []
+        search_results = literature_search(req.question, context=_scope_context(db, wid, pid))        citations: list = []
         db.add(AskResult(session_id=sess.id, question=req.question, answer=result["answer"],
                          mode=result["mode"], citations=citations))
         db.commit()
@@ -1116,7 +1115,6 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
                 "search_results": search_results,
                 "sources_link": _sources_link(scope_type, scope_id),
                 "sources_count": len(search_results)}
-
     result = ask_question(req.question, all_chunks)
     citations = _citations_with_provenance(result["citations"], provenance)
     db.add(AskResult(session_id=sess.id, question=req.question, answer=result["answer"],
