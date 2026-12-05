@@ -22,7 +22,7 @@ from .models import Paper
 SEMANTIC_SCHOLAR_URL = "https://api.semanticscholar.org/graph/v1/paper/search"
 OPENALEX_URL = "https://api.openalex.org/works"
 CROSSREF_URL = "https://api.crossref.org/works"
-CORE_API_URL = "https://api.core.ac.uk/v3/search/works"
+CORE_API_URL = "https://api.core.ac.uk/v3/search/works/"  # trailing slash: CORE 301-redirect tanpa ini, httpx default tidak follow
 UNPAYWALL_URL = "https://api.unpaywall.org/v2"
 
 TTL_SECONDS = 900  # ~15 min, per PRD
