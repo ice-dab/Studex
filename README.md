@@ -54,3 +54,9 @@ Frontend runs at http://localhost:3000
 | Harry Gunawan | `ui/frontend-polish` |
 | Jonathan Matthew Ferdinand | `docs/planning-and-logs` |
 | Presley Yee | `chore/qa-and-deploy` |
+
+## QA e2e reruns — reset DB first
+
+Reset DB (DROP SCHEMA / hapus file sqlite) WAJIB sebelum rerun e2e — user
+fixture (user_a/b@example.test) tersisa dari run lama menyebabkan signup 409
+(QA-015, by design).
