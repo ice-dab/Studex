@@ -45,7 +45,8 @@ export function YourWorkspaces({ lang, data, state, onRetry, creating, onNew, on
   const revealRef = useReveal();
   const visible = data ? data.workspaces.slice(0, 3) : [];
   return (
-    <section ref={revealRef.ref} data-reveal aria-labelledby="ws-h" className="w9-reveal">
+    <section ref={revealRef.ref} id="workspaces" data-reveal aria-labelledby="ws-h" className="w9-reveal">
+      {/* wl-20261206-owl: id anchor — dashboard#workspaces scroll dari "View all" / eksternal. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="ws-h" className="font-serif text-[28px] leading-[1.2] tracking-[-0.01em] text-[#1A1A18]">{pick(lang, COPY.ws.title)}</h2>
         <div className="flex items-center gap-5">
