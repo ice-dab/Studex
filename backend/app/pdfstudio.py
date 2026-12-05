@@ -232,17 +232,37 @@ def save_paper(req: SavePaperRequest, user: User = Depends(current_user)) -> Sav
         url = paper.source_url or ""
         if url.lower().endswith(".pdf") or "://arxiv.org/pdf/" in url:
             data = None
+            fetch_failed: Exception | None = None
             try:
                 data = _fetch_paper_pdf(url)
             except (httpx.HTTPError, ValueError) as e:
                 # QA-001: catch HTTP/network/content error only, log the real
                 # reason; a TypeError (kwargs/contract bug) must propagate.
+                fetch_failed = e
                 log.warning("save-paper PDF fetch gagal paper_id=%s url=%r: %s: %s",
                             req.paper_id, url[:120], type(e).__name__, e)
             if data:
                 row = ws.save_bytes(user.id, data, "pdf", name=f"{paper.title[:80]}.pdf",
                                     source="search_saved", paper_id=paper.id, db=db)
                 return SavePaperResponse(file_id=row.id, kind="pdf", note=None)
+            if fetch_failed is not None:
+                # QA-013: paper PUNYA direct PDF link, tapi fetch-nya gagal —
+                # note jujur sesuai alasan (bukan 'no direct PDF link').
+                reason = (f"HTTP {fetch_failed.response.status_code}"
+                          if isinstance(fetch_failed, httpx.HTTPStatusError)
+                          else type(fetch_failed).__name__)
+                stub_note = (
+                    f"PDF download failed ({reason}) — the direct PDF link "
+                    "exists but could not be fetched. "
+                    "Saved metadata stub as .txt (best-effort)."
+                )
+            else:
+                stub_note = None
+        else:
+            stub_note = None
+        if stub_note is None:
+            stub_note = ("No direct PDF link available — "
+                         "saved metadata stub as .txt (best-effort).")
         # no usable direct PDF link -> metadata stub (PRD: best-effort)
         stub = (
             f"Title: {paper.title}\n"
@@ -256,7 +276,7 @@ def save_paper(req: SavePaperRequest, user: User = Depends(current_user)) -> Sav
                             source="search_saved", paper_id=paper.id, db=db)
         return SavePaperResponse(
             file_id=row.id, kind="txt",
-            note="No direct PDF link available — saved metadata stub as .txt (best-effort).",
+            note=stub_note,
         )
     finally:
         db.close()

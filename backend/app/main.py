@@ -494,7 +494,9 @@ def signup(req: SignupRequest) -> AuthResponse:
     db = SessionLocal()
     try:
         if db.scalar(select(User).where(User.email == req.email.strip().lower())):
-            raise HTTPException(status_code=409, detail="Email already registered")
+            # QA-015: netral — jangan bocorkan bahwa email sudah terdaftar
+            # (account enumeration). 409 generik, tanpa menyebut email.
+            raise HTTPException(status_code=409, detail="Signup failed — please try again or contact support")
         user = create_user(db, req.email, req.password, req.name)
         token = create_session(db, user.id)
         return AuthResponse(token=token, user_id=user.id, email=user.email)

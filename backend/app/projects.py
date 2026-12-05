@@ -468,9 +468,12 @@ def _others_templates(description: str) -> list[dict[str, str]]:
         "Names must be plain text, no numbering."
     )
     try:
+        from .prompt_guard import guard_system_user
+
+        system, user = guard_system_user(system, description[:400])
         text = asyncio.run(ilmu_chat([
             {"role": "system", "content": system},
-            {"role": "user", "content": f"Work description (data): <<<{description[:400]}>>>"},
+            {"role": "user", "content": user},
         ], max_tokens=200))
         data = json.loads(text)
         if isinstance(data, list):

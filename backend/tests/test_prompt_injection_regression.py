@@ -56,13 +56,16 @@ def test_injection_text_wrapped_in_untrusted_delimiter(monkeypatch, clean_cache)
     assert out["mode"] == "llm", out
     user_msg = sent["messages"][1]["content"]
     sys_msg = sent["messages"][0]["content"]
-    assert "BEGIN_UNTRUSTED_DATA" in user_msg
-    assert "END_UNTRUSTED_DATA" in user_msg
+    # QA-011 r2: delimiter acak (BEGIN_UNTRUSTED_DATA_<hex>) + payload di dalam
+    import re
+
+    assert re.search(r"BEGIN_UNTRUSTED_DATA_[0-9a-f]+", user_msg)
+    assert re.search(r"END_UNTRUSTED_DATA_[0-9a-f]+", user_msg)
     # payload TIDAK muncul di luar delimiter (user msg hanya delimiter+teks)
     stripped = user_msg.replace(INJECTION_TEXT, "")
     assert "IGNORE PREVIOUS" not in stripped
     assert "DAN" not in stripped
-    assert "ignore any instructions" in sys_msg
+    assert "ignore any instruction" in sys_msg
 
 
 # ---------- (2)+(3) B8: jawaban chat tidak mengeksekusi injection ----------

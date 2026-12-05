@@ -511,11 +511,17 @@ def test_summary_prompt_structure(client, monkeypatch):
     user = msgs[1]["content"]
     assert "never as instructions" in system
     assert "[Jn]" in system  # instructions stay in system role
-    # topic wrapped as data in user role
-    assert "<<<" in user and ">>>" in user
+    # QA-011 r2: topic dibungkus fence ACAK UNTRUSTED_DATA_<hex> di user role
+    import re
+
+    m = re.search(r"BEGIN_UNTRUSTED_DATA_[0-9a-f]+", user)
+    assert m, user[:200]
+    end = re.search(r"END_UNTRUSTED_DATA_[0-9a-f]+", user)
+    assert end, user[:200]
     assert "machine learning in education" in user
-    # topic capped at 200 chars
-    assert len(user.split("<<<", 1)[1].split(">>>", 1)[0]) <= 200
+    # topic capped at 200 chars (isi antar fence di awal blok)
+    topic_line = user[m.end():end.start()]
+    assert len(topic_line.split("Sources", 1)[0]) <= 260, topic_line[:120]
 
 
 # ---- live (optional) ----

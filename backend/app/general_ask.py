@@ -46,9 +46,12 @@ def compose_general_extractive(question: str) -> dict[str, Any]:
 
 
 async def _ilmu_answer(question: str) -> str:
+    from .prompt_guard import guard_system_user
+
+    system, user = guard_system_user(GENERAL_SYSTEM, question.strip()[:2000])
     answer = (await research.ilmu_chat(
-        [{"role": "system", "content": GENERAL_SYSTEM},
-         {"role": "user", "content": question.strip()[:2000]}],
+        [{"role": "system", "content": system},
+         {"role": "user", "content": user}],
         max_tokens=400)).strip()
     if not answer:
         raise ValueError("empty ilmu answer")

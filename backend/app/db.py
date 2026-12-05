@@ -485,7 +485,8 @@ class DraftVersion(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     project_id: Mapped[str] = mapped_column(String(32), ForeignKey("projects.id"), index=True)
-    run_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("autopilot_runs.id"), nullable=True)
+    # QA-019: index pendukung FK + ON DELETE SET NULL (riwayat draft tetap saat run dihapus)
+    run_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("autopilot_runs.id", ondelete="SET NULL"), nullable=True, index=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     label: Mapped[str] = mapped_column(String(16), default="ai_draft")
     content: Mapped[str] = mapped_column(Text, default="")
@@ -501,7 +502,8 @@ class ProjectSource(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     project_id: Mapped[str] = mapped_column(String(32), ForeignKey("projects.id"), index=True)
-    run_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("autopilot_runs.id"), nullable=True)
+    # QA-019: index pendukung FK + ON DELETE SET NULL (sumber proyek tetap saat run dihapus)
+    run_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("autopilot_runs.id", ondelete="SET NULL"), nullable=True, index=True)
     origin: Mapped[str] = mapped_column(String(32), default="manual")  # openalex|crossref|semantic_scholar|core|manual
     title: Mapped[str] = mapped_column(Text, default="")
     authors: Mapped[list] = mapped_column(JSON, default=list)
