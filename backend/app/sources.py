@@ -31,6 +31,10 @@ _cache_max = 128
 
 FETCH_TIMEOUT = 15  # per attempt, W13 (was 10)
 RETRIES = 1  # one retry per source, W13
+RETRY_AFTER_DEFAULT = 30.0  # 429 tanpa header Retry-After
+RETRY_AFTER_CAP = 60.0  # cap jeda tunggu 429 utk dev UX — jangan blok request lebih
+RATE_LIMIT_COOLDOWN = 90  # negative cache 429 per sumber, 60–120s (anti burst)
+_neg_cache: dict[str, float] = {}  # source -> cooldown deadline (time.monotonic())
 
 LEVEL_SYNONYMS: dict[str, list[str]] = {
     "undergraduate": ["undergraduate", "introduction", "tutorial", "survey"],
@@ -80,16 +84,42 @@ def _ss_headers() -> dict[str, str]:
     return {"x-api-key": key} if key else {}
 
 
+def _retry_after_seconds(exc: Exception) -> float:
+    """429: baca header Retry-After (default 30s), cap 60s utk dev UX."""
+    resp = getattr(exc, "response", None)
+    raw = resp.headers.get("Retry-After") if resp is not None else None
+    try:
+        val = float(raw) if raw else RETRY_AFTER_DEFAULT
+    except ValueError:
+        val = RETRY_AFTER_DEFAULT
+    return max(0.0, min(val, RETRY_AFTER_CAP))
+
+
 async def _fetch_with_retry(fetcher, *args, **kwargs):
-    """One retry per source (W13); caller handles final failure gracefully."""
+    """One retry per source (W13); caller handles final failure gracefully.
+
+    429 khusus (bug rl-20261205): tunggu sesuai Retry-After (cap 60s) sekali,
+    lalu retry. Non-429 tetap jeda 0.5s seperti sebelumnya.
+    """
     last: Exception | None = None
     for _ in range(RETRIES + 1):
         try:
             return await fetcher(*args, **kwargs)
         except Exception as e:  # noqa: BLE001 — degrade, never raise
             last = e
-            await asyncio.sleep(0.5)
+            if _is_429(e):
+                # retry terakhir 429: jangan tidur lagi, langsung lempar
+                if _ == RETRIES:
+                    break
+                await asyncio.sleep(_retry_after_seconds(e))
+            else:
+                await asyncio.sleep(0.5)
     raise last or RuntimeError("fetch failed")
+
+
+def _is_429(exc: Exception) -> bool:
+    resp = getattr(exc, "response", None)
+    return getattr(resp, "status_code", None) == 429
 
 
 async def _fetch_semantic_scholar(query: str, limit: int) -> list[Paper]:
@@ -581,23 +611,35 @@ async def guided_fetch(profile: dict[str, Any], limit: int = 20) -> dict[str, An
     if cached is not None:
         return dict(cached, query=query, cache_hit=True)
 
+    now = time.monotonic()
+    # negative cache 429: sumber dalam cooldown -> skip task (graceful), tanpa
+    # memukul ulang API yang sudah throttle (bug rl-20261205)
+    rate_limited = [name for name, dl in _neg_cache.items() if dl > now]
+
     progress: list[str] = [f"query_expansion:{query}"]
     tasks: dict[str, asyncio.Task] = {}
+    source_errors: list[dict[str, str]] = []
+    errors: list[str] = []
+    per_source: dict[str, dict[str, Any]] = {}
     # M8b B7: default filter bahasa EN (preferensi user bila ada).
     target_lang = (profile.get("language") or "en").strip().lower() or "en"
     for name, attr in _SOURCE_FETCHERS.items():
         if name == "core" and not os.environ.get("CORE_API_KEY"):
             progress.append("source_skipped:core:no_key")
             continue  # optional source: no task at all without key
+        if name in rate_limited:
+            progress.append(f"source_skipped:{name}:rate_limited")
+            per_source.setdefault(name, {"query": None, "count": 0})["error"] = "rate limited (cooldown)"
+            source_errors_entry = {"source": name, "reason": "rate limited (cooldown)"}
+            source_errors.append(source_errors_entry)
+            errors.append(f"{name}: rate limited (cooldown)")
+            continue
         fetcher = globals()[attr]
         for q in queries:
             fq = name + ":" + q
             kw = {"language": target_lang} if name == "openalex" else {}
             tasks[fq] = asyncio.ensure_future(
                 _fetch_with_retry(fetcher, q, limit, **kw))
-    source_errors: list[dict[str, str]] = []
-    errors: list[str] = []
-    per_source: dict[str, dict[str, Any]] = {}
     done, pending = await asyncio.wait(
         tasks.values(), timeout=30, return_when=asyncio.ALL_COMPLETED,
     )
@@ -620,6 +662,10 @@ async def guided_fetch(profile: dict[str, Any], limit: int = 20) -> dict[str, An
                 reason = f"HTTP {status}"
             else:
                 reason = f"error: {type(exc).__name__}"
+            if status == 429:
+                # negative cache: burst user tidak spam sumber yang throttle
+                _neg_cache[name] = time.monotonic() + RATE_LIMIT_COOLDOWN
+                reason = "rate limited (429)"
             src["error"] = reason
             source_errors.append({"source": name, "reason": reason})
             errors.append(f"{name}: {reason}")
