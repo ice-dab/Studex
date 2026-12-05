@@ -28,6 +28,8 @@ Frontend runs at http://localhost:3000
 
 **Environment**: copy `.env.example` to `.env` and fill in API keys later (keys never committed).
 
+**Research chat (ILMU) keys**: `.env` needs `ILMU_API_KEY` set, else `/api/workspaces/{wid}/ask` silently falls back to extractive quotes ("AI assistant is not available"). Local 9router: key from `~/.9router` (Default Key), `ILMU_BASE_URL=http://localhost:20128/v1`, `ILMU_MODEL=il/ilmu-glm-5.3`. Dev on non-standard FE port also needs `CORS_ORIGINS` to include that origin (default only allows :3000/:3111).
+
 ## Repo layout
 
 | Path | Contents |
