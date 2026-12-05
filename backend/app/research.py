@@ -36,6 +36,20 @@ def is_relevant(paper: Paper, tokens: set[str]) -> bool:
     return any(t in blob for t in tokens)
 
 
+def _topic_match_ratio(paper: Paper, tokens: set[str]) -> float:
+    """QA-040: rasio token topik yang benar-benar muncul di judul/jurnal.
+
+    Screening lama 'any single token' meloloskan hampir semua paper (119/119
+    included). Screening baru: paper relevan bila >= 50% token topik ada di
+    judul/jurnal (token tunggal -> 100% match tetap lolos).
+    """
+    if not tokens:
+        return 1.0
+    blob = f"{paper.title or ''} {paper.journal or ''}".lower()
+    hit = sum(1 for t in tokens if t in blob)
+    return hit / len(tokens)
+
+
 def prisma_pipeline(
     papers: list[Paper],
     profile: dict[str, Any],
@@ -51,8 +65,9 @@ def prisma_pipeline(
         score = c.score if c else 0
         if c and c.retracted:
             stage, reasons = "screened", ["retracted"]
-        elif not is_relevant(p, tokens):
-            stage, reasons = "screened", ["not relevant to profile"]
+        elif _topic_match_ratio(p, tokens) < 0.5:
+            stage, reasons = "screened", [
+                "not relevant to profile (<50% of topic terms in title/journal)"]
         elif score < CREDIBILITY_THRESHOLD:
             stage, reasons = "eligible", [f"credibility score {score} < {CREDIBILITY_THRESHOLD}"]
         else:
@@ -61,15 +76,24 @@ def prisma_pipeline(
     return out
 
 
-def prisma_counts(rows: list[tuple[Paper, str, list[str]]], duplicates_removed: int) -> dict[str, dict[str, Any]]:
-    identified = len(rows)
+def prisma_counts(rows: list[tuple[Paper, str, list[str]]], duplicates_removed: int,
+                   identified: int | None = None) -> dict[str, dict[str, Any]]:
+    """QA-040: hitungan PRISMA harus koheren (monoton menurun).
+
+    identified: jumlah record SEBELUM dedup (pre-merge). Default len(rows)
+    untuk caller lama (rows sudah post-dedup dan duplicates_removed=0).
+    screened = identified - duplicates - screened_out; eligible = screened -
+    eligible_out. PRISMA flow: records identified -> duplicates removed ->
+    records screened -> records assessed for eligibility -> studies included.
+    """
+    identified_n = len(rows) if identified is None else identified
     screened_out = sum(1 for _, s, _ in rows if s == "screened")
     eligible_out = sum(1 for _, s, _ in rows if s == "eligible")
     included = sum(1 for _, s, _ in rows if s == "included")
-    screened = identified - screened_out
+    screened = identified_n - duplicates_removed - screened_out
     eligible = screened - eligible_out
     stages = [
-        {"stage": "identified", "count": identified, "exclude_reasons": []},
+        {"stage": "identified", "count": identified_n, "exclude_reasons": []},
         {"stage": "duplicates_removed", "count": duplicates_removed, "exclude_reasons": []},
         {"stage": "screened", "count": screened, "exclude_reasons": [r for _, s, rs in rows if s == "screened" for r in rs]},
         {"stage": "eligible", "count": eligible, "exclude_reasons": [r for _, s, rs in rows if s == "eligible" for r in rs]},

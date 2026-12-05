@@ -40,6 +40,23 @@ def client(tmp_path, monkeypatch):
     importlib.reload(media_mod)
     import app.matrix as matrix_mod
     importlib.reload(matrix_mod)
+    # K1/QA-022 -n auto flaky: modul route ber-ORM (projects, research,
+    # sources, advisor, paper_ai, synthesis, discovery) TIDAK di-reload —
+    # mereka memegang kelas dari registry app.db LAMA; registry lama adalah
+    # weak-registry, setelah GC kelas hilang -> mapper configure KeyError
+    # 'Profile' (sqlalchemy). Samakan dengan RELOAD_MODULES test_w19.
+    for m in ("projects", "research", "sources", "advisor", "paper_ai",
+              "synthesis", "discovery", "account", "me"):
+        importlib.reload(importlib.import_module(f"app.{m}"))
+    # QA-021: research_assistant holds a SessionLocal ref; without a reload a
+    # second test in the same process gets the stale DB -> 404 File not found
+    import app.research_assistant as ra_mod
+    importlib.reload(ra_mod)
+    # K1/QA-022: autopilot worker loop thread juga memegang SessionLocal ref
+    # (stale DB saat fixture reload) — samakan pola J1: stop + join sebelum
+    # reload, main startup restart via TestClient lifespan.
+    import app.autopilot_worker as aw_mod
+    aw_mod.stop_worker()
     import app.media_worker as mw_mod
     importlib.reload(mw_mod)
     monkeypatch.setenv("STUDEX_TEST_WORKER_FAST", "1")

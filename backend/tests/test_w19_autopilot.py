@@ -11,6 +11,7 @@ from __future__ import annotations
 import importlib
 import os
 import time
+import asyncio
 from contextlib import ExitStack
 
 import pytest
@@ -41,6 +42,11 @@ def make_client(tmp_path, monkeypatch):
         else:
             monkeypatch.delenv("ILMU_API_KEY", raising=False)
         import app.db as db_mod
+        # H1 final: worker loop thread survives module reload holding the OLD
+        # SessionLocal (stale DB). Stop + join it before reloading, restart via
+        # app startup after reload (QA-026 flaky root cause, stop_worker joins).
+        import app.autopilot_worker as aw_mod
+        aw_mod.stop_worker()
         importlib.reload(db_mod)
         for m in RELOAD_MODULES:
             importlib.reload(importlib.import_module(f"app.{m}"))
@@ -355,30 +361,53 @@ def test_retry_stage_single_stage(make_client, monkeypatch):
 
 def test_pause_resume_stop(make_client, monkeypatch):
     _patch_network(monkeypatch)
+    # QA-026: worker fast-mode bisa menyelesaikan run SEBELUM test sempat
+    # pause (race di -n auto). Lambatkan satu stage agar window pause
+    # deterministik; assertion lama `a and b or c` (presedensi and>or) juga
+    # lebih lemah dari yang kelihatan — dibuat eksplisit.
+    import app.autopilot_stages as stages_mod
+
+    real_run_stage = stages_mod.run_stage
+
+    async def slow_run_stage(run_id, stage):
+        # semua stage 0.2s: window deterministik untuk pause/resume/stop;
+        # hanya search yang di-slow membuat run selesai < polling test.
+        await asyncio.sleep(0.2)
+        return await real_run_stage(run_id, stage)
+
+    monkeypatch.setattr(stages_mod, "run_stage", slow_run_stage)
     c = make_client()  # worker on
     token = _signup(c, "h@w19.com")
     pid = _make_ws_proj(c, token)
     run = _start_run(c, token, pid).json()
     # wait until running then pause
     deadline = time.time() + 30
+    r = c.get(f"/api/runs/{run['runId']}", headers={"Authorization": f"Bearer {token}"})
     while time.time() < deadline:
         r = c.get(f"/api/runs/{run['runId']}", headers={"Authorization": f"Bearer {token}"})
         if r.json()["status"] == "running":
             break
-        time.sleep(0.1)
+        time.sleep(0.05)
+    assert r.json()["status"] == "running", r.json()
     r = c.post(f"/api/runs/{run['runId']}/pause", headers={"Authorization": f"Bearer {token}"})
-    assert r.status_code == 200
+    assert r.status_code == 200, r.text
     r = c.get(f"/api/runs/{run['runId']}", headers={"Authorization": f"Bearer {token}"})
     assert r.json()["status"] == "paused"
     r = c.post(f"/api/runs/{run['runId']}/resume", headers={"Authorization": f"Bearer {token}"})
-    assert r.status_code == 200
+    assert r.status_code == 200, r.text
+    # QA-026/H1 final: stop SEGERA setelah resume — worker fast-mode bisa
+    # menuntaskan seluruh run (search 0.5s) sebelum polling 10s selesai,
+    # lalu /stop kena 409 'completed'. Stop dulu yang meyakinkan event
+    # run_resumed sudah di-emit (worker emit resume sebelum lanjut stage).
     r = c.post(f"/api/runs/{run['runId']}/stop", headers={"Authorization": f"Bearer {token}"})
-    assert r.status_code == 200
-    final = _wait_completed(c, token, run["runId"], timeout=10)
-    assert final["status"] == "stopped"
+    assert r.status_code == 200, r.text
+    final = _wait_completed(c, token, run["runId"], timeout=30)
+    assert final["status"] == "stopped", final
     events = _poll_all_events(c, token, run["runId"])
     types = [e["type"] for e in events]
-    assert "run_paused" in types and "run_resumed" in types or "run_stop_requested" in types
+    assert "run_paused" in types
+    assert "run_resumed" in types
+    assert "run_stop_requested" in types
     assert "run_stopped" in types
 
 

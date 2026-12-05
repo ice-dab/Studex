@@ -241,8 +241,11 @@ def test_research_run_prisma_and_citations(client, monkeypatch):
     h = signup_and_profile(client)
     tid, body = run_research(client, monkeypatch, h)
     stages = {s["stage"]: s["count"] for s in body["prisma"]}
-    assert stages["identified"] == 3  # 2 SS + 2 OA - 1 dup
-    assert stages["duplicates_removed"] >= 1  # B4: 2 query/sumber -> dup lebih banyak
+    # QA-040: identified = record pre-dedup. guided_fetch menjalankan 2 query
+    # (frasa + kata kunci) per sumber -> 2x SS (2 paper) + 2x OA (2 paper) = 8.
+    assert stages["identified"] == 8
+    # dedup antar query/sumber: W1 == ss-1 (DOI sama) x2 + dup antar-query
+    assert stages["duplicates_removed"] >= 3
     # retracted ss-2 excluded at screening; low-credibility may be excluded at eligible
     assert stages["included"] >= 0 and "screened" in stages
     # citations endpoint

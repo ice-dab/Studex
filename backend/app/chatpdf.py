@@ -56,6 +56,8 @@ def page_texts(file_path: str) -> list[str]:
         pass
     doc = fitz.open(file_path)
     try:
+        if doc.needs_pass:  # QA-021: encrypted PDF -> 400, bukan 500
+            raise HTTPException(status_code=400, detail="PDF is password protected")
         texts = [page.get_text() for page in doc]
     finally:
         doc.close()

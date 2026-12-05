@@ -45,7 +45,7 @@ def transcribe_in_child(path: str) -> dict:
         model = WhisperModel(os.environ.get("STT_MODEL", "small"),
                              device=os.environ.get("STT_DEVICE", "cpu"),
                              compute_type="int8", cpu_threads=2)
-        segments, info = model.transcribe(path)
+        segments, info = model.transcribe(path, vad_filter=True)
         segs = _segs(segments)
         return {"segments": segs, "language": getattr(info, "language", "unknown") or "unknown",
                 "text": " ".join(s["text"] for s in segs)}

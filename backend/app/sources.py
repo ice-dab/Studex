@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import difflib
+import html
 import os
 import re
 import time
@@ -112,15 +113,15 @@ async def _fetch_semantic_scholar(query: str, limit: int) -> list[Paper]:
         abstract = (it.get("abstract") or "").strip()
         out.append(Paper(
             id=it.get("paperId") or "",
-            title=it.get("title") or "",
-            authors=[a.get("name") or "" for a in (it.get("authors") or [])],
+            title=_clean_text(it.get("title")),
+            authors=_clean_authors([a.get("name") or "" for a in (it.get("authors") or [])]),
             year=it.get("year"),
             citation_count=it.get("citationCount") or 0,
             is_retracted=bool(it.get("isRetracted")),
             doi=doi,
             source_url=(f"https://doi.org/{doi}" if doi else (it.get("url") or None)),
-            journal=venue or None,
-            publisher=(it.get("publicationVenue") or {}).get("publisher") or None,
+            journal=_clean_text(venue) or None,
+            publisher=_clean_text((it.get("publicationVenue") or {}).get("publisher")) or None,
             doc_type=doc_type,
             has_abstract=bool(abstract),
             oa_url=oa_pdf or None,
@@ -179,6 +180,31 @@ def _clean_jats(abstract: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def _clean_text(raw: str | None) -> str:
+    """QA-041: normalisasi teks provider di boundary ingest.
+
+    Crossref (kadang OpenAlex) mengirim JATS/micro-markup plus entity HTML
+    ('&lt;b&gt;', '&amp;') yang tersimpan mentah lalu bocor ke judul, abstrak,
+    nama jurnal, sitasi. html.unescape DULU (entity bisa membungkus tag:
+    '&lt;b&gt;'), lalu strip tag, lalu rapikan whitespace. Untuk teks polos
+    tanpa entity/tag hasil identik — jadi aman dipakai untuk semua provider.
+    """
+    if not raw:
+        return ""
+    text = html.unescape(raw)
+    # loop: unescape bisa memunculkan entity baru ('&amp;amp;')
+    prev = None
+    while text != prev:
+        prev = text
+        text = html.unescape(text)
+    text = re.sub(r"<[^>]+>", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _clean_authors(authors: list[str]) -> list[str]:
+    return [a for a in (_clean_text(a) for a in authors) if a]
+
+
 def _oa_doc_type(t: str | None) -> str | None:
     return _OA_TYPE_MAP.get((t or "").lower())
 
@@ -216,20 +242,21 @@ async def _fetch_openalex(query: str, limit: int, language: str | None = None) -
                 oa_info = it.get("open_access") or {}
                 collected.append(Paper(
                     id=(it.get("id") or "").replace("https://openalex.org/", ""),
-                    title=(it.get("title") or it.get("display_name") or ""),
-                    authors=[a.get("author", {}).get("display_name") or "" for a in (it.get("authorships") or [])],
+                    title=_clean_text(it.get("title") or it.get("display_name")),
+                    authors=_clean_authors([a.get("author", {}).get("display_name") or "" for a in (it.get("authorships") or [])]),
                     year=it.get("publication_year"),
                     citation_count=it.get("cited_by_count") or 0,
                     is_retracted=bool(it.get("is_retracted")),
                     doi=doi,
                     source_url=doi and f"https://doi.org/{doi}" or (it.get("id") or None),
-                    journal=source.get("display_name") or None,
-                    publisher=(source.get("host_organization_name") if isinstance(source.get("host_organization_name"), str) else None),
+                    journal=_clean_text(source.get("display_name")) or None,
+                    publisher=(_clean_text(source.get("host_organization_name"))
+                               if isinstance(source.get("host_organization_name"), str) else None),
                     doc_type=_oa_doc_type(it.get("type")),
                     language=(it.get("language") or None),
                     fwci=it.get("fwci"),
                     has_abstract=_oa_abstract_present(it.get("abstract_inverted_index")),
-                    abstract=_oa_abstract(it.get("abstract_inverted_index")),
+                    abstract=_clean_text(_oa_abstract(it.get("abstract_inverted_index"))) or None,
                     oa_url=oa_info.get("oa_url"),
                     is_doaj=bool(source.get("is_in_doaj")),
                     venue_h_index=source.get("h_index") if isinstance(source.get("h_index"), int) else None,
@@ -262,13 +289,22 @@ async def _fetch_crossref(query: str, limit: int) -> list[Paper]:
         if not doi:
             continue
         title = " ".join(it.get("title") or [])
+        # QA-041: Crossref kirim entity + JATS di title/abstract/journal
+        title = _clean_text(title)
         year = None
         issued = (it.get("issued") or {}).get("date-parts") or []
         if issued and isinstance(issued[0], list) and issued[0]:
             year = issued[0][0]
-        authors = [(a.get("family", "") + " " + a.get("given", "")).strip()
-                   for a in (it.get("author") or [])]
-        journal = " ".join(it.get("container-title") or []) or None
+        # QA-039: Crossref family/given terbalik konvensi penyimpanan.
+        # Provider lain memberi 'Given Family'; APA/IEEE formatter di
+        # citations.py/drafts.py mengasumsikan 'Given Family'. Simpan
+        # normal yang sama supaya 'Marianus, D.' (family=Dabingaya,
+        # given=Marianus) benar, bukan 'Dabingaya, M.'.
+        authors = _clean_authors([
+            ((a.get("given", "") + " " + a.get("family", "")) if (a.get("given") or a.get("family"))
+             else (a.get("name") or ""))  # QA-041: entity di nama org juga dibersihkan
+            for a in (it.get("author") or [])])
+        journal = _clean_text(" ".join(it.get("container-title") or [])) or None
         update_to = it.get("update-to") or {}
         is_retracted = str((update_to.get("type") or "")).lower() == "retraction"
         doc_type = "article" if (it.get("type") or "") in ("journal-article", "proceedings-article") else None
@@ -284,10 +320,10 @@ async def _fetch_crossref(query: str, limit: int) -> list[Paper]:
             doi=doi,
             source_url=f"https://doi.org/{doi}",
             journal=journal,
-            publisher=it.get("publisher") or None,
+            publisher=_clean_text(it.get("publisher")) or None,
             doc_type=doc_type,
             has_abstract=bool((it.get("abstract") or "").strip()),
-            abstract=_clean_jats(it.get("abstract") or "") or None,
+            abstract=_clean_text(_clean_jats(it.get("abstract") or "")) or None,
             language=it.get("language") or None,
         ))
     return out
@@ -310,13 +346,13 @@ async def _fetch_core(query: str, limit: int) -> list[Paper]:
     for it in (results or []):
         out.append(Paper(
             id=str(it.get("id") or ""),
-            title=it.get("title") or "",
-            authors=[a.get("name") or "" for a in (it.get("authors") or [])],
+            title=_clean_text(it.get("title")),
+            authors=_clean_authors([a.get("name") or "" for a in (it.get("authors") or [])]),
             year=it.get("yearPublished") or it.get("publicationYear"),
             citation_count=it.get("citationCount") or 0,
             doi=it.get("doi") or None,
             source_url=(it.get("downloadUrl") or it.get("fullTextUrl") or None),
-            journal=(it.get("journals") or [{}])[0].get("title") if it.get("journals") else None,
+            journal=_clean_text((it.get("journals") or [{}])[0].get("title")) if it.get("journals") else None,
             doc_type=_oa_doc_type(it.get("documentType") or it.get("document_type")),
             language=it.get("language") or None,
             oa_url=it.get("downloadUrl") or None,
@@ -480,20 +516,21 @@ async def citation_chain_expansion(seeds: list[Paper], max_extra: int = 30) -> l
                 oa_info = it.get("open_access") or {}
                 out.append(Paper(
                     id=(it.get("id") or "").replace("https://openalex.org/", ""),
-                    title=(it.get("title") or ""),
-                    authors=[a.get("author", {}).get("display_name") or "" for a in (it.get("authorships") or [])],
+                    title=_clean_text(it.get("title")),
+                    authors=_clean_authors([a.get("author", {}).get("display_name") or "" for a in (it.get("authorships") or [])]),
                     year=it.get("publication_year"),
                     citation_count=it.get("cited_by_count") or 0,
                     is_retracted=bool(it.get("is_retracted")),
                     doi=doi,
                     source_url=doi and f"https://doi.org/{doi}" or (it.get("id") or None),
-                    journal=source.get("display_name") or None,
-                    publisher=source.get("host_organization_name") if isinstance(source.get("host_organization_name"), str) else None,
+                    journal=_clean_text(source.get("display_name")) or None,
+                    publisher=(_clean_text(source.get("host_organization_name"))
+                               if isinstance(source.get("host_organization_name"), str) else None),
                     doc_type=_oa_doc_type(it.get("type")),
                     language=it.get("language") or None,
                     fwci=it.get("fwci"),
                     has_abstract=_oa_abstract_present(it.get("abstract_inverted_index")),
-                    abstract=_oa_abstract(it.get("abstract_inverted_index")),
+                    abstract=_clean_text(_oa_abstract(it.get("abstract_inverted_index"))) or None,
                     oa_url=oa_info.get("oa_url"),
                     is_doaj=bool(source.get("is_in_doaj")),
                     venue_h_index=source.get("h_index") if isinstance(source.get("h_index"), int) else None,

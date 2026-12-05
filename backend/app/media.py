@@ -89,7 +89,7 @@ def transcribe_audio(path: str) -> list[dict]:
                     model = WhisperModel(os.environ.get("STT_MODEL", "small"),
                                          device=os.environ.get("STT_DEVICE", "cpu"),
                                          compute_type="int8")
-                    segments, _info = model.transcribe(path)
+                    segments, _info = model.transcribe(path, vad_filter=True)
                     return _segs({"segments": [
                         {"start": s.start, "end": s.end, "text": s.text} for s in segments]})
                 except (ImportError, RuntimeError, OSError):
@@ -165,6 +165,24 @@ def diarize(segments: list[dict]) -> list[dict]:
         sp = label(t)
         for i in t:
             segs[i]["speaker"] = sp
+
+    # QA-047: konsistensi label pembicara. Heuristik per-turn bisa
+    # menghasilkan label sama berurutan ('Interviewer' dua kali) yang
+    # mustahil dalam percakapan 2 pembicara bergantian, dan ekor kalimat
+    # bisa salah diberikan. Perbaikan murah: enforce pergantian — bila dua
+    # turn berurutan berlabel sama, turn yang LEBIH PANJANG di-flip
+    # (monolog panjang = Respondent, tanya-jawab pendek = Interviewer).
+    if len(turns) > 1:
+        for k in range(1, len(turns)):
+            prev_sp = segs[turns[k - 1][0]].get("speaker")
+            cur = turns[k]
+            cur_sp = segs[cur[0]].get("speaker")
+            if prev_sp == cur_sp and cur_sp in ("Interviewer", "Respondent"):
+                flip = "Respondent" if cur_sp == "Interviewer" else "Interviewer"
+                # flip turn yang lebih panjang (lebih mungkin Respondent)
+                long_k = k if turn_len(cur) > turn_len(turns[k - 1]) else k - 1
+                for i in turns[long_k]:
+                    segs[i]["speaker"] = flip
     return segs
 
 

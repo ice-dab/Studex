@@ -82,21 +82,43 @@ def save_bytes(user_id: str, data: bytes, ext: str, name: str = "", kind: str | 
     return row
 
 
-def _validate_upload_magic(ext: str, handle) -> None:
-    """appsec F1 T-2: .pdf uploads must start with the %PDF- magic bytes.
+# QA-023: magic byte per ext gambar (PNG/JPEG/WebP). png/jpg/jpeg dari
+# IMAGE_EXTS; webp tidak di allow-list (info only).
+_IMAGE_MAGIC: dict[str, bytes] = {
+    "png": b"\x89PNG\r\n\x1a\n",
+    "jpg": b"\xff\xd8\xff",
+    "jpeg": b"\xff\xd8\xff",
+}
 
-    Reads only the first 5 bytes, then rewinds the stream so the caller can
-    read it again. docx skip: magic check is a 2-byte local-header zip sniff —
-    not worth the coupling for the same threat (corrupt input still 400s in
-    convert via _open_pdf_safe).
+
+def _validate_upload_magic(ext: str, handle) -> None:
+    """appsec F1 T-2 + QA-021/023: content sniffing upload di boundary.
+
+    .pdf must start with the %PDF- magic bytes; image exts (png/jpg/jpeg)
+    must start with the right magic header — else 400 (sebelumnya file teks
+    bernama t.png lolos sebagai kind=image). Reads only the first bytes,
+    then rewinds the stream so the caller can read it again. docx skip:
+    magic check is a 2-byte local-header zip sniff — not worth the coupling
+    for the same threat (corrupt input still 400s in convert).
     """
-    if ext != "pdf" or not hasattr(handle, "file"):
+    if not hasattr(handle, "file"):
+        return
+    if ext == "pdf":
+        pos = handle.file.tell()
+        head = handle.file.read(5)
+        handle.file.seek(pos)
+        if head != b"%PDF-":
+            raise HTTPException(status_code=400, detail="Invalid or corrupted PDF")
+        return
+    magic = _IMAGE_MAGIC.get(ext)
+    if magic is None:
         return
     pos = handle.file.tell()
-    head = handle.file.read(5)
+    head = handle.file.read(len(magic))
     handle.file.seek(pos)
-    if head != b"%PDF-":
-        raise HTTPException(status_code=400, detail="Invalid or corrupted PDF")
+    if head != magic:
+        raise HTTPException(status_code=400,
+                            detail=f"Invalid or corrupted image file (.{ext})")
 
 
 def save_file_handle(user_id: str, handle, ext: str, name: str = "", kind: str | None = None,

@@ -14,6 +14,8 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field, field_validator, model_validator
+
+from .no_nul import NoNulModel  # QA-022
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
@@ -57,7 +59,7 @@ def _db() -> OrmSession:
 # ---- pydantic ----
 
 
-class NameRequest(BaseModel):
+class NameRequest(NoNulModel):
     name: str = Field(min_length=1, max_length=200)
 
     @field_validator("name")
@@ -69,11 +71,11 @@ class NameRequest(BaseModel):
         return v
 
 
-class AttachRequest(BaseModel):
+class AttachRequest(NoNulModel):
     file_id: str = Field(min_length=1, max_length=64)
 
 
-class AskScopedRequest(BaseModel):
+class AskScopedRequest(NoNulModel):
     question: str = Field(min_length=1, max_length=2000)
     session_id: str | None = Field(default=None, max_length=64)
 
@@ -101,7 +103,7 @@ WS_DEFAULTS = {"type": "research_paper", "output_language": "en",
                "citation_style": "apa7"}
 
 
-class WorkspaceCreateRequest(BaseModel):
+class WorkspaceCreateRequest(NoNulModel):
     """POST /api/workspaces: name wajib non-blank; type wajib di kontrak baru
     tapi request lama {"name"} tetap 201 via default (backward compat).
 
@@ -169,7 +171,7 @@ class WorkspaceCreateRequest(BaseModel):
         return self
 
 
-class WorkspacePatchRequest(BaseModel):
+class WorkspacePatchRequest(NoNulModel):
     """PATCH /api/workspaces/{wid}: name opsional (wave7) + type opsional (W9-B1)."""
 
     name: str | None = Field(default=None, min_length=1, max_length=200)
@@ -191,7 +193,7 @@ class WorkspacePatchRequest(BaseModel):
         return v or None
 
 
-class ProjectPatchRequest(BaseModel):
+class ProjectPatchRequest(NoNulModel):
     """PATCH .../projects/{pid}: name opsional (wave7) + purpose/status opsional (W9-B1)."""
 
     name: str | None = Field(default=None, min_length=1, max_length=200)
@@ -655,7 +657,7 @@ def project_upload(wid: str, pid: str, file: UploadFile = File(...),
 PAPER_TEXT_MAX_CHARS = 200_000
 
 
-class PaperDocumentRequest(BaseModel):
+class PaperDocumentRequest(NoNulModel):
     """Paper dari literature screening disimpan jadi dokumen project.
 
     konten = text atau abstract (satu wajib non-kosong). url hanya metadata
@@ -692,6 +694,28 @@ def add_document_from_paper(pid: str, req: PaperDocumentRequest,
         if p is None:
             raise HTTPException(status_code=404, detail="Project not found")
         _owned_project(db, user, p.workspace_id, pid)
+        # QA-053: paper sama bisa ditambahkan dua kali (bulk + individual) ->
+        # duplikat baris di project. Dedup murah: url sama ATAU (title+year)
+        # sama pada dokumen source=search_saved di project ini -> 409 dengan
+        # file_id existing (klien memperlakukan sebagai sudah-ada, bukan error).
+        from .db import WorkspaceFile as _WF
+
+        existing = db.execute(
+            select(_WF).join(Document, Document.file_id == _WF.id)
+            .where(Document.project_id == pid,
+                   _WF.source == "search_saved",
+                   _WF.paper_url.isnot(None) if req.url else _WF.paper_url.is_(None),
+                   _WF.paper_url == req.url if req.url else _WF.paper_title == req.title,
+                   (_WF.paper_year == req.year) if req.year is not None else True)
+        ).scalars().first()
+        if existing is not None and (
+                (req.url and existing.paper_url == req.url)
+                or (not req.url and existing.paper_title == req.title
+                    and (req.year is None or existing.paper_year == req.year))):
+            raise HTTPException(
+                status_code=409,
+                detail={"reason": "paper already added to this project",
+                        "file_id": existing.id})
         text = (req.text or "").strip() or (req.abstract or "").strip()
         if not text:
             raise HTTPException(status_code=422, detail="text or abstract must be a non-empty string")

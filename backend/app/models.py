@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field, field_validator
 
+from .no_nul import NoNulModel  # QA-022: semua request model cek NUL
+
 
 class CredibilityResult(BaseModel):
     score: int = Field(ge=0, le=100)
@@ -68,7 +70,7 @@ class CredibilityResultV2(BaseModel):
     weights: dict[str, int] = {}
 
 
-class SearchRequest(BaseModel):
+class SearchRequest(NoNulModel):
     query: str = Field(min_length=1, max_length=500)
 
 
@@ -120,7 +122,7 @@ class ExportResponse(BaseModel):
 # ---- Wave 2 ----
 
 
-class SignupRequest(BaseModel):
+class SignupRequest(NoNulModel):
     email: str = Field(min_length=3, max_length=255)
     password: str = Field(min_length=8, max_length=128)
     name: str = ""
@@ -132,12 +134,12 @@ class AuthResponse(BaseModel):
     email: str
 
 
-class LoginRequest(BaseModel):
+class LoginRequest(NoNulModel):
     email: str = Field(min_length=3, max_length=255)
     password: str = Field(min_length=1, max_length=128)
 
 
-class ProfileRequest(BaseModel):
+class ProfileRequest(NoNulModel):
     field: str = Field(default="", max_length=255)
     department: str = Field(default="", max_length=255)
     research_topic: str = Field(default="", max_length=500)
@@ -233,7 +235,7 @@ class TopicDetailResponse(BaseModel):
     draft_id: str | None = None
 
 
-class StartResearchRequest(BaseModel):
+class StartResearchRequest(NoNulModel):
     purpose: str = Field(default="", max_length=64)
     title: str = Field(default="", max_length=300)
 
@@ -270,7 +272,7 @@ class SummaryResponse(BaseModel):
     claims: list[dict] = []
 
 
-class DraftCreateRequest(BaseModel):
+class DraftCreateRequest(NoNulModel):
     style: str = "ieee"
 
     @field_validator("style")
@@ -282,7 +284,7 @@ class DraftCreateRequest(BaseModel):
         return v
 
 
-class DraftPatchRequest(BaseModel):
+class DraftPatchRequest(NoNulModel):
     sections: dict[str, str] | None = None
     style: str | None = None
 
@@ -346,16 +348,16 @@ class ConvertResponse(BaseModel):
     file_ids: list[str] = []  # images -> per-page PNGs
 
 
-class MergeRequest(BaseModel):
+class MergeRequest(NoNulModel):
     file_ids: list[str] = Field(min_length=2, max_length=20)
 
 
-class SplitRequest(BaseModel):
+class SplitRequest(NoNulModel):
     file_id: str
     pages: str = Field(min_length=1, max_length=500)
 
 
-class CompressRequest(BaseModel):
+class CompressRequest(NoNulModel):
     file_id: str
     level: str = "standard"
 
@@ -368,7 +370,7 @@ class CompressRequest(BaseModel):
         return v
 
 
-class ConvertRequest(BaseModel):
+class ConvertRequest(NoNulModel):
     file_id: str
     target: str
 
@@ -381,7 +383,7 @@ class ConvertRequest(BaseModel):
         return v
 
 
-class ChatPdfRequest(BaseModel):
+class ChatPdfRequest(NoNulModel):
     question: str = Field(min_length=1, max_length=2000)
     action: str | None = None  # "eli5" or None
     page: int | None = Field(default=None, ge=1)
@@ -407,7 +409,7 @@ class ChatPdfResponse(BaseModel):
     citations: list[Citation]
 
 
-class TranslateRequest(BaseModel):
+class TranslateRequest(NoNulModel):
     direction: str
     page: int | None = Field(default=None, ge=1)
 
@@ -439,7 +441,7 @@ class SttJobResponse(BaseModel):
     error: str | None = None  # not configured|failed|too long
 
 
-class SummarizeRequest(BaseModel):
+class SummarizeRequest(NoNulModel):
     actions: list[str] = Field(min_length=1, max_length=2)
 
     @field_validator("actions")
@@ -456,7 +458,7 @@ class SummarizeResponse(BaseModel):
     key_quotes: list[str] = []
 
 
-class MediaExportRequest(BaseModel):
+class MediaExportRequest(NoNulModel):
     format: str = "docx"
 
     @field_validator("format")
@@ -468,7 +470,7 @@ class MediaExportRequest(BaseModel):
         return v
 
 
-class MatrixRequest(BaseModel):
+class MatrixRequest(NoNulModel):
     topic_id: str = Field(min_length=1, max_length=64)
     refresh: bool = False
 
@@ -494,7 +496,7 @@ class CleanupResponse(BaseModel):
     ttl_hours: float
 
 
-class SavePaperRequest(BaseModel):
+class SavePaperRequest(NoNulModel):
     paper_id: str = Field(min_length=1, max_length=64)
 
 
@@ -507,7 +509,7 @@ class SavePaperResponse(BaseModel):
 # ---- Wave 5 F4: research assistant ----
 
 
-class AskRequest(BaseModel):
+class AskRequest(NoNulModel):
     file_id: str = Field(min_length=1, max_length=64)
     question: str = Field(min_length=1, max_length=2000)
 
@@ -548,7 +550,7 @@ class AskResponse(BaseModel):
 # ---- Wave 6: rule-based research advisor ----
 
 
-class AdvisorRequest(BaseModel):
+class AdvisorRequest(NoNulModel):
     file_id: str = Field(min_length=1, max_length=64)
 
 

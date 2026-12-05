@@ -99,6 +99,8 @@ def doc_chunks(row) -> list[Chunk]:
         except Exception:
             raise HTTPException(status_code=400, detail="Invalid or corrupted PDF")
         try:
+            if doc.needs_pass:  # QA-021: encrypted PDF -> 400, bukan 500
+                raise HTTPException(status_code=400, detail="PDF is password protected")
             chunks: list[Chunk] = []
             idx = 0
             for i, page in enumerate(doc, 1):
@@ -233,11 +235,13 @@ def _citation(c: Chunk) -> AskResultCitation:
 
 def compose_extractive(question: str, chunks: list[Chunk]) -> dict[str, Any]:
     """Deterministic: quote the top BM25 segments with citations."""
-    lines = ["extractive mode (no AI) — top matching segments from the document:"]
+    # QA-033: teks user-facing humanis — tanpa "extractive mode"/"segment N"
+    # (istilah implementasi). Jumlah segmen tetap akurat untuk sitaan.
+    lines = ["The AI assistant is not available right now, so here are the most relevant passages from your document:"]
     citations = []
     for rank, c in enumerate(chunks[:3], 1):
         quote = c.text[:500].replace("\n", " ").strip()
-        lines.append(f'[{rank}] (page {c.page}, segment {c.segment_index}) "{quote}"')
+        lines.append(f'[{rank}] (page {c.page}) "{quote}"')
         citations.append(_citation(c))
     return {"answer": "\n".join(lines), "citations": citations}
 

@@ -149,11 +149,16 @@ def _open_pdf_safe(path: str) -> "fitz.Document":
 
     appsec F1 T-1: every fitz.open on user-supplied PDF bytes must go through
     this guard so a corrupt file fails as 400, never as an unhandled 500.
+    QA-021: encrypted/password-protected PDF -> 400 juga (sebelumnya 500).
     """
     try:
-        return fitz.open(path)
+        doc = fitz.open(path)
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid or corrupted PDF")
+    if doc.needs_pass:  # QA-021: password-protected
+        doc.close()
+        raise HTTPException(status_code=400, detail="PDF is password protected")
+    return doc
 
 
 def _open_owned_pdf(user: User, file_id: str) -> tuple[WorkspaceFile, "fitz.Document"]:
@@ -383,6 +388,12 @@ def pdf_compress(req: CompressRequest, user: User = Depends(current_user)) -> Co
             out.close()
     finally:
         doc.close()
+    # QA-044: kompresi tidak boleh memperbesar file (standard raster
+    # menghasilkan 22x lebih besar untuk PDF teks kecil). Bila output >=
+    # input, kembalikan bytes asli — 'compress' tidak pernah regresif.
+    if len(data) >= before:
+        with open(row.storage_path, "rb") as f:
+            data = f.read()
     out_row = _save(user, data, "pdf", f"compressed-{req.level}.pdf")
     _job(user, "compress", [req.file_id], out_row.id, {"level": req.level})
     return CompressResponse(
@@ -446,6 +457,17 @@ def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> Conv
         raise HTTPException(status_code=400, detail="Source must be a PDF")
     doc = _open_pdf_safe(src.storage_path)
     try:
+        # QA-042: PDF hasil scan (image-only) tidak punya text layer.
+        # Konversi txt/md lama menghasilkan file kosong + 200 OK tanpa OCR.
+        # Deteksi: tidak ada page dengan karakter yang bisa diekstrak ->
+        # 422 dengan pesan jelas (jalur OCR eksplisit belum tersedia).
+        if req.target in ("txt", "md", "html", "docx"):
+            if not any(page.get_text().strip() for page in doc):
+                raise HTTPException(
+                    status_code=422,
+                    detail=("This PDF has no extractable text (likely a scanned "
+                            "document). OCR is not supported yet — upload a "
+                            "text-based PDF or paste the text manually."))
         if req.target == "txt":
             text = "\n\n".join(page.get_text() for page in doc)
             out_row = _save_new(user, src, text.encode(), "txt", "converted")  # B5

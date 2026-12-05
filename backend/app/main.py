@@ -21,6 +21,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
+from .no_nul import NoNulModel  # QA-022
+
 from .langdetect import detect_language, translate_text  # M8b B7/poin 21
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session as OrmSession
@@ -287,7 +289,7 @@ def transcribe_targets(ext: str = Query(min_length=1, max_length=8),
 # ---- M8b poin 21 (RUN_ID=473942a4): POST /api/ask-relevance ----
 
 
-class AskRelevancePaper(BaseModel):
+class AskRelevancePaper(NoNulModel):
     """Paper yang ditanyakan: judul wajib; abstrak/DOI/link opsional."""
 
     title: str = Field(min_length=1, max_length=500)
@@ -297,7 +299,7 @@ class AskRelevancePaper(BaseModel):
     language: str | None = Field(default=None, max_length=16)
 
 
-class AskRelevanceRequest(BaseModel):
+class AskRelevanceRequest(NoNulModel):
     query: str = Field(min_length=1, max_length=500)  # topik/queries project
     paper: AskRelevancePaper
 
@@ -704,22 +706,32 @@ async def research_run(topic_id: str, user: User = Depends(current_user)) -> dic
 
         fetched = await guided_fetch(profile, limit=100)
         papers = fetched["papers"]
+        # QA-040: identified = total record dari sumber SEBELUM dedup.
+        # guided_fetch sudah dedup di internalnya; identified dihitung dari
+        # per_source counts + duplicates yang dibuang guided_fetch sendiri.
+        per_source_total = sum(v.get("count") or 0
+                               for v in (fetched.get("per_source") or {}).values())
+        guided_dupes = fetched.get("duplicates_removed", 0)
+        identified_total = per_source_total or (len(papers) + guided_dupes)
+        chain_dupes = 0
         rubric = {p2.id: score_paper(p2) for p2 in papers}
         rows = prisma_pipeline(papers, profile, rubric)
-        stages = prisma_counts(rows, fetched.get("duplicates_removed", 0))
-        # dedup info: guided_fetch already dedups; count = merged - unique
-        # guided_fetch returns unique set; duplicates count comes from its dedup step
-        stages["duplicates_removed"]["count"] = fetched.get("duplicates_removed", stages["duplicates_removed"]["count"])
+        stages = prisma_counts(rows, guided_dupes, identified=identified_total)
 
         # W13 F2: citation-chain depth-1 from top-3 seeds (by citation count)
         seeds = sorted(papers, key=lambda p: p.citation_count or 0, reverse=True)[:3]
         chain = await citation_chain_expansion(seeds, max_extra=30)
         if chain:
-            papers = papers + chain
-            rubric.update({p2.id: score_paper(p2) for p2 in chain if p2.id not in rubric})
+            # QA-040: chain paper di-dedup ulang melawan set existing —
+            # chain bisa memuat duplikat DOI/title dari hasil pencarian
+            # (117 unik + 2 duplikat = 119 tidak koheren).
+            merged_all = papers + chain
+            papers, chain_dupes = dedup(merged_all)
+            identified_total += len(chain)
+            rubric = {p2.id: score_paper(p2) for p2 in papers}
             rows = prisma_pipeline(papers, profile, rubric)
-            stages = prisma_counts(rows, fetched.get("duplicates_removed", 0))
-            stages["duplicates_removed"]["count"] = fetched.get("duplicates_removed", stages["duplicates_removed"]["count"])
+        stages = prisma_counts(rows, guided_dupes + chain_dupes,
+                               identified=identified_total)
         # W13 F2: Unpaywall OA enrichment (best-effort, silent skip)
         await unpaywall_enrich(papers)
 

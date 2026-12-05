@@ -102,7 +102,7 @@ def test_ask_md_extractive_quote_and_citation(client):
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["mode"] == "extractive"
-    assert "extractive mode (no AI)" in body["answer"]
+    assert "AI assistant is not available" in body["answer"]
     # grounded: answer quotes source text
     assert "thylakoid membrane" in body["answer"]
     # >=1 valid citation
@@ -177,7 +177,7 @@ def test_provider_extractive_label_present(client):
     fid = upload(client, h, MD_DOC.encode(), "photo.md")
     body = ask(client, h, fid, "What is produced in light reactions?").json()
     assert body["mode"] == "extractive"
-    assert body["answer"].startswith("extractive mode (no AI)")
+    assert body["answer"].startswith("The AI assistant is not available")
 
 
 # ---- F4-4: cross-user 404 ----
@@ -229,7 +229,7 @@ def test_auto_fallback_extractive_when_ilmu_down(client, monkeypatch):
     assert r.status_code == 200, r.text  # NOT 503
     body = r.json()
     assert body["mode"] == "extractive", body
-    assert "extractive mode (no AI)" in body["answer"]
+    assert "AI assistant is not available" in body["answer"]
     assert body["citations"]
 
 

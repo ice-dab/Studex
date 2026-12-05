@@ -12,6 +12,8 @@ from typing import Any
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
+
+from .no_nul import NoNulModel  # QA-022
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as OrmSession
 
@@ -65,7 +67,7 @@ def _source_out(s: ProjectSource) -> dict[str, Any]:
             "created_at": s.created_at.isoformat() if s.created_at else None}
 
 
-class SourceRequest(BaseModel):
+class SourceRequest(NoNulModel):
     """Manual add. DOI optional (verified when present); title required."""
 
     title: str = Field(min_length=1, max_length=500)
@@ -201,7 +203,7 @@ def delete_source(pid: str, sid: str, user=Depends(current_user)) -> dict:
 # ---- per-project advisor: reads ONLY this project (IDOR 404) ----
 
 
-class ProjectAskRequest(BaseModel):
+class ProjectAskRequest(NoNulModel):
     question: str = Field(min_length=1, max_length=2000)
     session_id: str | None = Field(default=None, max_length=64)
 

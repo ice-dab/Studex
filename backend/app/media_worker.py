@@ -169,6 +169,14 @@ def _run_one(job_id: str) -> None:
     finally:
         stop_ticker(ticker)
 
+    # QA-047: media hening -> whisper tiny berhalusinasi teks ('You') dan
+    # worker menyimpannya sebagai transcript 'done'. Gate: tidak ada
+    # segmen terdeteksi -> job gagal jujur, bukan transcript sampah.
+    if not raw:
+        _update(job_id, status="failed", error="no speech detected",
+                finished_at=_utcnow())
+        return
+
     segments = media.diarize(raw)
     db = SessionLocal()
     try:
