@@ -105,7 +105,7 @@ export function Logo({ size = 32, dark = false }: { size?: number; dark?: boolea
   return (
     <span className="flex items-center gap-2.5">
       <LogoMark size={size} />
-      <span className={`font-serif text-lg font-semibold ${dark ? "text-white" : "text-ink2"}`}>Studex</span>
+      <span className={`font-serif text-lg font-semibold ${dark ? "text-white" : "text-ink2"}`}>Situdex</span>
     </span>
   );
 }

@@ -305,7 +305,7 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
               {projects.map((p) => (
                 <li key={p.id}>
                   <button type="button" disabled={saving} onClick={() => void saveTo(p)}
-                    className="min-h-[44px] w-full rounded-[6px] px-2 py-1.5 text-left transition-colors hover:bg-[var(--hover)] disabled:opacity-50">
+                    className="min-h-[44px] w-full rounded-[8px] px-2 py-1.5 text-left transition-colors hover:bg-[var(--hover)] disabled:opacity-50">
                     {p.name} <span className="v2-meta">({p.wname})</span>
                   </button>
                 </li>

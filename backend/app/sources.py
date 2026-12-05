@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import difflib
+import html
 import os
 import re
 import time
@@ -21,15 +22,19 @@ from .models import Paper
 SEMANTIC_SCHOLAR_URL = "https://api.semanticscholar.org/graph/v1/paper/search"
 OPENALEX_URL = "https://api.openalex.org/works"
 CROSSREF_URL = "https://api.crossref.org/works"
-CORE_API_URL = "https://api.core.ac.uk/v3/search/works"
+CORE_API_URL = "https://api.core.ac.uk/v3/search/works/"  # trailing slash: CORE 301-redirect tanpa ini, httpx default tidak follow
 UNPAYWALL_URL = "https://api.unpaywall.org/v2"
 
 TTL_SECONDS = 900  # ~15 min, per PRD
-_cache: dict[str, tuple[float, list[Paper]]] = {}
+_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 _cache_max = 128
 
 FETCH_TIMEOUT = 15  # per attempt, W13 (was 10)
 RETRIES = 1  # one retry per source, W13
+RETRY_AFTER_DEFAULT = 30.0  # 429 tanpa header Retry-After
+RETRY_AFTER_CAP = 60.0  # cap jeda tunggu 429 utk dev UX — jangan blok request lebih
+RATE_LIMIT_COOLDOWN = 90  # negative cache 429 per sumber, 60–120s (anti burst)
+_neg_cache: dict[str, float] = {}  # source -> cooldown deadline (time.monotonic())
 
 LEVEL_SYNONYMS: dict[str, list[str]] = {
     "undergraduate": ["undergraduate", "introduction", "tutorial", "survey"],
@@ -61,17 +66,17 @@ def compose_query(profile: dict[str, Any]) -> str:
     return " ".join(parts[:3]) or " ".join(topic) or "research"
 
 
-def _get_cache(key: str) -> list[Paper] | None:
+def _get_cache(key: str) -> dict[str, Any] | None:
     hit = _cache.get(key)
     if hit and hit[0] > time.monotonic():
         return hit[1]
     return None
 
 
-def _set_cache(key: str, papers: list[Paper]) -> None:
+def _set_cache(key: str, payload: dict[str, Any]) -> None:
     if len(_cache) > _cache_max:  # simple reset — small local app
         _cache.clear()
-    _cache[key] = (time.monotonic() + TTL_SECONDS, papers)
+    _cache[key] = (time.monotonic() + TTL_SECONDS, payload)
 
 
 def _ss_headers() -> dict[str, str]:
@@ -79,23 +84,49 @@ def _ss_headers() -> dict[str, str]:
     return {"x-api-key": key} if key else {}
 
 
-async def _fetch_with_retry(fetcher, *args):
-    """One retry per source (W13); caller handles final failure gracefully."""
+def _retry_after_seconds(exc: Exception) -> float:
+    """429: baca header Retry-After (default 30s), cap 60s utk dev UX."""
+    resp = getattr(exc, "response", None)
+    raw = resp.headers.get("Retry-After") if resp is not None else None
+    try:
+        val = float(raw) if raw else RETRY_AFTER_DEFAULT
+    except ValueError:
+        val = RETRY_AFTER_DEFAULT
+    return max(0.0, min(val, RETRY_AFTER_CAP))
+
+
+async def _fetch_with_retry(fetcher, *args, **kwargs):
+    """One retry per source (W13); caller handles final failure gracefully.
+
+    429 khusus (bug rl-20261205): tunggu sesuai Retry-After (cap 60s) sekali,
+    lalu retry. Non-429 tetap jeda 0.5s seperti sebelumnya.
+    """
     last: Exception | None = None
     for _ in range(RETRIES + 1):
         try:
-            return await fetcher(*args)
+            return await fetcher(*args, **kwargs)
         except Exception as e:  # noqa: BLE001 — degrade, never raise
             last = e
-            await asyncio.sleep(0.5)
+            if _is_429(e):
+                # retry terakhir 429: jangan tidur lagi, langsung lempar
+                if _ == RETRIES:
+                    break
+                await asyncio.sleep(_retry_after_seconds(e))
+            else:
+                await asyncio.sleep(0.5)
     raise last or RuntimeError("fetch failed")
+
+
+def _is_429(exc: Exception) -> bool:
+    resp = getattr(exc, "response", None)
+    return getattr(resp, "status_code", None) == 429
 
 
 async def _fetch_semantic_scholar(query: str, limit: int) -> list[Paper]:
     params = {
         "query": query,
         "limit": min(limit, 100),
-        "fields": "title,authors,year,citationCount,isRetracted,externalIds,venue,url,publicationVenue,publicationTypes,abstract,openAccessPdf",
+        "fields": "title,authors,year,citationCount,externalIds,venue,url,publicationVenue,publicationTypes,abstract,openAccessPdf",
     }
     async with httpx.AsyncClient(timeout=FETCH_TIMEOUT) as client:
         r = await client.get(SEMANTIC_SCHOLAR_URL, params=params, headers=_ss_headers())
@@ -112,15 +143,15 @@ async def _fetch_semantic_scholar(query: str, limit: int) -> list[Paper]:
         abstract = (it.get("abstract") or "").strip()
         out.append(Paper(
             id=it.get("paperId") or "",
-            title=it.get("title") or "",
-            authors=[a.get("name") or "" for a in (it.get("authors") or [])],
+            title=_clean_text(it.get("title")),
+            authors=_clean_authors([a.get("name") or "" for a in (it.get("authors") or [])]),
             year=it.get("year"),
             citation_count=it.get("citationCount") or 0,
-            is_retracted=bool(it.get("isRetracted")),
+            is_retracted=False,  # ponytail: S2 API tidak dukung field isRetracted (400); retraction flag via Crossref update_to
             doi=doi,
             source_url=(f"https://doi.org/{doi}" if doi else (it.get("url") or None)),
-            journal=venue or None,
-            publisher=(it.get("publicationVenue") or {}).get("publisher") or None,
+            journal=_clean_text(venue) or None,
+            publisher=_clean_text((it.get("publicationVenue") or {}).get("publisher")) or None,
             doc_type=doc_type,
             has_abstract=bool(abstract),
             oa_url=oa_pdf or None,
@@ -179,12 +210,38 @@ def _clean_jats(abstract: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def _clean_text(raw: str | None) -> str:
+    """QA-041: normalisasi teks provider di boundary ingest.
+
+    Crossref (kadang OpenAlex) mengirim JATS/micro-markup plus entity HTML
+    ('&lt;b&gt;', '&amp;') yang tersimpan mentah lalu bocor ke judul, abstrak,
+    nama jurnal, sitasi. html.unescape DULU (entity bisa membungkus tag:
+    '&lt;b&gt;'), lalu strip tag, lalu rapikan whitespace. Untuk teks polos
+    tanpa entity/tag hasil identik — jadi aman dipakai untuk semua provider.
+    """
+    if not raw:
+        return ""
+    text = html.unescape(raw)
+    # loop: unescape bisa memunculkan entity baru ('&amp;amp;')
+    prev = None
+    while text != prev:
+        prev = text
+        text = html.unescape(text)
+    text = re.sub(r"<[^>]+>", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _clean_authors(authors: list[str]) -> list[str]:
+    return [a for a in (_clean_text(a) for a in authors) if a]
+
+
 def _oa_doc_type(t: str | None) -> str | None:
     return _OA_TYPE_MAP.get((t or "").lower())
 
 
-async def _fetch_openalex(query: str, limit: int) -> list[Paper]:
-    """OpenAlex search. Cursor pagination when limit > 100 (mailto pool helps)."""
+async def _fetch_openalex(query: str, limit: int, language: str | None = None) -> list[Paper]:
+    """OpenAlex search. Cursor pagination when limit > 100 (mailto pool helps).
+    M8b B7: param language (default EN) — filter hasil non-EN sejak sumber."""
     collected: list[Paper] = []
     cursor: str | None = "*"
     remaining = limit
@@ -197,6 +254,8 @@ async def _fetch_openalex(query: str, limit: int) -> list[Paper]:
                 "select": OA_SELECT,
                 "cursor": cursor,
             }
+            if language:
+                params["language"] = language  # B7: e.g. 'en'
             key = os.environ.get("OPENALEX_API_KEY")
             headers = {"api_key": key} if key else {}  # keyless works; mailto improves pool
             email = os.environ.get("OPENALEX_EMAIL", "team@studex.app")  # polite placeholder
@@ -213,20 +272,21 @@ async def _fetch_openalex(query: str, limit: int) -> list[Paper]:
                 oa_info = it.get("open_access") or {}
                 collected.append(Paper(
                     id=(it.get("id") or "").replace("https://openalex.org/", ""),
-                    title=(it.get("title") or it.get("display_name") or ""),
-                    authors=[a.get("author", {}).get("display_name") or "" for a in (it.get("authorships") or [])],
+                    title=_clean_text(it.get("title") or it.get("display_name")),
+                    authors=_clean_authors([a.get("author", {}).get("display_name") or "" for a in (it.get("authorships") or [])]),
                     year=it.get("publication_year"),
                     citation_count=it.get("cited_by_count") or 0,
                     is_retracted=bool(it.get("is_retracted")),
                     doi=doi,
                     source_url=doi and f"https://doi.org/{doi}" or (it.get("id") or None),
-                    journal=source.get("display_name") or None,
-                    publisher=(source.get("host_organization_name") if isinstance(source.get("host_organization_name"), str) else None),
+                    journal=_clean_text(source.get("display_name")) or None,
+                    publisher=(_clean_text(source.get("host_organization_name"))
+                               if isinstance(source.get("host_organization_name"), str) else None),
                     doc_type=_oa_doc_type(it.get("type")),
                     language=(it.get("language") or None),
                     fwci=it.get("fwci"),
                     has_abstract=_oa_abstract_present(it.get("abstract_inverted_index")),
-                    abstract=_oa_abstract(it.get("abstract_inverted_index")),
+                    abstract=_clean_text(_oa_abstract(it.get("abstract_inverted_index"))) or None,
                     oa_url=oa_info.get("oa_url"),
                     is_doaj=bool(source.get("is_in_doaj")),
                     venue_h_index=source.get("h_index") if isinstance(source.get("h_index"), int) else None,
@@ -243,7 +303,11 @@ async def _fetch_crossref(query: str, limit: int) -> list[Paper]:
     params = {
         "query.bibliographic": query,
         "rows": min(limit, 100),
-        "select": "DOI,title,author,issued,container-title,publisher,is-referenced-by-count,type,abstract,update-to,language",
+        # ponytail: 'language' tidak valid lagi di select Crossref (API kini
+        # 400 "select-not-available") — kolom Paper.language jadi None dari
+        # sumber ini; upgrade: pakai field 'language' non-select bila API
+        # menyediakannya kembali.
+        "select": "DOI,title,author,issued,container-title,publisher,is-referenced-by-count,type,abstract,update-to",
     }
     async with httpx.AsyncClient(timeout=FETCH_TIMEOUT) as client:
         r = await client.get(CROSSREF_URL, params=params)
@@ -255,13 +319,22 @@ async def _fetch_crossref(query: str, limit: int) -> list[Paper]:
         if not doi:
             continue
         title = " ".join(it.get("title") or [])
+        # QA-041: Crossref kirim entity + JATS di title/abstract/journal
+        title = _clean_text(title)
         year = None
         issued = (it.get("issued") or {}).get("date-parts") or []
         if issued and isinstance(issued[0], list) and issued[0]:
             year = issued[0][0]
-        authors = [(a.get("family", "") + " " + a.get("given", "")).strip()
-                   for a in (it.get("author") or [])]
-        journal = " ".join(it.get("container-title") or []) or None
+        # QA-039: Crossref family/given terbalik konvensi penyimpanan.
+        # Provider lain memberi 'Given Family'; APA/IEEE formatter di
+        # citations.py/drafts.py mengasumsikan 'Given Family'. Simpan
+        # normal yang sama supaya 'Marianus, D.' (family=Dabingaya,
+        # given=Marianus) benar, bukan 'Dabingaya, M.'.
+        authors = _clean_authors([
+            ((a.get("given", "") + " " + a.get("family", "")) if (a.get("given") or a.get("family"))
+             else (a.get("name") or ""))  # QA-041: entity di nama org juga dibersihkan
+            for a in (it.get("author") or [])])
+        journal = _clean_text(" ".join(it.get("container-title") or [])) or None
         update_to = it.get("update-to") or {}
         is_retracted = str((update_to.get("type") or "")).lower() == "retraction"
         doc_type = "article" if (it.get("type") or "") in ("journal-article", "proceedings-article") else None
@@ -277,10 +350,10 @@ async def _fetch_crossref(query: str, limit: int) -> list[Paper]:
             doi=doi,
             source_url=f"https://doi.org/{doi}",
             journal=journal,
-            publisher=it.get("publisher") or None,
+            publisher=_clean_text(it.get("publisher")) or None,
             doc_type=doc_type,
             has_abstract=bool((it.get("abstract") or "").strip()),
-            abstract=_clean_jats(it.get("abstract") or "") or None,
+            abstract=_clean_text(_clean_jats(it.get("abstract") or "")) or None,
             language=it.get("language") or None,
         ))
     return out
@@ -303,13 +376,13 @@ async def _fetch_core(query: str, limit: int) -> list[Paper]:
     for it in (results or []):
         out.append(Paper(
             id=str(it.get("id") or ""),
-            title=it.get("title") or "",
-            authors=[a.get("name") or "" for a in (it.get("authors") or [])],
+            title=_clean_text(it.get("title")),
+            authors=_clean_authors([a.get("name") or "" for a in (it.get("authors") or [])]),
             year=it.get("yearPublished") or it.get("publicationYear"),
             citation_count=it.get("citationCount") or 0,
             doi=it.get("doi") or None,
             source_url=(it.get("downloadUrl") or it.get("fullTextUrl") or None),
-            journal=(it.get("journals") or [{}])[0].get("title") if it.get("journals") else None,
+            journal=_clean_text((it.get("journals") or [{}])[0].get("title")) if it.get("journals") else None,
             doc_type=_oa_doc_type(it.get("documentType") or it.get("document_type")),
             language=it.get("language") or None,
             oa_url=it.get("downloadUrl") or None,
@@ -473,20 +546,21 @@ async def citation_chain_expansion(seeds: list[Paper], max_extra: int = 30) -> l
                 oa_info = it.get("open_access") or {}
                 out.append(Paper(
                     id=(it.get("id") or "").replace("https://openalex.org/", ""),
-                    title=(it.get("title") or ""),
-                    authors=[a.get("author", {}).get("display_name") or "" for a in (it.get("authorships") or [])],
+                    title=_clean_text(it.get("title")),
+                    authors=_clean_authors([a.get("author", {}).get("display_name") or "" for a in (it.get("authorships") or [])]),
                     year=it.get("publication_year"),
                     citation_count=it.get("cited_by_count") or 0,
                     is_retracted=bool(it.get("is_retracted")),
                     doi=doi,
                     source_url=doi and f"https://doi.org/{doi}" or (it.get("id") or None),
-                    journal=source.get("display_name") or None,
-                    publisher=source.get("host_organization_name") if isinstance(source.get("host_organization_name"), str) else None,
+                    journal=_clean_text(source.get("display_name")) or None,
+                    publisher=(_clean_text(source.get("host_organization_name"))
+                               if isinstance(source.get("host_organization_name"), str) else None),
                     doc_type=_oa_doc_type(it.get("type")),
                     language=it.get("language") or None,
                     fwci=it.get("fwci"),
                     has_abstract=_oa_abstract_present(it.get("abstract_inverted_index")),
-                    abstract=_oa_abstract(it.get("abstract_inverted_index")),
+                    abstract=_clean_text(_oa_abstract(it.get("abstract_inverted_index"))) or None,
                     oa_url=oa_info.get("oa_url"),
                     is_doaj=bool(source.get("is_in_doaj")),
                     venue_h_index=source.get("h_index") if isinstance(source.get("h_index"), int) else None,
@@ -506,62 +580,139 @@ _SOURCE_FETCHERS = {
 }
 
 
-async def guided_fetch(profile: dict[str, Any], limit: int = 20) -> dict[str, Any]:
-    """F01b/W13: compose query, fetch all sources in parallel (retry x1 each),
-    dedup (DOI + exact title + fuzzy). Target: raise limit for dedup >= 100.
+def source_errors_of(fetched: dict[str, Any]) -> list[dict[str, str]]:
+    """M8b: {source, reason} untuk FE 'sumber X tidak tersedia'."""
+    out: list[dict[str, str]] = []
+    for e in fetched.get("source_errors") or []:
+        if isinstance(e, dict):
+            out.append({"source": e.get("source", ""), "reason": e.get("reason", "")})
+        else:  # legacy "name: reason" string
+            name, _, reason = str(e).partition(":")
+            out.append({"source": name.strip(), "reason": reason.strip()})
+    return out
 
-    Never raises on source failure — degrades gracefully. Returns
-    {query, papers, sources_used, errors, duplicates_removed, progress}.
+
+async def guided_fetch(profile: dict[str, Any], limit: int = 20) -> dict[str, Any]:
+    """M8b B4: dua query (frasa + kata kunci) fetch paralel per sumber,
+    dedup, rerank relevansi. Never raises on source failure.
+
+    Returns {query, queries, papers, sources_used, source_errors, errors,
+    duplicates_removed, relevance_dropped, progress, per_source}.
     """
+    from .credibility import score_paper
+    from .relevance import expand_query, rerank
+
     query = compose_query(profile)
-    cache_key = f"{query}:{limit}"
+    context = (profile.get("context") or profile.get("project_context") or "")
+    expansion = expand_query(query, context)
+    queries = expansion["queries"][:2]
+    cache_key = f"{query}|{context}|{limit}"
     cached = _get_cache(cache_key)
     if cached is not None:
-        return {"query": query, "papers": cached, "sources_used": ["cache"], "errors": [],
-                "duplicates_removed": 0, "progress": ["cache_hit"]}
+        return dict(cached, query=query, cache_hit=True)
+
+    now = time.monotonic()
+    # negative cache 429: sumber dalam cooldown -> skip task (graceful), tanpa
+    # memukul ulang API yang sudah throttle (bug rl-20261205)
+    rate_limited = [name for name, dl in _neg_cache.items() if dl > now]
 
     progress: list[str] = [f"query_expansion:{query}"]
-    tasks: dict[str, Any] = {}
+    tasks: dict[str, asyncio.Task] = {}
+    source_errors: list[dict[str, str]] = []
+    errors: list[str] = []
+    per_source: dict[str, dict[str, Any]] = {}
+    # M8b B7: default filter bahasa EN (preferensi user bila ada).
+    target_lang = (profile.get("language") or "en").strip().lower() or "en"
     for name, attr in _SOURCE_FETCHERS.items():
         if name == "core" and not os.environ.get("CORE_API_KEY"):
             progress.append("source_skipped:core:no_key")
             continue  # optional source: no task at all without key
+        if name in rate_limited:
+            progress.append(f"source_skipped:{name}:rate_limited")
+            per_source.setdefault(name, {"query": None, "count": 0})["error"] = "rate limited (cooldown)"
+            source_errors_entry = {"source": name, "reason": "rate limited (cooldown)"}
+            source_errors.append(source_errors_entry)
+            errors.append(f"{name}: rate limited (cooldown)")
+            continue
         fetcher = globals()[attr]
-        tasks[name] = asyncio.ensure_future(_fetch_with_retry(fetcher, query, limit))
-    errors: list[str] = []
-    results: dict[str, list[Paper]] = {}
+        for q in queries:
+            fq = name + ":" + q
+            kw = {"language": target_lang} if name == "openalex" else {}
+            tasks[fq] = asyncio.ensure_future(
+                _fetch_with_retry(fetcher, q, limit, **kw))
     done, pending = await asyncio.wait(
         tasks.values(), timeout=30, return_when=asyncio.ALL_COMPLETED,
     )
-    for name, task in tasks.items():
+    for fq, task in tasks.items():
+        name, q = fq.split(":", 1)
+        src = per_source.setdefault(name, {"query": None, "count": 0})
         if task in done and task.exception() is None:
-            results[name] = task.result()
-            progress.append(f"source_done:{name}:{len(results[name])}")
+            n = len(task.result())
+            src["count"] += n
+            if src["query"] is None or (src["query"] != queries[0] and q == queries[0]):
+                src["query"] = q
+            progress.append(f"source_done:{name}:{n}")
         else:
-            msg = f"{name}: unavailable"
-            if task in done and task.exception() is not None:
-                msg = f"{name}: {type(task.exception()).__name__}"
-            errors.append(msg)
-            progress.append(f"source_failed:{name}")
-    for name, task in tasks.items():
-        if name not in results and not task.done():
+            exc = task.exception() if task in done else None
+            resp = getattr(exc, "response", None) if exc is not None else None
+            status = getattr(resp, "status_code", None) if resp is not None else None
+            if task not in done or exc is None:
+                reason = "timeout"
+            elif status is not None:
+                reason = f"HTTP {status}"
+            else:
+                reason = f"error: {type(exc).__name__}"
+            if status == 429:
+                # negative cache: burst user tidak spam sumber yang throttle
+                _neg_cache[name] = time.monotonic() + RATE_LIMIT_COOLDOWN
+                reason = "rate limited (429)"
+            src["error"] = reason
+            source_errors.append({"source": name, "reason": reason})
+            errors.append(f"{name}: {reason}")
+            progress.append(f"source_failed:{name}:{reason}")
+    for fq, task in tasks.items():
+        if not task.done():
             task.cancel()
 
-    if not results:  # all dead
-        return {"query": query, "papers": [], "sources_used": [], "errors": errors,
-                "duplicates_removed": 0, "progress": progress}
+    if not any(v.get("count") for v in per_source.values()):
+        return {"query": query, "queries": queries, "papers": [], "sources_used": [],
+                "source_errors": source_errors, "errors": errors,
+                "duplicates_removed": 0, "relevance_dropped": [], "progress": progress,
+                "per_source": per_source}
 
     merged: list[Paper] = []
     sources_used: list[str] = []
     for name in ("semantic_scholar", "openalex", "crossref", "core"):
-        if name in results:
+        if per_source.get(name, {}).get("count"):
             sources_used.append(name)
-            for p in results[name]:
-                merged.append(p.model_copy(update={"source": name}))
+            for q in queries:
+                fq = name + ":" + q
+                task = tasks.get(fq)
+                if task and task in done and task.exception() is None:
+                    for p in task.result():
+                        merged.append(p.model_copy(update={"source": name}))
 
     progress.append(f"merged:{len(merged)}")
     unique, removed = dedup(merged)
     progress.append(f"deduped:{len(unique)}:-{removed}")
-    _set_cache(cache_key, unique)
-    return {"query": query, "papers": unique, "sources_used": sources_used, "errors": errors,
-            "duplicates_removed": removed, "progress": progress}
+    # M8b B7: paper non-EN yang lolos filter -> terjemahan judul+abstrak
+    # (label bahasa asli tetap; fallback jujur bila LLM tidak aktif).
+    from .langdetect import translate_text
+
+    for p in unique:
+        if (p.language or "").lower() in ("", "en"):
+            continue
+        p.translated_title = translate_text(p.title or "", target_lang)
+        if (p.abstract or "").strip():
+            p.translated_abstract = translate_text(p.abstract or "", target_lang)
+    # B4 rerank: relevansi dulu lalu kredibilitas; paper relevansi rendah dibuang
+    kept, relevance_dropped = rerank(unique, query, context,
+                                     credibility_of=lambda p: score_paper(p).score)
+    progress.append(f"reranked:{len(kept)}:-{len(relevance_dropped)}")
+    out = {"query": query, "queries": queries, "papers": kept,
+           "sources_used": sources_used, "source_errors": source_errors,
+           "errors": errors, "duplicates_removed": removed,
+           "relevance_dropped": [d["title"] for d in relevance_dropped],
+           "progress": progress, "per_source": per_source}
+    _set_cache(cache_key, out)
+    return out

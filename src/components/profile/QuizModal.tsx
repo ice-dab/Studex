@@ -146,7 +146,7 @@ export function QuizModal() {
             <p id={`${uid}-sub`} className="mt-1 text-[14px] text-[#5C5B53]">{t("q.sub")}</p>
           </div>
           <button type="button" onClick={skipAll} disabled={busy} aria-label={t("q.close")} data-testid="quiz-close"
-            className="v2-focus -mr-2 -mt-2 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-[#1A1A18] hover:bg-[#ECEBE4]">
+            className="v2-focus -mr-2 -mt-2 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[#1A1A18] hover:bg-[#ECEBE4]">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>

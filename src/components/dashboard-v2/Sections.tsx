@@ -7,17 +7,22 @@
 import Link from "next/link";
 import { COPY, pick, type Lang } from "./i18n";
 import { eyebrowDate, relDate, statusKind, useReveal, type DashData, type DashProject } from "./shared";
+import { wsTypeLabel } from "./wsTypeLabel";
 
 // ---- §5.4 Welcome ----
-export function Welcome({ lang, firstName, loading }: { lang: Lang; firstName: string | null; loading: boolean }) {
+export function Welcome({ lang, firstName, nameIsEmailDerived, loading }: { lang: Lang; firstName: string | null; nameIsEmailDerived?: boolean; loading: boolean }) {
   const name = firstName ?? "there";
+  // QA-030: nama turunan email (belum ada display_name/name) -> sapaan netral.
+  const title = nameIsEmailDerived
+    ? pick(lang, COPY.welcome.title).replace(", {name}.", ".").replace(", {name}", "")
+    : pick(lang, COPY.welcome.title).replace("{name}", name);
   return (
     <section aria-labelledby="welcome-h">
-      {/* w16 bug 6: judul/eyebrow tampil LANGSUNG (skeleton hanya menggantikan
-          isi yang belum ada — nama + lead), dimensi baris sama dengan final. */}
+      {/* QA-030: greeting tanpa email local-part — bila nama turunan email (belum
+          ada display_name / name), sapaan netral, bukan "fe-full-1796448507". */}
       <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#5C5B53]">{eyebrowDate(new Date(), lang)}</p>
       <h1 id="welcome-h" className="w9-h1 mt-2.5 mb-2 font-serif text-[36px] leading-[1.08] tracking-[-0.02em] text-[#1A1A18] min-[900px]:text-[48px]">
-        {loading ? <span className="v2-skeleton block h-[48px] w-[420px] max-w-full" /> : pick(lang, COPY.welcome.title).replace("{name}", name)}
+        {loading ? <span className="v2-skeleton block h-[48px] w-[420px] max-w-full" /> : title}
         {loading && <span className="sr-only">Loading</span>}
       </h1>
       <p className="max-w-[560px] text-[16px] leading-[1.5] text-[#3F3E38]">
@@ -48,7 +53,7 @@ export function YourWorkspaces({ lang, data, state, onRetry, creating, onNew, on
             <button
               type="button"
               onClick={onNewProject}
-              className="cursor-pointer text-[13.5px] font-medium text-[#0E6F59] underline-offset-2 hover:underline focus-visible:w9-focus"
+              className="inline-flex min-h-[44px] cursor-pointer items-center text-[13.5px] font-medium text-[#0E6F59] underline-offset-2 hover:underline focus-visible:w9-focus"
             >
               {pick(lang, COPY.ws.newProject)}
             </button>
@@ -57,11 +62,11 @@ export function YourWorkspaces({ lang, data, state, onRetry, creating, onNew, on
             type="button"
             onClick={onNew}
             disabled={creating}
-            className="cursor-pointer text-[13.5px] font-medium text-[#0E6F59] underline-offset-2 hover:underline focus-visible:w9-focus disabled:opacity-60"
+            className="inline-flex min-h-[44px] cursor-pointer items-center text-[13.5px] font-medium text-[#0E6F59] underline-offset-2 hover:underline focus-visible:w9-focus disabled:opacity-60"
           >
             {creating ? pick(lang, COPY.misc.loading) : pick(lang, COPY.ws.new)}
           </button>
-          <Link href="/workspace" className="text-[13.5px] font-medium text-[#0E6F59] underline-offset-2 hover:underline focus-visible:w9-focus">
+          <Link href="/workspace" className="inline-flex min-h-[44px] items-center text-[13.5px] font-medium text-[#0E6F59] underline-offset-2 hover:underline focus-visible:w9-focus">
             {pick(lang, COPY.ws.viewall)}
           </Link>
         </div>
@@ -70,7 +75,7 @@ export function YourWorkspaces({ lang, data, state, onRetry, creating, onNew, on
       {state === "loading" && (
         <div role="status" aria-busy="true" className="mt-5 grid grid-cols-2 gap-4 min-[1025px]:grid-cols-3">
           {Array.from({ length: 3 }, (_, i) => (
-            <div key={i} className="flex flex-col gap-3.5 rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] p-5">
+            <div key={i} className="flex flex-col gap-3.5 rounded-[12px] border border-[#DCDAD0] bg-[#FFFFFF] p-5">
               <span className="w9-skeleton block h-[11px] w-[72px]" />
               <span className="w9-skeleton block h-[26px] w-[80%]" />
               <span className="w9-skeleton mt-auto block h-[12px] w-[60%]" />
@@ -84,9 +89,9 @@ export function YourWorkspaces({ lang, data, state, onRetry, creating, onNew, on
 
       {state === "ok" && data && visible.length === 0 && (
         <div className="mt-5 grid grid-cols-1 gap-4 min-[600px]:grid-cols-2 min-[1025px]:grid-cols-3">
-          <div className="flex flex-col items-start gap-4 rounded-[8px] border border-dashed border-[#B9B7AB] bg-[#FFFFFF]/40 p-5 min-[1025px]:col-span-3">
+          <div className="flex flex-col items-start gap-4 rounded-[12px] border border-dashed border-[#B9B7AB] bg-[#FFFFFF]/40 p-5 min-[1025px]:col-span-3">
             <p className="font-serif text-[22px] leading-[1.2] text-[#1A1A18]">{pick(lang, COPY.empty.ws)}</p>
-            <button type="button" onClick={onNew} disabled={creating} className="flex h-11 cursor-pointer items-center gap-2 rounded-[6px] border border-[#0E6F59] bg-[#0E6F59] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:border-[#0B594A] hover:bg-[#0B594A] focus-visible:w9-focus disabled:opacity-60">
+            <button type="button" onClick={onNew} disabled={creating} className="flex h-11 cursor-pointer items-center gap-2 rounded-[8px] border border-[#0E6F59] bg-[#0E6F59] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:border-[#0B594A] hover:bg-[#0B594A] focus-visible:w9-focus disabled:opacity-60">
               {pick(lang, COPY.ws.new).replace("+ ", "")}
             </button>
           </div>
@@ -99,9 +104,9 @@ export function YourWorkspaces({ lang, data, state, onRetry, creating, onNew, on
             <li key={w.id}>
               <Link
                 href={`/workspace/${w.id}`}
-                className="flex h-full min-h-[120px] flex-col gap-3.5 rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] p-5 text-inherit no-underline transition-colors duration-[120ms] hover:border-[#1A1A18] focus-visible:w9-focus"
+                className="flex h-full min-h-[120px] flex-col gap-3.5 rounded-[12px] border border-[#DCDAD0] bg-[#FFFFFF] p-5 text-inherit no-underline transition-colors duration-[120ms] hover:border-[#1A1A18] focus-visible:w9-focus"
               >
-                <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#5C5B53]">{w.type?.trim() || "Workspace"}</span>
+                <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#5C5B53]">{wsTypeLabel(w.type, lang) ?? "Workspace"}</span>
                 <span className="font-serif text-[22px] leading-[1.2] text-[#1A1A18]">{w.name}</span>
                 <span className="mt-auto font-mono text-[12px] text-[#5C5B53]">
                   {pick(lang, COPY.ws.meta).replace("{n}", String(w.project_count)).replace("{date}", relDate(w.updated_at, lang))}
@@ -161,7 +166,7 @@ export function RecentResearch({ lang, data, state, onRetry }: {
       </div>
 
       {state === "loading" && (
-        <div role="status" aria-busy="true" className="mt-5 overflow-hidden rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF]">
+        <div role="status" aria-busy="true" className="mt-5 overflow-hidden rounded-[12px] border border-[#DCDAD0] bg-[#FFFFFF]">
           {Array.from({ length: 5 }, (_, i) => (
             <div key={i} className={`flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4 ${i > 0 ? "border-t border-[#E6E4DA]" : ""}`}>
               <span className="flex w-full min-[600px]:w-auto min-[600px]:flex-[3_1_280px] flex-col gap-2">
@@ -179,7 +184,7 @@ export function RecentResearch({ lang, data, state, onRetry }: {
       {state === "error" && <ErrorCard lang={lang} onRetry={onRetry} />}
 
       {state === "ok" && data && rows.length === 0 && (
-        <div className="mt-5 rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] px-5 py-6">
+        <div className="mt-5 rounded-[12px] border border-[#DCDAD0] bg-[#FFFFFF] px-5 py-6">
           <p className="font-serif text-[22px] leading-[1.2] text-[#1A1A18]">{pick(lang, COPY.empty.recent)}</p>
           <p className="mt-1.5 text-[14px] leading-[1.45] text-[#3F3E38]">
             {lang === "en" ? "Projects you open will show up here." : "Projek yang anda buka akan muncul di sini."}
@@ -189,7 +194,7 @@ export function RecentResearch({ lang, data, state, onRetry }: {
       )}
 
       {state === "ok" && rows.length > 0 && (
-        <div className="mt-5 overflow-hidden rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF]">
+        <div className="mt-5 overflow-hidden rounded-[12px] border border-[#DCDAD0] bg-[#FFFFFF]">
           <div className="hidden gap-x-6 py-3 px-5 max-[599px]:hidden min-[600px]:flex">
             <span className="w9-eyebrow min-[600px]:flex-[3_1_280px]">{pick(lang, COPY.recent.col.project)}</span>
             <span className="w9-eyebrow w-full min-[600px]:w-auto min-[600px]:flex-[2_1_200px]">{pick(lang, COPY.recent.col.purpose)}</span>
@@ -230,12 +235,12 @@ export function RecentResearch({ lang, data, state, onRetry }: {
 // ---- §7 error per-section ----
 export function ErrorCard({ lang, onRetry }: { lang: Lang; onRetry: () => void }) {
   return (
-    <div role="alert" className="mt-5 rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] p-5">
+    <div role="alert" className="mt-5 rounded-[12px] border border-[#DCDAD0] bg-[#FFFFFF] p-5">
       <p className="font-serif text-[22px] leading-[1.2] text-[#1A1A18]">{pick(lang, COPY.misc.errorTitle)}</p>
       <button
         type="button"
         onClick={onRetry}
-        className="mt-4 flex h-11 cursor-pointer items-center rounded-[6px] border border-[#1A1A18] bg-[#FFFFFF] px-3.5 text-[13.5px] font-medium text-[#1A1A18] transition-colors duration-[120ms] hover:bg-[#ECEBE4] focus-visible:w9-focus"
+        className="mt-4 flex h-11 cursor-pointer items-center rounded-[8px] border border-[#1A1A18] bg-[#FFFFFF] px-3.5 text-[13.5px] font-medium text-[#1A1A18] transition-colors duration-[120ms] hover:bg-[#ECEBE4] focus-visible:w9-focus"
       >
         {pick(lang, COPY.misc.tryAgain)}
       </button>

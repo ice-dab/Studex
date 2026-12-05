@@ -4,8 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { ApiError } from "@/lib/api";
-
-const BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+import { API_BASE as BASE } from "@/lib/api";
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 export const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
 

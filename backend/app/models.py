@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field, field_validator
 
+from .no_nul import NoNulModel  # QA-022: semua request model cek NUL
+
 
 class CredibilityResult(BaseModel):
     score: int = Field(ge=0, le=100)
@@ -11,6 +13,10 @@ class CredibilityResult(BaseModel):
     metadata_complete: bool
     reasons: list[str]
     narrative: str
+    # M8b B4: tier SATU sumber kebenaran = scoring.tier_of (High>=75,
+    # Medium 50-74, Low<50), dihitung server. FE dilarang menderivasi tier
+    # dari citation_band (bug '85 (LOW)': band sitasi = "low" bukan tier).
+    tier: str = Field(default="Low")
 
 
 class Paper(BaseModel):
@@ -40,6 +46,12 @@ class Paper(BaseModel):
     score_v2: dict | None = None
     # W14 F5: abstract text (metadata from the source API; never paywall scrape)
     abstract: str | None = None
+    # M8b B4: relevansi query-vs-paper (terpisah dari kredibilitas) 0-100.
+    relevance: int | None = None
+    matched_terms: list[str] = []  # konsep query yang tercakup judul/abstrak
+    # M8b B7: terjemahan judul/abstrak paper non-EN (fallback jujur tanpa LLM).
+    translated_title: dict | None = None
+    translated_abstract: dict | None = None
 
 
 class ScoreBreakdownComponent(BaseModel):
@@ -58,13 +70,17 @@ class CredibilityResultV2(BaseModel):
     weights: dict[str, int] = {}
 
 
-class SearchRequest(BaseModel):
+class SearchRequest(NoNulModel):
     query: str = Field(min_length=1, max_length=500)
 
 
 class SearchResponse(BaseModel):
     query: str
     results: list[Paper]
+    # M8b B4: sumber gagal/terdegradasi — FE menampilkan 'sumber X tidak
+    # tersedia', BUKAN fallback sampah.
+    source_errors: list[dict[str, str]] = []
+    queries: list[str] = []
 
 
 class CredibilityRequest(Paper):
@@ -106,7 +122,7 @@ class ExportResponse(BaseModel):
 # ---- Wave 2 ----
 
 
-class SignupRequest(BaseModel):
+class SignupRequest(NoNulModel):
     email: str = Field(min_length=3, max_length=255)
     password: str = Field(min_length=8, max_length=128)
     name: str = ""
@@ -118,12 +134,12 @@ class AuthResponse(BaseModel):
     email: str
 
 
-class LoginRequest(BaseModel):
+class LoginRequest(NoNulModel):
     email: str = Field(min_length=3, max_length=255)
     password: str = Field(min_length=1, max_length=128)
 
 
-class ProfileRequest(BaseModel):
+class ProfileRequest(NoNulModel):
     field: str = Field(default="", max_length=255)
     department: str = Field(default="", max_length=255)
     research_topic: str = Field(default="", max_length=500)
@@ -219,7 +235,7 @@ class TopicDetailResponse(BaseModel):
     draft_id: str | None = None
 
 
-class StartResearchRequest(BaseModel):
+class StartResearchRequest(NoNulModel):
     purpose: str = Field(default="", max_length=64)
     title: str = Field(default="", max_length=300)
 
@@ -256,7 +272,7 @@ class SummaryResponse(BaseModel):
     claims: list[dict] = []
 
 
-class DraftCreateRequest(BaseModel):
+class DraftCreateRequest(NoNulModel):
     style: str = "ieee"
 
     @field_validator("style")
@@ -268,7 +284,7 @@ class DraftCreateRequest(BaseModel):
         return v
 
 
-class DraftPatchRequest(BaseModel):
+class DraftPatchRequest(NoNulModel):
     sections: dict[str, str] | None = None
     style: str | None = None
 
@@ -332,16 +348,16 @@ class ConvertResponse(BaseModel):
     file_ids: list[str] = []  # images -> per-page PNGs
 
 
-class MergeRequest(BaseModel):
+class MergeRequest(NoNulModel):
     file_ids: list[str] = Field(min_length=2, max_length=20)
 
 
-class SplitRequest(BaseModel):
+class SplitRequest(NoNulModel):
     file_id: str
     pages: str = Field(min_length=1, max_length=500)
 
 
-class CompressRequest(BaseModel):
+class CompressRequest(NoNulModel):
     file_id: str
     level: str = "standard"
 
@@ -354,7 +370,7 @@ class CompressRequest(BaseModel):
         return v
 
 
-class ConvertRequest(BaseModel):
+class ConvertRequest(NoNulModel):
     file_id: str
     target: str
 
@@ -367,7 +383,7 @@ class ConvertRequest(BaseModel):
         return v
 
 
-class ChatPdfRequest(BaseModel):
+class ChatPdfRequest(NoNulModel):
     question: str = Field(min_length=1, max_length=2000)
     action: str | None = None  # "eli5" or None
     page: int | None = Field(default=None, ge=1)
@@ -393,7 +409,7 @@ class ChatPdfResponse(BaseModel):
     citations: list[Citation]
 
 
-class TranslateRequest(BaseModel):
+class TranslateRequest(NoNulModel):
     direction: str
     page: int | None = Field(default=None, ge=1)
 
@@ -411,11 +427,21 @@ class TranslateResponse(BaseModel):
 
 
 class TranscribeResponse(BaseModel):
-    transcript_id: str
-    segments: list[dict]
+    """202 job-queue contract: transcription runs in background."""
+    job_id: str
 
 
-class SummarizeRequest(BaseModel):
+class SttJobResponse(BaseModel):
+    job_id: str
+    status: str  # queued|processing|done|failed
+    progress: int = 0
+    eta_seconds: int | None = None
+    transcript_id: str | None = None
+    segments: list[dict] | None = None
+    error: str | None = None  # not configured|failed|too long
+
+
+class SummarizeRequest(NoNulModel):
     actions: list[str] = Field(min_length=1, max_length=2)
 
     @field_validator("actions")
@@ -432,7 +458,7 @@ class SummarizeResponse(BaseModel):
     key_quotes: list[str] = []
 
 
-class MediaExportRequest(BaseModel):
+class MediaExportRequest(NoNulModel):
     format: str = "docx"
 
     @field_validator("format")
@@ -444,7 +470,7 @@ class MediaExportRequest(BaseModel):
         return v
 
 
-class MatrixRequest(BaseModel):
+class MatrixRequest(NoNulModel):
     topic_id: str = Field(min_length=1, max_length=64)
     refresh: bool = False
 
@@ -470,7 +496,7 @@ class CleanupResponse(BaseModel):
     ttl_hours: float
 
 
-class SavePaperRequest(BaseModel):
+class SavePaperRequest(NoNulModel):
     paper_id: str = Field(min_length=1, max_length=64)
 
 
@@ -483,7 +509,7 @@ class SavePaperResponse(BaseModel):
 # ---- Wave 5 F4: research assistant ----
 
 
-class AskRequest(BaseModel):
+class AskRequest(NoNulModel):
     file_id: str = Field(min_length=1, max_length=64)
     question: str = Field(min_length=1, max_length=2000)
 
@@ -494,16 +520,37 @@ class AskResultCitation(BaseModel):
     segment_index: int
 
 
+class AskSearchResult(BaseModel):
+    # M2: hasil literature search di 0-dokumen — sumber publik, BUKAN
+    # dokumen milik user (file_id/file_name selalu None di jalur search).
+    title: str | None = None
+    doi: str | None = None
+    year: int | None = None
+    authors: list[str] = []
+    venue: str | None = None
+    url: str | None = None
+    abstract: str | None = None
+    citation_count: int | None = None
+    source: str | None = None
+    credibility: dict | None = None
+    file_id: str | None = None
+    file_name: str | None = None
+
+
 class AskResponse(BaseModel):
     answer: str
-    mode: str  # "ilmu" | "extractive"
+    mode: str  # "ilmu" | "extractive" | "general" (M2 additive)
     citations: list[AskResultCitation]
+    # M2 additive — klien lama tidak membaca ini, tetap kompatibel:
+    grounded: bool = True  # mode="general" -> selalu false
+    degraded_reason: str | None = None  # null | "llm_unavailable" | "llm_timeout"
+    search_results: list[AskSearchResult] = []  # hanya jalur 0-dokumen
 
 
 # ---- Wave 6: rule-based research advisor ----
 
 
-class AdvisorRequest(BaseModel):
+class AdvisorRequest(NoNulModel):
     file_id: str = Field(min_length=1, max_length=64)
 
 

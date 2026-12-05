@@ -8,6 +8,7 @@
 
 import { MODAL_COPY } from "./modal-i18n";
 import { pick, type Lang } from "./i18n";
+import { V2Icon } from "./icons";
 
 export function WorkspaceEmptyState({
   lang,
@@ -27,13 +28,14 @@ export function WorkspaceEmptyState({
     : t(EMPTY_CPY.body);
   const cta = isJournal ? t(MODAL_COPY.ctaJournal) : t(MODAL_COPY.cta);
   return (
-    <div className="rounded-[8px] border border-dashed border-[#B9B7AB] bg-[#FFFFFF]/40 px-6 py-8">
+    <div className="rounded-[12px] border border-dashed border-[#B9B7AB] bg-[#FFFFFF]/40 px-6 py-8">
+      <V2Icon name="book" size={28} strokeWidth={1.5} className="mb-3 text-[#0E6F59]" />
       <p className="font-serif text-[24px] leading-[1.2] text-[#1A1A18]">{heading}</p>
       <p className="mt-2 max-w-[520px] text-[14.5px] leading-[1.5] text-[#3F3E38]">{body}</p>
       <button
         type="button"
         onClick={onAdd}
-        className="focus-visible:w9-focus mt-5 flex h-11 cursor-pointer items-center gap-2 rounded-[6px] border border-[#0E6F59] bg-[#0E6F59] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:border-[#0B594A] hover:bg-[#0B594A]"
+        className="focus-visible:w9-focus mt-5 flex h-11 cursor-pointer items-center gap-2 rounded-[8px] border border-[#0E6F59] bg-[#0E6F59] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:border-[#0B594A] hover:bg-[#0B594A]"
       >
         {cta}
       </button>

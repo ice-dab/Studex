@@ -3,7 +3,8 @@
 // Reuse ApiError pattern from src/lib/api.ts via light local wrapper (api.ts
 // keeps request() private; importing it wholesale would duplicate types).
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+// M1: import API_BASE dari api.ts — satu-satunya sumber base URL (fallback localhost dihapus).
+import { API_BASE as BASE_URL } from "./api";
 
 export { ApiError } from "./api";
 
@@ -57,16 +58,32 @@ export interface WsCitation {
   project_name: string | null;
 }
 
+// M2: hasil literature search ringkas dari BE (tipe longgar — hanya field
+// yang ditampilkan FE yang diketik; field lain diabaikan via index signature).
+export interface WsSearchResultItem {
+  title: string | null;
+  doi?: string | null;
+  url?: string | null;
+  [key: string]: unknown;
+}
+
 export interface WsAskResponse {
   session_id: string;
   answer: string;
-  mode: "ilmu" | "extractive";
+  mode: "ilmu" | "extractive" | "general";
   citations: WsCitation[];
+  // M2 additive — BE lama tanpa field ini tetap kompatibel (optional).
+  grounded?: boolean;
+  degraded_reason?: null | "llm_unavailable" | "llm_timeout";
+  search_results?: WsSearchResultItem[];
+  /** M8b R3 B8: kutipan halaman URL ter-ingest server-side (opsional; BE lama tanpa ini). */
+  web_ingest?: { url: string; title: string | null; quote: string } | null;
 }
 
 export interface WsSessionSummary {
   id: string;
   title: string;
+  position?: number;
   created_at: string;
   result_count: number;
 }
@@ -141,14 +158,28 @@ export function getWorkspaceTemplates(wid: string): Promise<{ workspace_id: stri
   return request<{ workspace_id: string; type: string; templates: WsTemplateItem[] }>(`/api/workspaces/${wid}/templates`);
 }
 
-/** Kategori error spesifik (spec §3): not found / no permission / server / offline. */
-export function errorKind(e: unknown): "not_found" | "forbidden" | "server" | "offline" {
+/** Kategori error spesifik (spec §3 + M2): not found / no permission / server /
+ * offline + 4 kind Q&A baru (validation / timeout / llm_unavailable / no_documents).
+ * `res` opsional = respons ask 200 yang sukses namun perlu label khusus (M2). */
+export type ErrorKind =
+  | "not_found" | "forbidden" | "server" | "offline"
+  | "validation" | "timeout" | "llm_unavailable" | "no_documents";
+
+export function errorKind(e: unknown, res?: WsAskResponse | null): ErrorKind {
+  // M2: mode="general" -> grounded=false, BUKAN error — label informatif.
+  if (res && res.mode === "general" && !res.citations?.length) {
+    if (res.degraded_reason) return res.degraded_reason === "llm_timeout" ? "timeout" : "llm_unavailable";
+    return "no_documents";
+  }
   if (e instanceof ApiError) {
     if (e.status === 0) return "offline";
+    if (e.status === 422) return "validation";
+    if (e.status === 408 || e.status === 504) return "timeout";
     if (e.status === 404) return "not_found";
     if (e.status === 401 || e.status === 403) return "forbidden";
     return "server";
   }
+  if (e instanceof Error && e.name === "AbortError") return "timeout";
   return "server";
 }
 
@@ -244,6 +275,54 @@ export function getSessionSummaries(wid: string, pid?: string): Promise<{ sessio
 
 export function getSessionDetail(sid: string): Promise<WsSessionDetail> {
   return request<WsSessionDetail>(`/api/ask/sessions/${sid}`);
+}
+
+// ---- M8: hapus (backend DELETE endpoints) ----
+
+export function deleteWorkspace(wid: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>(`/api/workspaces/${wid}`, { method: "DELETE" });
+}
+
+export function deleteProject(wid: string, pid: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>(`/api/workspaces/${wid}/projects/${pid}`, { method: "DELETE" });
+}
+
+export function deleteSession(sid: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>(`/api/ask/sessions/${sid}`, { method: "DELETE" });
+}
+
+export function deleteLibraryItem(fileId: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>(`/api/library/${fileId}`, { method: "DELETE" });
+}
+
+/** Route DELETE belum ada di server (405, atau 404 bawaan FastAPI "Not Found") vs galat lain. */
+export function deleteUnavailable(e: unknown): boolean {
+  return e instanceof ApiError && (e.status === 405 || (e.status === 404 && /: Not Found$/.test(e.message)));
+}
+
+export interface WsTarget { ext: string; label: string; description: string; description_bm: string }
+
+/** M8: target pop-up. null = endpoint belum ada (404/405) -> FE pakai fallback lokal. */
+export async function getTargets(kind: "convert" | "transcribe", ext: string): Promise<{ source_ext: string; targets: WsTarget[] } | null> {
+  try {
+    return await request<{ source_ext: string; targets: WsTarget[] }>(`/api/${kind}/targets?ext=${encodeURIComponent(ext)}`);
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null;
+    throw e;
+  }
+}
+
+export function deleteAccount(password: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>("/api/account", {
+    method: "DELETE",
+    body: JSON.stringify({ password, confirm: true }),
+  });
+}
+
+/** M8: semua file user (agregat lintas workspace) untuk My Library. */
+export interface WsLibFile { id: string; name: string; kind: string; size_bytes: number; source: string; created_at: string }
+export function getAllFiles(): Promise<{ files: WsLibFile[] }> {
+  return request<{ files: WsLibFile[] }>("/api/files");
 }
 
 // ---- Wave 10: research advisor (rule-based checklist backend) ----

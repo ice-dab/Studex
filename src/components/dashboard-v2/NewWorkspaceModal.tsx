@@ -236,7 +236,7 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang }: NewWorkspa
         aria-modal="true"
         aria-labelledby={`${uid}-title`}
         aria-describedby={`${uid}-sub`}
-        className="w11-modal absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col bg-[#F6F5F0] outline-none min-[900px]:relative min-[900px]:bottom-auto min-[900px]:max-h-[88vh] min-[900px]:w-[640px] min-[900px]:rounded-[10px] min-[900px]:border min-[900px]:border-[#DCDAD0]"
+        className="w11-modal absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col bg-[#F6F5F0] outline-none min-[900px]:relative min-[900px]:bottom-auto min-[900px]:max-h-[88vh] min-[900px]:w-[640px] min-[900px]:rounded-[12px] min-[900px]:border min-[900px]:border-[#DCDAD0]"
       >
         <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
           {/* ---- Header (fixed) ---- */}
@@ -254,7 +254,7 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang }: NewWorkspa
               type="button"
               onClick={requestClose}
               aria-label={t(MODAL_COPY.close)}
-              className="focus-visible:w9-focus -mr-2 -mt-1 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-[#1A1A18] transition-colors duration-[120ms] hover:bg-[#ECEBE4]"
+              className="focus-visible:w9-focus -mr-2 -mt-1 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[#1A1A18] transition-colors duration-[120ms] hover:bg-[#ECEBE4]"
             >
               <V2Icon name="x" size={18} strokeWidth={1.8} />
             </button>
@@ -285,7 +285,7 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang }: NewWorkspa
                 aria-describedby={errTitle ? `${uid}-title-err` : undefined}
                 disabled={submitting}
                 onChange={(e) => { setTitle(e.target.value); if (errTitle) setErrTitle(""); }}
-                className={`h-11 w-full cursor-text rounded-[6px] border bg-[#FFFFFF] px-3 text-[14px] text-[#1A1A18] transition-colors duration-[120ms] placeholder:text-[#5C5B53] hover:border-[#B9B7AB] focus:w9-focus focus:border-[#0E6F59] disabled:cursor-not-allowed disabled:opacity-60 ${
+                className={`h-11 w-full cursor-text rounded-[8px] border bg-[#FFFFFF] px-3 text-[14px] text-[#1A1A18] transition-colors duration-[120ms] placeholder:text-[#5C5B53] hover:border-[#B9B7AB] focus:w9-focus focus:border-[#0E6F59] disabled:cursor-not-allowed disabled:opacity-60 ${
                   errTitle ? "border-[#A3291F]" : "border-[#DCDAD0]"
                 }`}
               />
@@ -326,7 +326,7 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang }: NewWorkspa
                       tabIndex={selected ? 0 : -1}
                       disabled={submitting}
                       onClick={() => { setType(ty); setErrType(""); setErrDesc(""); }}
-                      className={`w11-card flex cursor-pointer items-start gap-2.5 rounded-[8px] border p-3.5 text-left transition-colors duration-[120ms] focus-visible:w9-focus disabled:cursor-not-allowed disabled:opacity-60 ${
+                      className={`w11-card flex cursor-pointer items-start gap-2.5 rounded-[12px] border p-3.5 text-left transition-colors duration-[120ms] focus-visible:w9-focus disabled:cursor-not-allowed disabled:opacity-60 ${
                         selected
                           ? "border-[#0E6F59] bg-[#EAF4F0]"
                           : "border-[#DCDAD0] bg-[#FFFFFF] hover:border-[#1A1A18]"
@@ -381,7 +381,7 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang }: NewWorkspa
                 aria-describedby={errDesc ? `${uid}-desc-err` : undefined}
                 disabled={submitting}
                 onChange={(e) => { setDescription(e.target.value); if (errDesc) setErrDesc(""); }}
-                className={`w-full resize-none cursor-text rounded-[6px] border bg-[#FFFFFF] px-3 py-2.5 text-[14px] leading-[1.5] text-[#1A1A18] transition-colors duration-[120ms] placeholder:text-[#5C5B53] hover:border-[#B9B7AB] focus:w9-focus focus:border-[#0E6F59] disabled:cursor-not-allowed disabled:opacity-60 ${
+                className={`w-full resize-none cursor-text rounded-[8px] border bg-[#FFFFFF] px-3 py-2.5 text-[14px] leading-[1.5] text-[#1A1A18] transition-colors duration-[120ms] placeholder:text-[#5C5B53] hover:border-[#B9B7AB] focus:w9-focus focus:border-[#0E6F59] disabled:cursor-not-allowed disabled:opacity-60 ${
                   errDesc ? "border-[#A3291F]" : "border-[#DCDAD0]"
                 }`}
               />
@@ -400,7 +400,7 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang }: NewWorkspa
                 aria-expanded={moreOpen}
                 aria-controls={`${uid}-more`}
                 disabled={submitting}
-                className="focus-visible:w9-focus -ml-1 flex cursor-pointer items-center gap-1.5 rounded-[6px] px-1 py-1.5 text-[13.5px] font-medium text-[#3F3E38] transition-colors duration-[120ms] hover:text-[#1A1A18] disabled:cursor-not-allowed"
+                className="focus-visible:w9-focus -ml-1 flex cursor-pointer items-center gap-1.5 rounded-[8px] px-1 py-1.5 text-[13.5px] font-medium text-[#3F3E38] transition-colors duration-[120ms] hover:text-[#1A1A18] disabled:cursor-not-allowed"
               >
                 <span aria-hidden="true" className={`text-[#5C5B53] transition-transform duration-200 ease-out ${moreOpen ? "rotate-180" : ""}`}>
                   <V2Icon name="chevron" size={12} strokeWidth={1.8} />
@@ -463,7 +463,7 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang }: NewWorkspa
                                 setLevel(WS_LEVELS[next]!);
                               }
                             }}
-                            className={`flex h-11 min-w-[110px] cursor-pointer items-center justify-center rounded-[6px] border px-3 text-[13.5px] transition-colors duration-[120ms] focus-visible:w9-focus disabled:cursor-not-allowed ${
+                            className={`flex h-11 min-w-[110px] cursor-pointer items-center justify-center rounded-[8px] border px-3 text-[13.5px] transition-colors duration-[120ms] focus-visible:w9-focus disabled:cursor-not-allowed ${
                               sel
                                 ? "border-[#1A1A18] bg-[#1A1A18] font-medium text-white"
                                 : "border-[#DCDAD0] bg-[#FFFFFF] text-[#1A1A18] hover:bg-[#ECEBE4]"
@@ -487,7 +487,7 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang }: NewWorkspa
                       placeholder={t(MODAL_COPY.fields.fieldPlaceholder)}
                       disabled={submitting}
                       onChange={(e) => setFieldOfStudy(e.target.value)}
-                      className="h-11 w-full max-w-[280px] cursor-text rounded-[6px] border border-[#DCDAD0] bg-[#FFFFFF] px-3 text-[14px] text-[#1A1A18] transition-colors duration-[120ms] placeholder:text-[#5C5B53] hover:border-[#B9B7AB] focus:w9-focus focus:border-[#0E6F59] disabled:cursor-not-allowed disabled:opacity-60"
+                      className="h-11 w-full max-w-[280px] cursor-text rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] px-3 text-[14px] text-[#1A1A18] transition-colors duration-[120ms] placeholder:text-[#5C5B53] hover:border-[#B9B7AB] focus:w9-focus focus:border-[#0E6F59] disabled:cursor-not-allowed disabled:opacity-60"
                     />
                   </div>
                 </div>
@@ -496,7 +496,7 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang }: NewWorkspa
 
             {/* error submit (offline/server) — aria-live, modal tetap terbuka */}
             {submitErr && (
-              <p role="alert" className="rounded-[6px] border border-[#A3291F] bg-[#FBECEA] px-3.5 py-2.5 text-[13.5px] leading-[1.4] text-[#A3291F]">
+              <p role="alert" className="rounded-[8px] border border-[#A3291F] bg-[#FBECEA] px-3.5 py-2.5 text-[13.5px] leading-[1.4] text-[#A3291F]">
                 {submitErr}
               </p>
             )}
@@ -508,14 +508,14 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang }: NewWorkspa
               type="button"
               onClick={requestClose}
               disabled={submitting}
-              className="focus-visible:w9-focus flex h-11 cursor-pointer items-center rounded-[6px] border border-[#DCDAD0] bg-[#FFFFFF] px-3.5 text-[13.5px] font-medium text-[#1A1A18] transition-colors duration-[120ms] hover:bg-[#ECEBE4] disabled:cursor-not-allowed disabled:opacity-60"
+              className="focus-visible:w9-focus flex h-11 cursor-pointer items-center rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] px-3.5 text-[13.5px] font-medium text-[#1A1A18] transition-colors duration-[120ms] hover:bg-[#ECEBE4] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {t(MODAL_COPY.cancel)}
             </button>
             <button
               type="submit"
               disabled={!valid || submitting}
-              className="focus-visible:w9-focus flex h-11 min-w-[168px] cursor-pointer items-center justify-center gap-2 rounded-[6px] border border-[#0E6F59] bg-[#0E6F59] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:border-[#0B594A] hover:bg-[#0B594A] disabled:cursor-not-allowed disabled:border-[#DCDAD0] disabled:bg-[#E6E4DA] disabled:text-[#5C5B53]"
+              className="focus-visible:w9-focus flex h-11 min-w-[168px] cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#0E6F59] bg-[#0E6F59] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:border-[#0B594A] hover:bg-[#0B594A] disabled:cursor-not-allowed disabled:border-[#DCDAD0] disabled:bg-[#E6E4DA] disabled:text-[#5C5B53]"
             >
               {submitting ? (
                 <>
@@ -540,7 +540,7 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang }: NewWorkspa
             role="alertdialog"
             aria-modal="true"
             aria-labelledby={`${uid}-dirty-title`}
-            className="w11-modal relative w-[min(400px,calc(100vw-48px))] rounded-[10px] border border-[#DCDAD0] bg-[#F6F5F0] p-6"
+            className="w11-modal relative w-[min(400px,calc(100vw-48px))] rounded-[12px] border border-[#DCDAD0] bg-[#F6F5F0] p-6"
           >
             <h3 id={`${uid}-dirty-title`} className="font-serif text-[20px] leading-[1.2] text-[#1A1A18]">
               {t(MODAL_COPY.dirtyTitle)}
@@ -551,14 +551,14 @@ export function NewWorkspaceModal({ open, onClose, onCreated, lang }: NewWorkspa
                 type="button"
                 autoFocus
                 onClick={() => setConfirmOpen(false)}
-                className="focus-visible:w9-focus flex h-11 cursor-pointer items-center rounded-[6px] border border-[#DCDAD0] bg-[#FFFFFF] px-3.5 text-[13.5px] font-medium text-[#1A1A18] transition-colors duration-[120ms] hover:bg-[#ECEBE4]"
+                className="focus-visible:w9-focus flex h-11 cursor-pointer items-center rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] px-3.5 text-[13.5px] font-medium text-[#1A1A18] transition-colors duration-[120ms] hover:bg-[#ECEBE4]"
               >
                 {t(MODAL_COPY.keep)}
               </button>
               <button
                 type="button"
                 onClick={() => { setConfirmOpen(false); onClose(); }}
-                className="focus-visible:w9-focus flex h-11 cursor-pointer items-center rounded-[6px] border border-[#A3291F] bg-[#A3291F] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:bg-[#8A1F16]"
+                className="focus-visible:w9-focus flex h-11 cursor-pointer items-center rounded-[8px] border border-[#A3291F] bg-[#A3291F] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:bg-[#8A1F16]"
               >
                 {t(MODAL_COPY.discard)}
               </button>

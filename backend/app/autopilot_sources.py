@@ -12,9 +12,12 @@ from typing import Any
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
+
+from .no_nul import NoNulModel  # QA-022
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as OrmSession
 
+from .langdetect import detect_language  # M8b B7
 from .db import (
     Artifact,
     AutopilotRun,
@@ -48,14 +51,23 @@ def _owned_project_by_id(db: OrmSession, user, pid: str) -> Project:
 
 
 def _source_out(s: ProjectSource) -> dict[str, Any]:
+    from .citations import format_all
+    from .scoring import tier_of
     return {"id": s.id, "origin": s.origin, "title": s.title, "authors": s.authors or [],
             "year": s.year, "doi": s.doi, "source_url": s.source_url,
             "journal": s.journal, "credibility": s.credibility,
+            "citation_count": s.citation_count or 0,
+            "tier": tier_of(s.credibility or 0),
+            "citations": format_all(s),
+            "relevance": s.relevance,
+            "language": s.language or None,  # M8b B7: label bahasa asli
+            "translated_title": s.translated_title,  # B7: terjemahan judul
+            "translated_abstract": s.translated_abstract,
             "score_explain": s.score_explain,
             "created_at": s.created_at.isoformat() if s.created_at else None}
 
 
-class SourceRequest(BaseModel):
+class SourceRequest(NoNulModel):
     """Manual add. DOI optional (verified when present); title required."""
 
     title: str = Field(min_length=1, max_length=500)
@@ -65,6 +77,8 @@ class SourceRequest(BaseModel):
     source_url: str | None = Field(default=None, max_length=2000)
     journal: str | None = Field(default=None, max_length=500)
     abstract: str | None = Field(default=None, max_length=20_000)
+    # M8b B7: label bahasa asli paper (opsional; server deteksi bila kosong)
+    language: str | None = Field(default=None, max_length=16)
 
     @field_validator("doi")
     @classmethod
@@ -138,7 +152,11 @@ def add_source(pid: str, req: SourceRequest, user=Depends(current_user)) -> dict
         s = ProjectSource(project_id=p.id, origin="manual", title=req.title,
                           authors=req.authors, year=req.year, doi=req.doi,
                           source_url=req.source_url, journal=req.journal,
-                          abstract=req.abstract, credibility=60 if verified else 40,
+                          abstract=req.abstract,
+                          language=(req.language or
+                                    detect_language((req.title or "") + " " +
+                                                    (req.abstract or ""))),
+                          credibility=60 if verified else 40,
                           score_explain={"signals": [], "explanation":
                                          "Manually added by the user"
                                          + ("; DOI verified against Crossref" if verified else "") + "."})
@@ -185,7 +203,7 @@ def delete_source(pid: str, sid: str, user=Depends(current_user)) -> dict:
 # ---- per-project advisor: reads ONLY this project (IDOR 404) ----
 
 
-class ProjectAskRequest(BaseModel):
+class ProjectAskRequest(NoNulModel):
     question: str = Field(min_length=1, max_length=2000)
     session_id: str | None = Field(default=None, max_length=64)
 

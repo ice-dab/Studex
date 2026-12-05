@@ -5,7 +5,7 @@
 export type Lang = "en" | "bm";
 
 export const COPY = {
-  nav: { dashboard: ["Dashboard", "Papan pemuka"], research: ["Research", "Penyelidikan"], converter: ["File converter", "Penukar fail"], settings: ["Settings", "Tetapan"] }, // w20: rubric keluar dari nav
+  nav: { dashboard: ["Dashboard", "Papan pemuka"], workspace: ["Workspace", "Ruang kerja"], library: ["My Library", "Pustaka Saya"], converter: ["File Converter", "Penukar Fail"], transcribe: ["Media Transcribe", "Transkrip Media"], settings: ["Settings", "Tetapan"], history: ["History", "Sejarah"] }, // M8: sidebar datar 7 item
   research: {
     new: ["New workspace", "Ruang kerja baharu"], // w11: rename dari "New research" (buka modal)
     literature: ["Literature search", "Carian literatur"],

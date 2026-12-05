@@ -19,6 +19,11 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, Field
+
+from .no_nul import NoNulModel  # QA-022
+
+from .langdetect import detect_language, translate_text  # M8b B7/poin 21
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session as OrmSession
 
@@ -113,6 +118,8 @@ app.include_router(library_router)
 app.include_router(autopilot_router)
 app.include_router(autopilot_sources_router)
 app.include_router(me_router)
+from .account import router as account_router  # noqa: E402
+app.include_router(account_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -126,7 +133,7 @@ app.add_middleware(
 # rejections and 404s get them too. Pure ASGI (no BaseHTTPMiddleware) keeps
 # FileResponse streaming intact.
 _SECURITY_HEADERS = [
-    (b"strict-transport-security", b"max-age=63072000; includeSubDomains"),
+    (b"strict-transport-security", b"max-age=31536000"),  # QA-003: turunkan dari 63072000+includeSubDomains (2y, situdex.space punya host lain di zona) ke nilai kontrak 1y tanpa subdomain
     (b"x-content-type-options", b"nosniff"),
     (b"x-frame-options", b"DENY"),
     (b"referrer-policy", b"no-referrer"),
@@ -182,6 +189,11 @@ def _startup() -> None:
         from .autopilot_worker import start_worker
 
         start_worker()
+    # BUG3: STT background job queue worker (resume/requeue interrupted jobs)
+    if os.environ.get("STUDX_STT_DISABLED") != "1":
+        from .media_worker import start_worker as stt_start_worker
+
+        stt_start_worker()
 
 
 @app.on_event("shutdown")
@@ -191,6 +203,10 @@ def _shutdown() -> None:
         from .autopilot_worker import stop_worker
 
         stop_worker()
+    if os.environ.get("STUDX_STT_DISABLED") != "1":
+        from .media_worker import stop_worker as stt_stop_worker
+
+        stt_stop_worker()
 
 
 # ---- Auth dependency ----
@@ -206,8 +222,12 @@ def current_user(
     db = SessionLocal()
     try:
         from .auth import user_for_token
+        from .neon_auth import NeonAuthError, resolve_token
 
-        user = user_for_token(db, creds.credentials)
+        try:
+            user = resolve_token(db, creds.credentials)
+        except NeonAuthError as e:
+            raise HTTPException(status_code=401, detail=str(e))
         if user is None:
             raise HTTPException(status_code=401, detail="Invalid or expired token")
         db.add(user)  # re-attach for request lifetime
@@ -236,6 +256,141 @@ def health() -> HealthResponse:
     return HealthResponse(status="ok")
 
 
+@app.get("/api/filetypes")
+def filetypes() -> dict:
+    """M3 (E-12): allow-list publik — metadata ext + max_mb saja, tanpa
+    auth, tanpa rahasia. Source of truth: app/filetypes.py."""
+    from .filetypes import endpoint_body
+
+    return endpoint_body()
+
+
+# ---- M8 (RUN_ID=71672d6c): target konversi/transkripsi utk pop-up FE ----
+
+
+@app.get("/api/convert/targets")
+def convert_targets(ext: str = Query(min_length=1, max_length=8),
+                    user: User = Depends(current_user)) -> dict:
+    from .filetypes import targets_body
+
+    try:
+        return targets_body("convert", ext)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+@app.get("/api/transcribe/targets")
+def transcribe_targets(ext: str = Query(min_length=1, max_length=8),
+                        user: User = Depends(current_user)) -> dict:
+    from .filetypes import targets_body
+
+    try:
+        return targets_body("transcribe", ext)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+# ---- M8b poin 21 (RUN_ID=473942a4): POST /api/ask-relevance ----
+
+
+class AskRelevancePaper(NoNulModel):
+    """Paper yang ditanyakan: judul wajib; abstrak/DOI/link opsional."""
+
+    title: str = Field(min_length=1, max_length=500)
+    abstract: str | None = Field(default=None, max_length=20_000)
+    doi: str | None = Field(default=None, max_length=256)
+    link: str | None = Field(default=None, max_length=2000)
+    language: str | None = Field(default=None, max_length=16)
+
+
+class AskRelevanceRequest(NoNulModel):
+    query: str = Field(min_length=1, max_length=500)  # topik/queries project
+    paper: AskRelevancePaper
+
+
+@app.post("/api/ask-relevance")
+def ask_relevance(req: AskRelevanceRequest,
+                  user: User = Depends(current_user)) -> dict:
+    """Poin 21: tanya relevansi satu referensi vs topik SEBELUM masuk
+    workspace. Deterministik (reranker + alasan konsep), tanpa LLM.
+
+    M8b-3 F4: rate limit per-user (jalur ber-egress bila translate aktif).
+
+    Kontrak: {relevant, relevance_score, reasons[], covered_concepts[],
+    missing[], recommendation: 'include'|'skip', language, translated}.
+    """
+    from .relevance import score_relevance
+    from .rate_limit import ask_rate_check
+
+    ask_rate_check(user.id)  # M8b-3 F4
+
+    title, abstract = req.paper.title, req.paper.abstract or ""
+    lang = (req.paper.language or
+            detect_language(title + " " + abstract))
+    translated = None
+    if lang != "en":
+        t = translate_text(title, "en")
+        a = translate_text(abstract, "en") if abstract.strip() else None
+        translated = {"title": t, "abstract": a}
+        # relevansi dihitung pada teks gabungan asli+terjemahan supaya
+        # konsep EN query tetap tertangkap di paper non-EN (B7+B4).
+        # Tanpa LLM, terjemahan = teks asli (fallback jujur); skor
+        # dihitung dari teks asli — tetap deterministik.
+        title_for_rel = title if t["mode"] == "fallback" else t["text"]
+        abs_for_rel = abstract if (a is None or a["mode"] == "fallback") \
+            else a["text"]
+        if a is None and abstract.strip():
+            abs_for_rel = abstract
+        abstract = abs_for_rel if abstract.strip() else ""
+        title_rel = (title + " " + title_for_rel).strip()
+    else:
+        title_rel = title
+    r = score_relevance(req.query, title_rel, abstract or None)
+    concepts = _concepts_of(req.query)
+    covered, missing = [], []
+    matched = set(r.get("matched_terms") or [])
+    for c in concepts:
+        if c in matched or any(m.startswith(c) for m in matched):
+            covered.append(c)
+        else:
+            missing.append(c)
+    reasons: list[str] = []
+    if covered:
+        reasons.append(
+            f"Konsep topik yang tercakup: {', '.join(covered)}.")
+    if missing:
+        reasons.append(
+            f"Konsep topik yang belum tercakup: {', '.join(missing)}. "
+            "Judul/abstrak paper tidak memuat konsep ini.")
+    reasons.append(f"Skor relevansi deterministik: {r['score']}/100 "
+                   f"(cakupan konsep {r['covered']}/{r['required']}).")
+    relevant = bool(r["passes"])
+    if not relevant:
+        reasons.append(
+            "Rekomendasi: cari referensi lain — paper ini tidak memuat "
+            "konsep topik cukup banyak untuk dipakai.")
+    rec = "include" if relevant else "skip"
+    if not relevant and r["covered"] > 0:
+        rec = "skip"
+        reasons.append(
+            f"Paper memuat {r['covered']} konsep tapi ambang minimal "
+            f"{r['required']} — jarak konsepnya jauh.")
+    return {"relevant": relevant,
+            "relevance_score": r["score"],
+            "reasons": reasons,
+            "covered_concepts": covered,
+            "missing": missing,
+            "recommendation": rec,
+            "language": lang or "en",
+            "translated": translated}
+
+
+def _concepts_of(query: str) -> list[str]:
+    from .relevance import _concepts
+
+    return _concepts(query)
+
+
 @app.post("/api/search")
 def search(req: SearchRequest, user: User = Depends(current_user)) -> SearchResponse:
     import asyncio
@@ -247,7 +402,9 @@ def search(req: SearchRequest, user: User = Depends(current_user)) -> SearchResp
         p.model_copy(update={"credibility": score_paper(p)})
         for p in fetched["papers"]
     ]
-    return SearchResponse(query=req.query, results=results)
+    return SearchResponse(query=req.query, results=results,
+                          source_errors=fetched.get("source_errors", []),
+                          queries=fetched.get("queries", []))
 
 
 @app.post("/api/credibility")
@@ -343,7 +500,9 @@ def signup(req: SignupRequest) -> AuthResponse:
     db = SessionLocal()
     try:
         if db.scalar(select(User).where(User.email == req.email.strip().lower())):
-            raise HTTPException(status_code=409, detail="Email already registered")
+            # QA-015: netral — jangan bocorkan bahwa email sudah terdaftar
+            # (account enumeration). 409 generik, tanpa menyebut email.
+            raise HTTPException(status_code=409, detail="Signup failed — please try again or contact support")
         user = create_user(db, req.email, req.password, req.name)
         token = create_session(db, user.id)
         return AuthResponse(token=token, user_id=user.id, email=user.email)
@@ -368,13 +527,19 @@ def login(req: LoginRequest) -> AuthResponse:
 def logout(
     creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
 ) -> dict:
-    """M-4: server-side logout — deletes the session row; token becomes invalid."""
+    """M-4: server-side logout — deletes the session row; token becomes invalid.
+    D1 (design-review 2026-12-05): token JWT Neon (3 segmen) tidak punya baris
+    sessions — cabut via denylist in-memory neon_auth, bukan delete_session."""
     if creds is None or not creds.credentials:
         raise HTTPException(status_code=401, detail="Missing bearer token")
     db = SessionLocal()
     try:
         from .auth import delete_session
+        from .neon_auth import is_jwt_shape, revoke_neon_token
 
+        if is_jwt_shape(creds.credentials):
+            revoke_neon_token(creds.credentials)
+            return {"ok": True}
         if not delete_session(db, creds.credentials):
             raise HTTPException(status_code=401, detail="Invalid or expired token")
         return {"ok": True}
@@ -551,22 +716,32 @@ async def research_run(topic_id: str, user: User = Depends(current_user)) -> dic
 
         fetched = await guided_fetch(profile, limit=100)
         papers = fetched["papers"]
+        # QA-040: identified = total record dari sumber SEBELUM dedup.
+        # guided_fetch sudah dedup di internalnya; identified dihitung dari
+        # per_source counts + duplicates yang dibuang guided_fetch sendiri.
+        per_source_total = sum(v.get("count") or 0
+                               for v in (fetched.get("per_source") or {}).values())
+        guided_dupes = fetched.get("duplicates_removed", 0)
+        identified_total = per_source_total or (len(papers) + guided_dupes)
+        chain_dupes = 0
         rubric = {p2.id: score_paper(p2) for p2 in papers}
         rows = prisma_pipeline(papers, profile, rubric)
-        stages = prisma_counts(rows, fetched.get("duplicates_removed", 0))
-        # dedup info: guided_fetch already dedups; count = merged - unique
-        # guided_fetch returns unique set; duplicates count comes from its dedup step
-        stages["duplicates_removed"]["count"] = fetched.get("duplicates_removed", stages["duplicates_removed"]["count"])
+        stages = prisma_counts(rows, guided_dupes, identified=identified_total)
 
         # W13 F2: citation-chain depth-1 from top-3 seeds (by citation count)
         seeds = sorted(papers, key=lambda p: p.citation_count or 0, reverse=True)[:3]
         chain = await citation_chain_expansion(seeds, max_extra=30)
         if chain:
-            papers = papers + chain
-            rubric.update({p2.id: score_paper(p2) for p2 in chain if p2.id not in rubric})
+            # QA-040: chain paper di-dedup ulang melawan set existing —
+            # chain bisa memuat duplikat DOI/title dari hasil pencarian
+            # (117 unik + 2 duplikat = 119 tidak koheren).
+            merged_all = papers + chain
+            papers, chain_dupes = dedup(merged_all)
+            identified_total += len(chain)
+            rubric = {p2.id: score_paper(p2) for p2 in papers}
             rows = prisma_pipeline(papers, profile, rubric)
-            stages = prisma_counts(rows, fetched.get("duplicates_removed", 0))
-            stages["duplicates_removed"]["count"] = fetched.get("duplicates_removed", stages["duplicates_removed"]["count"])
+        stages = prisma_counts(rows, guided_dupes + chain_dupes,
+                               identified=identified_total)
         # W13 F2: Unpaywall OA enrichment (best-effort, silent skip)
         await unpaywall_enrich(papers)
 

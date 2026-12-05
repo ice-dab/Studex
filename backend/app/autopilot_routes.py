@@ -309,15 +309,44 @@ def get_events(run_id: str, user=Depends(current_user),
 # ---- control: pause / resume / stop ----
 
 
+def _emit_control(db, run, expect, status: str, events: list[str],
+                  finished: bool = False) -> None:
+    """Emit control events transactionally, retrying on run_events seq race
+    (route vs worker thread both compute max(seq)+1 -> UNIQUE run_id+seq).
+    K1: run_paused/run_resumed di-emit ROUTE (transisi terlihat selalu);
+    pause mid-stage tidak pernah sampai loop boundary worker (fast-mode)."""
+    from sqlalchemy.exc import IntegrityError
+
+    from .autopilot_worker import _emit
+
+    for _ in range(6):
+        try:
+            if not expect(run.status):
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"cannot change a run in status '{run.status}'")
+            run.status = status
+            if finished:
+                run.finished_at = _utcnow()
+            for t in events:
+                _emit(db, run, t, payload={"actor": "user"})
+            db.commit()
+            return
+        except IntegrityError:
+            # worker committed an event between our SELECT max(seq) and
+            # INSERT — rollback, re-read, retry with a fresh seq.
+            db.rollback()
+            db.refresh(run)
+    raise HTTPException(status_code=500, detail="run busy; retry the request")
+
+
 @router.post("/runs/{run_id}/pause")
 def pause_run(run_id: str, user=Depends(current_user)) -> dict:
     db = SessionLocal()
     try:
         run = _owned_run(db, user, run_id)
-        if run.status != "running":
-            raise HTTPException(status_code=409, detail=f"cannot pause a run in status '{run.status}'")
-        run.status = "paused"
-        db.commit()
+        _emit_control(db, run, expect=lambda s: s == "running", status="paused",
+                      events=["run_paused"])
         return {"runId": run.id, "status": "paused"}
     finally:
         db.close()
@@ -328,10 +357,8 @@ def resume_run(run_id: str, user=Depends(current_user)) -> dict:
     db = SessionLocal()
     try:
         run = _owned_run(db, user, run_id)
-        if run.status != "paused":
-            raise HTTPException(status_code=409, detail=f"cannot resume a run in status '{run.status}'")
-        run.status = "running"
-        db.commit()
+        _emit_control(db, run, expect=lambda s: s == "paused", status="running",
+                      events=["run_resumed"])
         return {"runId": run.id, "status": "running"}
     finally:
         db.close()
@@ -342,15 +369,9 @@ def stop_run(run_id: str, user=Depends(current_user)) -> dict:
     db = SessionLocal()
     try:
         run = _owned_run(db, user, run_id)
-        if run.status not in RUN_ACTIVE_STATES:
-            raise HTTPException(status_code=409, detail=f"cannot stop a run in status '{run.status}'")
-        from .autopilot_worker import _emit
-
-        _emit(db, run, "run_stop_requested", payload={"actor": "user"})
-        run.status = "stopped"
-        run.finished_at = _utcnow()
-        _emit(db, run, "run_stopped", payload={"actor": "user"})
-        db.commit()
+        _emit_control(db, run,
+                      expect=lambda s: s in RUN_ACTIVE_STATES, status="stopped",
+                      events=["run_stop_requested", "run_stopped"], finished=True)
         return {"runId": run.id, "status": "stopped"}
     finally:
         db.close()

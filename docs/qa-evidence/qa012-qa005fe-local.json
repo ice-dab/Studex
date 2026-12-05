@@ -1,0 +1,48 @@
+{
+ "valid_json": 204,
+ "malformed": 204,
+ "empty": 204,
+ "log_injection": 204,
+ "oversize_70KB": 413,
+ "oversize_5MB": 413,
+ "rate_limit_codes": [
+  204,
+  204,
+  204,
+  204,
+  204,
+  204,
+  204,
+  204,
+  204,
+  204,
+  204,
+  204,
+  204,
+  204,
+  429,
+  429,
+  429,
+  429,
+  429,
+  429,
+  429,
+  429,
+  429,
+  429,
+  429
+ ],
+ "rate_limited_429_seen": true,
+ "307_checks": {
+  "/dashboard": 307,
+  "/settings": 307,
+  "/workspace": 307,
+  "/library": 307,
+  "/history": 307
+ },
+ "public_200": {
+  "/login": 200,
+  "/signup": 200,
+  "/terms": 200
+ }
+}

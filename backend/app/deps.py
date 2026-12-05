@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session as OrmSession
 
 from .auth import user_for_token
 from .db import SessionLocal, User
+from .neon_auth import NeonAuthError, resolve_token
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -18,7 +19,10 @@ def current_user(
         raise HTTPException(status_code=401, detail="Missing bearer token")
     db: OrmSession = SessionLocal()
     try:
-        user = user_for_token(db, creds.credentials)
+        try:
+            user = resolve_token(db, creds.credentials)
+        except NeonAuthError as e:
+            raise HTTPException(status_code=401, detail=str(e))
         if user is None:
             raise HTTPException(status_code=401, detail="Invalid or expired token")
         db.add(user)

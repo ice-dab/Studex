@@ -58,6 +58,8 @@ class User(Base):
     avatar_mime: Mapped[str | None] = mapped_column(String(32), nullable=True)
     onboarding_done: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # None = belum
     personalize_ai: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # opt-in
+    # W1 Neon Auth: identitas Neon (sub claim); nullable, unik via partial index
+    neon_user_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     profile: Mapped["Profile | None"] = relationship(back_populates="user", uselist=False)
     topics: Mapped[list["ResearchTopic"]] = relationship(back_populates="user")
@@ -235,6 +237,30 @@ class Transcript(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
+class SttJob(Base):
+    """BUG3 lanjutan: background STT job. status: queued|processing|done|failed.
+
+    Satu job sekali jalan (dipilih worker dari DB, di-claim atomik via status).
+    progress 0..100, eta_seconds sisa estimasi; restart service ->
+    'processing' tanpa worker hidup kembali ke 'queued' (atau 'failed' bila
+    file asli sudah tidak ada).
+    """
+
+    __tablename__ = "stt_jobs"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), index=True)
+    file_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="queued", index=True)
+    progress: Mapped[int] = mapped_column(Integer, default=0)
+    eta_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    transcript_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    error: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class LiteratureMatrix(Base):
     """Cached literature matrix rows per topic. row_source: llm|cache|mock."""
 
@@ -313,7 +339,9 @@ class WorkspacePaper(Base):
 
 class AskSession(Base):
     """Persisted Q&A thread. scope_type: 'workspace'|'project'; scope_id =
-    workspace or project id (must match the ask endpoint's scope)."""
+    workspace or project id (must match the ask endpoint's scope).
+    M8: title 'General' = session default workspace-level (auto-create);
+    position = urutan sesi per scope mulai 1 (numbering M8)."""
 
     __tablename__ = "ask_sessions"
 
@@ -322,6 +350,8 @@ class AskSession(Base):
     scope_type: Mapped[str] = mapped_column(String(16), default="workspace")
     scope_id: Mapped[str] = mapped_column(String(32), index=True)
     title: Mapped[str] = mapped_column(Text, default="")
+    # M8 (RUN_ID=71672d6c): urutan tampil mulai 1 per (scope_type, scope_id).
+    position: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
@@ -457,7 +487,8 @@ class DraftVersion(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     project_id: Mapped[str] = mapped_column(String(32), ForeignKey("projects.id"), index=True)
-    run_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("autopilot_runs.id"), nullable=True)
+    # QA-019: index pendukung FK + ON DELETE SET NULL (riwayat draft tetap saat run dihapus)
+    run_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("autopilot_runs.id", ondelete="SET NULL"), nullable=True, index=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     label: Mapped[str] = mapped_column(String(16), default="ai_draft")
     content: Mapped[str] = mapped_column(Text, default="")
@@ -473,7 +504,8 @@ class ProjectSource(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     project_id: Mapped[str] = mapped_column(String(32), ForeignKey("projects.id"), index=True)
-    run_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("autopilot_runs.id"), nullable=True)
+    # QA-019: index pendukung FK + ON DELETE SET NULL (sumber proyek tetap saat run dihapus)
+    run_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("autopilot_runs.id", ondelete="SET NULL"), nullable=True, index=True)
     origin: Mapped[str] = mapped_column(String(32), default="manual")  # openalex|crossref|semantic_scholar|core|manual
     title: Mapped[str] = mapped_column(Text, default="")
     authors: Mapped[list] = mapped_column(JSON, default=list)
@@ -484,6 +516,28 @@ class ProjectSource(Base):
     abstract: Mapped[str | None] = mapped_column(Text, nullable=True)
     credibility: Mapped[int] = mapped_column(Integer, default=0)
     score_explain: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # M8b B7: label bahasa asli + terjemahan judul/abstrak (fallback jujur)
+    language: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    translated_title: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    translated_abstract: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # M8b (RUN_ID=6f9b461d): poin 14 Sources panel — citation_count + tier
+    # server-side, relevance terpisah, ringkasan on-demand (cache).
+    citation_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    relevance: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class SourceSummary(Base):
+    """M8b poin 14: cache ringkasan on-demand per source (LLM ILMU, budget
+    timeout). Satu baris per source_id; degraded_reason jujur saat LLM gagal."""
+
+    __tablename__ = "source_summaries"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    source_id: Mapped[str] = mapped_column(String(32), ForeignKey("project_sources.id"), index=True)
+    mode: Mapped[str] = mapped_column(String(16), default="extractive")
+    summary: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    degraded_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
@@ -535,6 +589,13 @@ _COLUMN_ADDITIONS = [
     ("topic_journals", "oa_url", "TEXT"),
     # W14 F5: abstract persisted for per-paper AI (nullable, no default)
     ("topic_journals", "abstract", "TEXT"),
+    # M8b (RUN_ID=6f9b461d): Sources panel — citation_count + relevance
+    ("project_sources", "citation_count", "INTEGER"),
+    ("project_sources", "relevance", "INTEGER"),
+    # M8b B7: bahasa asli + terjemahan (nullable)
+    ("project_sources", "language", "VARCHAR(16)"),
+    ("project_sources", "translated_title", "JSON"),
+    ("project_sources", "translated_abstract", "JSON"),
     # W17: profil pengguna (nullable, tanpa default)
     ("users", "display_name", "VARCHAR(60)"),
     ("users", "birth_date", "DATE"),
@@ -544,6 +605,11 @@ _COLUMN_ADDITIONS = [
     ("users", "avatar_mime", "VARCHAR(32)"),
     ("users", "onboarding_done", "BOOLEAN"),
     ("users", "personalize_ai", "BOOLEAN"),
+    # M8 (RUN_ID=71672d6c): urutan sesi per scope (nullable; default 1 di sisi
+    # app — SQLite ADD COLUMN tanpa non-constant default).
+    ("ask_sessions", "position", "INTEGER"),
+    # W1 Neon Auth: kolom identitas Neon (nullable, unik)
+    ("users", "neon_user_id", "VARCHAR(64)"),
 ]
 
 
@@ -620,6 +686,19 @@ def _ensure_timestamptz() -> None:
                     " TYPE timestamptz USING last_opened_at AT TIME ZONE 'UTC'")
 
 
+def _ensure_neon_user_id_unique() -> None:
+    """W1 Neon Auth: unik bila memungkinkan. DB lama dengan duplikat neon_user_id
+    NULL-safe: partial unique index (WHERE neon_user_id IS NOT NULL) — nilai NULL
+    tetap boleh berulang (semua user legacy)."""
+    insp = sa_inspect(engine)
+    if "users" not in insp.get_table_names():
+        return
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_neon_user_id"
+            " ON users(neon_user_id) WHERE neon_user_id IS NOT NULL")
+
+
 def init_db() -> None:
     """create_all on startup — no migrations framework (per lead decision).
 
@@ -631,3 +710,4 @@ def init_db() -> None:
     _ensure_columns()
     _ensure_timestamptz()
     _ensure_unique_project_sources()
+    _ensure_neon_user_id_unique()

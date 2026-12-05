@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import { LandingClient } from "@/components/landing/LandingClient";
 
 const description =
-  "Studex grades every source on four visible signals — citation band, retraction status, predatory checklist and metadata — so you know what is safe to cite before you cite it. Product previews on this page are illustrative mockups with sample data.";
+  "Situdex grades every source on four visible signals — citation band, retraction status, predatory checklist and metadata — so you know what is safe to cite before you cite it. Product previews on this page are illustrative mockups with sample data.";
 
 export const metadata: Metadata = {
-  title: "Studex — Credibility you can see",
+  title: "Situdex — Credibility you can see",
   description,
   alternates: { canonical: "/landing" },
   openGraph: {
-    title: "Studex — Credibility you can see",
+    title: "Situdex — Credibility you can see",
     description,
     type: "website",
   },

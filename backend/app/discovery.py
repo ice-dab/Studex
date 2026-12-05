@@ -114,10 +114,13 @@ async def _llm_keywords(query: str) -> list[str] | None:
         'synonyms, related terms, broader/narrower terms. Example: ["machine '
         'learning education", "AI pedagogy", "pembelajaran mesin pendidikan"].'
     )
+    from .prompt_guard import guard_system_user
+
+    system, user = guard_system_user(system, query[:300])
     try:
         text = await ilmu_chat([
             {"role": "system", "content": system},
-            {"role": "user", "content": f"Query (data): <<<{query[:300]}>>>"},
+            {"role": "user", "content": user},
         ], max_tokens=200)
     except Exception:  # noqa: BLE001 — LLM down is expected, degrade silently
         return None

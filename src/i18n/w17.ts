@@ -6,7 +6,7 @@ import { fmt, useLang } from "@/i18n";
 const D: Record<"en" | "ms", Record<string, string>> = {
   en: {
     "p.title": "Personal profile",
-    "p.lead": "Optional. Helps Studex tailor suggestions to you.",
+    "p.lead": "Optional. Helps Situdex tailor suggestions to you.",
     "p.name": "Display name",
     "p.birth": "Date of birth",
     "p.age": "Age",
@@ -64,7 +64,7 @@ const D: Record<"en" | "ms", Record<string, string>> = {
   },
   ms: {
     "p.title": "Profil peribadi",
-    "p.lead": "Pilihan. Membantu Studex menyesuaikan cadangan untuk anda.",
+    "p.lead": "Pilihan. Membantu Situdex menyesuaikan cadangan untuk anda.",
     "p.name": "Nama paparan",
     "p.birth": "Tarikh lahir",
     "p.age": "Umur",

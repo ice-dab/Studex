@@ -21,7 +21,7 @@ export function Footer2() {
 
       {/* Watermark */}
       <div aria-hidden="true" className="pointer-events-none select-none overflow-hidden px-4 pb-4 pt-6 sm:px-6 lg:px-8">
-        <ScrollRevealText className="-mb-[0.18em] font-serif text-[26vw] font-medium italic leading-[0.78] text-watermark lg:text-[22vw]">Studex</ScrollRevealText>
+        <ScrollRevealText className="-mb-[0.18em] font-serif text-[26vw] font-medium italic leading-[0.78] text-watermark lg:text-[22vw]">Situdex</ScrollRevealText>
       </div>
 
       {/* Meta bar */}

@@ -18,6 +18,9 @@ export interface CredibilityResult {
   metadata_complete: boolean;
   reasons: string[];
   narrative: string;
+  /** M8b B4: tier server-side (High>=75, Medium 50-74, Low<50) — satu sumber
+   *  kebenaran; FE tidak boleh menderivasi tier dari citation_band. */
+  tier?: "High" | "Medium" | "Low";
 }
 
 export interface SearchRequest {
@@ -27,6 +30,10 @@ export interface SearchRequest {
 export interface SearchResponse {
   query: string;
   results: Paper[];
+  /** M8b B4f: sumber gagal/terdegradasi ({source, reason}) — FE menampilkan
+   *  "sumber X tidak tersedia", bukan fallback sampah. */
+  source_errors?: { source: string; reason: string }[];
+  queries?: string[];
 }
 
 export interface HealthResponse {

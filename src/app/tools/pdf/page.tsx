@@ -9,6 +9,7 @@ import {
   uploadFile,
   fileDownloadUrl,
 } from "@/lib/api";
+import { API_BASE as BASE_URL } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { useT } from "@/i18n/w12b";
 import { ErrorBlock, PageHead, PageShell } from "@/components/v2/PageShell";
@@ -21,8 +22,8 @@ import {
   validateFile,
 } from "./helpers";
 import type { PdfTarget } from "./helpers";
-
-const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+import { acceptAttr, loadFiletypes } from "@/lib/accepted";
+import { TargetDialog } from "@/components/m8/TargetDialog";
 
 const TARGET_LABEL: Record<PdfTarget, string> = {
   md: "Markdown (.md)",
@@ -68,12 +69,19 @@ export default function PdfConverterPage() {
   const [cleanupMsg, setCleanupMsg] = useState<string | null>(null);
   const [results, setResults] = useState<ResultItem[] | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // M3: allow-list converter dari GET /api/filetypes
+  const [converterExts, setConverterExts] = useState<string[]>([]);
+  // M8: pop-up pilihan target muncul segera setelah file valid dipilih
+  const [pickOpen, setPickOpen] = useState(false);
 
-  // Guard auth: no token -> login (AppShell also redirects, this covers API 401 below).
+  // Guard auth: no token -> login (AppChrome also redirects; this covers API 401 below).
   useEffect(() => {
     if (typeof window !== "undefined" && !window.localStorage.getItem("studex-token")) {
       router.replace("/login");
     }
+    loadFiletypes()
+      .then((b) => setConverterExts(b.converter))
+      .catch(() => {});
   }, [router]);
 
   const handleApiError = useCallback(
@@ -105,6 +113,7 @@ export default function PdfConverterPage() {
     setFile(f);
     setTarget(defaultTarget(f.name));
     setFileId(null);
+    setPickOpen(true);
   };
 
   const doUploadAndConvert = async (chosen: PdfTarget) => {
@@ -167,7 +176,6 @@ export default function PdfConverterPage() {
     }
   };
 
-  const chips = file ? targetsFor(file.name) : [];
   const fromPdf = file ? targetsFor(file.name).includes("md") : true;
 
   return (
@@ -179,7 +187,7 @@ export default function PdfConverterPage() {
         <div
           role="button"
           tabIndex={0}
-          aria-label={x("pdf.aria", { n: MAX_MB })}
+          aria-label={x("pdf.drop")}
           aria-describedby="upload-hint"
           className="v2-dropzone"
           data-drag={dragOver}
@@ -203,16 +211,17 @@ export default function PdfConverterPage() {
         >
           <p className="text-[16px] text-[var(--ink-2)]">{x("pdf.drop")}</p>
           <p id="upload-hint" className="v2-meta">{x("pdf.hint", { n: MAX_MB })}</p>
-          <input
-            ref={inputRef}
-            id="pdf-convert-file-input"
-            type="file"
-            accept={ACCEPTED_EXTS.map((e) => `.${e}`).join(",")}
-            className="sr-only"
-            tabIndex={-1}
-            onChange={(e) => onPick(e.target.files?.[0] ?? null)}
-          />
         </div>
+        {/* QA-020: input keluar dari div role=button (nested-interactive). */}
+        <input
+          ref={inputRef}
+          id="pdf-convert-file-input"
+          type="file"
+          aria-label={x("pdf.drop")}
+          accept={acceptAttr(converterExts.length ? converterExts : ACCEPTED_EXTS)}
+          className="sr-only"
+          onChange={(e) => onPick(e.target.files?.[0] ?? null)}
+        />
         {file && (
           <p className="v2-meta" role="status">
             {file.name} ({(file.size / (1024 * 1024)).toFixed(1)} MB) · {fromPdf ? x("pdf.dirPdf") : x("pdf.dirDoc")}
@@ -224,25 +233,17 @@ export default function PdfConverterPage() {
       {file && (
         <section aria-labelledby="target-heading" className="flex flex-col gap-3">
           <h2 id="target-heading" className="v2-h3">{x("pdf.convertTo")}</h2>
-          <fieldset className="flex flex-wrap gap-2" aria-label={x("pdf.targetAria")}>
-            {chips.map((c) => (
-              <label key={c} className="v2-chip" data-on={target === c}>
-                <input
-                  type="radio"
-                  name="convert-target"
-                  value={c}
-                  checked={target === c}
-                  onChange={() => setTarget(c)}
-                  className="sr-only"
-                />
-                <span>{TARGET_LABEL[c]}</span>
-              </label>
-            ))}
-          </fieldset>
-          <button onClick={() => void doUploadAndConvert(target)} disabled={busy !== null} className="v2-btn w-fit">
+          <button onClick={() => setPickOpen(true)} disabled={busy !== null} className="v2-btn w-fit">
             {x("pdf.convert")}
           </button>
         </section>
+      )}
+      {file && (
+        <TargetDialog
+          open={pickOpen} kind="convert" fileName={file.name}
+          onCancel={() => setPickOpen(false)}
+          onPick={(ext) => { const c = ext as PdfTarget; setTarget(c); setPickOpen(false); void doUploadAndConvert(c); }}
+        />
       )}
 
       {busy && busy !== "cleanup" && (
@@ -265,8 +266,14 @@ export default function PdfConverterPage() {
           <h2 id="result-heading" className="v2-h3">{x("pdf.result")}</h2>
           <ul className="v2-card v2-rows overflow-hidden">
             {results.map((r) => (
-              <li key={r.id} className="flex flex-col gap-2 px-5 py-4 min-[600px]:flex-row min-[600px]:items-center min-[600px]:justify-between">
-                <span className="min-w-0 truncate font-[family-name:var(--font-serif-v2)] text-[18px]">{r.name}</span>
+              <li key={r.id} className="flex flex-col gap-2 px-5 py-4 min-[600px]:flex-row min-[600px]:items-center min-[600px]:justify-between" data-testid="convert-result">
+                <div className="min-w-0">
+                  <p className="truncate font-[family-name:var(--font-serif-v2)] text-[18px]">{r.name}</p>
+                  {/* M8b R3 B5: hasil konversi = file BARU (nama + target); file asli tidak berubah. */}
+                  <span className="mt-1 inline-block rounded-[var(--radius-sm)] border border-[var(--accent)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--accent)]" data-testid="converted-badge">
+                    {x("pdf.converted")}
+                  </span>
+                </div>
                 <button onClick={() => void doDownload(r)} className="v2-btn-secondary w-fit">
                   {x("pdf.download")}
                 </button>

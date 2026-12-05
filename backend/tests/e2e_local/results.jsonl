@@ -1,0 +1,600 @@
+{"kind": "journey", "route": "POST /api/auth/signup", "request": "user_a@example.test", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/auth/login", "request": "user_a@example.test", "status": 200, "pass": true, "note": "login after signup"}
+{"kind": "journey", "route": "POST /api/workspaces", "request": "name=Tenant A", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/workspaces/{wid}/projects", "request": "name=Proj A", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/files/upload", "request": "paper.pdf", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST .../documents", "request": "file_id", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/research/ask", "request": "file_id=user_a", "status": 200, "pass": true, "note": "extractive"}
+{"kind": "journey", "route": "POST /api/workspaces/{wid}/ask", "request": "url=example.com", "status": 200, "pass": true, "note": "{\"session_id\":\"0baaacf421644d04b45d9ddb2ba1a63c\",\"answer\":\"e"}
+{"kind": "journey", "route": "POST /api/profile", "request": "set profile", "status": 200, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/research/start", "request": "create topic", "status": 201, "pass": true, "note": "{\"id\":\"1625d1584d5d4253b90f14624c2ffb09\",\"purpose\":\"literatu"}
+{"kind": "journey", "route": "POST /api/research/{tid}/run", "request": "run discovery", "status": 200, "pass": true, "note": "{\"topic_id\":\"1625d1584d5d4253b90f14624c2ffb09\",\"derived_quer"}
+{"kind": "journey", "route": "POST /api/files/save-paper", "request": "paper_id", "status": 201, "pass": true, "note": "{\"file_id\":\"5fc195bc16ee4d42bfe15909dd9dfcf4\",\"kind\":\"txt\",\""}
+{"kind": "journey", "route": "GET .../sources", "request": "list sources", "status": 200, "pass": true, "note": ""}
+{"kind": "journey", "route": "GET /api/workspaces/{wid}/papers", "request": "list papers", "status": 200, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/pdf/convert", "request": "target=txt", "status": 200, "pass": true, "note": "{\"target\":\"txt\",\"file_id\":\"115f23dbce764e7fab3990241a740699\""}
+{"kind": "idor", "route": "GET /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb/open [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb/projects [a->b]", "request": "list proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb/projects [a->b]", "request": "create proj in foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb/projects/b53a3bc6089748fa8c20f413772d71bd [a->b]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb/projects/b53a3bc6089748fa8c20f413772d71bd [a->b]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb/projects/b53a3bc6089748fa8c20f413772d71bd [a->b]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb/projects/b53a3bc6089748fa8c20f413772d71bd/documents [a->b]", "request": "attach file cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb/projects/b53a3bc6089748fa8c20f413772d71bd/upload [a->b]", "request": "upload foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/files [a->b]", "request": "fid_x absent from listing", "status": 200, "pass": true, "note": "leak=False"}
+{"kind": "idor", "route": "GET /api/files/download/590242a1fefb4e77877ec61d3a144587 [a->b]", "request": "download cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/library/590242a1fefb4e77877ec61d3a144587 [a->b]", "request": "delete cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb/papers/590242a1fefb4e77877ec61d3a144587 [a->b]", "request": "delete paper cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/convert [a->b]", "request": "convert foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/compress [a->b]", "request": "compress foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/split [a->b]", "request": "split foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/590242a1fefb4e77877ec61d3a144587 [a->b]", "request": "chat cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/590242a1fefb4e77877ec61d3a144587/translate [a->b]", "request": "translate cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/research/ask [a->b]", "request": "ask foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb/ask [a->b]", "request": "ask foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb/projects/b53a3bc6089748fa8c20f413772d71bd/ask [a->b]", "request": "ask foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb/ask/sessions [a->b]", "request": "sessions foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb/projects/b53a3bc6089748fa8c20f413772d71bd/ask/sessions [a->b]", "request": "sessions foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/ask/sessions/doesnotexist123 [a->b]", "request": "unknown session", "status": 404, "pass": true, "note": "{\"detail\":\"Session not found\"}"}
+{"kind": "idor", "route": "POST /api/media/transcribe [a->b]", "request": "transcribe foreign file_id", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "GET /api/media/jobs/doesnotexist123 [a->b]", "request": "unknown job", "status": 404, "pass": true, "note": "{\"detail\":\"Job not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb/sources [a->b]", "request": "sources foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb/projects/b53a3bc6089748fa8c20f413772d71bd/sources [a->b]", "request": "sources foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb/papers [a->b]", "request": "papers foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb/papers [a->b]", "request": "add paper foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/b53a3bc6089748fa8c20f413772d71bd/brief [a->b]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/b53a3bc6089748fa8c20f413772d71bd/brief [a->b]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/b53a3bc6089748fa8c20f413772d71bd/sources [a->b]", "request": "autopilot sources foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/b53a3bc6089748fa8c20f413772d71bd/sources [a->b]", "request": "add source foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/b53a3bc6089748fa8c20f413772d71bd/versions [a->b]", "request": "versions foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/b53a3bc6089748fa8c20f413772d71bd/draft [a->b]", "request": "draft foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/b53a3bc6089748fa8c20f413772d71bd/autopilot/runs [a->b]", "request": "run autopilot foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/runs/doesnotexist123 [a->b]", "request": "unknown run", "status": 404, "pass": true, "note": "{\"detail\":\"Run not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9 [a->b]", "request": "own ws sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "idor", "route": "GET /api/me/profile [a->b]", "request": "own profile sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "idor", "route": "GET /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9 [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9 [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9 [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9/open [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9/projects [b->a]", "request": "list proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9/projects [b->a]", "request": "create proj in foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9/projects/b94129a74779433fa781af7d4cc276d2 [b->a]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9/projects/b94129a74779433fa781af7d4cc276d2 [b->a]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9/projects/b94129a74779433fa781af7d4cc276d2 [b->a]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9/projects/b94129a74779433fa781af7d4cc276d2/documents [b->a]", "request": "attach file cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9/projects/b94129a74779433fa781af7d4cc276d2/upload [b->a]", "request": "upload foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/files [b->a]", "request": "fid_x absent from listing", "status": 200, "pass": true, "note": "leak=False"}
+{"kind": "idor", "route": "GET /api/files/download/d55a93960819458f8f4c51492f36460d [b->a]", "request": "download cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/library/d55a93960819458f8f4c51492f36460d [b->a]", "request": "delete cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9/papers/d55a93960819458f8f4c51492f36460d [b->a]", "request": "delete paper cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/convert [b->a]", "request": "convert foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/compress [b->a]", "request": "compress foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/split [b->a]", "request": "split foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/d55a93960819458f8f4c51492f36460d [b->a]", "request": "chat cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/d55a93960819458f8f4c51492f36460d/translate [b->a]", "request": "translate cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/research/ask [b->a]", "request": "ask foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9/ask [b->a]", "request": "ask foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9/projects/b94129a74779433fa781af7d4cc276d2/ask [b->a]", "request": "ask foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9/ask/sessions [b->a]", "request": "sessions foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9/projects/b94129a74779433fa781af7d4cc276d2/ask/sessions [b->a]", "request": "sessions foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/ask/sessions/doesnotexist123 [b->a]", "request": "unknown session", "status": 404, "pass": true, "note": "{\"detail\":\"Session not found\"}"}
+{"kind": "idor", "route": "POST /api/media/transcribe [b->a]", "request": "transcribe foreign file_id", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "GET /api/media/jobs/doesnotexist123 [b->a]", "request": "unknown job", "status": 404, "pass": true, "note": "{\"detail\":\"Job not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9/sources [b->a]", "request": "sources foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9/projects/b94129a74779433fa781af7d4cc276d2/sources [b->a]", "request": "sources foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9/papers [b->a]", "request": "papers foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/ecb12211ff284fc293cb8d1116d61ff9/papers [b->a]", "request": "add paper foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/b94129a74779433fa781af7d4cc276d2/brief [b->a]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/b94129a74779433fa781af7d4cc276d2/brief [b->a]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/b94129a74779433fa781af7d4cc276d2/sources [b->a]", "request": "autopilot sources foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/b94129a74779433fa781af7d4cc276d2/sources [b->a]", "request": "add source foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/b94129a74779433fa781af7d4cc276d2/versions [b->a]", "request": "versions foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/b94129a74779433fa781af7d4cc276d2/draft [b->a]", "request": "draft foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/b94129a74779433fa781af7d4cc276d2/autopilot/runs [b->a]", "request": "run autopilot foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/runs/doesnotexist123 [b->a]", "request": "unknown run", "status": 404, "pass": true, "note": "{\"detail\":\"Run not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/f471bb3a127e41ae9bbe3fc4380757bb [b->a]", "request": "own ws sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "idor", "route": "GET /api/me/profile [b->a]", "request": "own profile sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "noauth", "route": "GET /api/workspaces", "request": "no token", "status": 401, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/auth/signup", "request": "user_a@example.test", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/auth/login", "request": "user_a@example.test", "status": 200, "pass": true, "note": "login after signup"}
+{"kind": "journey", "route": "POST /api/workspaces", "request": "name=Tenant A", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/workspaces/{wid}/projects", "request": "name=Proj A", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/files/upload", "request": "paper.pdf", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST .../documents", "request": "file_id", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/research/ask", "request": "file_id=user_a", "status": 200, "pass": true, "note": "extractive"}
+{"kind": "journey", "route": "POST /api/workspaces/{wid}/ask", "request": "url=example.com", "status": 200, "pass": true, "note": "{\"session_id\":\"4d4dcb8a23964f56a3d711ad35e42386\",\"answer\":\"T"}
+{"kind": "journey", "route": "POST /api/profile", "request": "set profile", "status": 200, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/research/start", "request": "create topic", "status": 201, "pass": true, "note": "{\"id\":\"854b7655a58d43eca052532ecd296930\",\"purpose\":\"literatu"}
+{"kind": "journey", "route": "POST /api/research/{tid}/run", "request": "run discovery", "status": 200, "pass": true, "note": "{\"topic_id\":\"854b7655a58d43eca052532ecd296930\",\"derived_quer"}
+{"kind": "journey", "route": "POST /api/files/save-paper", "request": "no journal row", "status": 0, "pass": false, "note": "discovery returned no journals (offline?)"}
+{"kind": "journey", "route": "GET .../sources", "request": "list sources", "status": 200, "pass": true, "note": ""}
+{"kind": "journey", "route": "GET /api/workspaces/{wid}/papers", "request": "list papers", "status": 200, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/pdf/convert", "request": "target=txt", "status": 200, "pass": true, "note": "{\"target\":\"txt\",\"file_id\":\"ab8b111de86140abbeaea05a421fb2c2\""}
+{"kind": "idor", "route": "GET /api/workspaces/65e312dcd2854181923c5eed918e2b2f [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/65e312dcd2854181923c5eed918e2b2f [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/65e312dcd2854181923c5eed918e2b2f [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/65e312dcd2854181923c5eed918e2b2f/open [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/65e312dcd2854181923c5eed918e2b2f/projects [a->b]", "request": "list proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/65e312dcd2854181923c5eed918e2b2f/projects [a->b]", "request": "create proj in foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/65e312dcd2854181923c5eed918e2b2f/projects/2a5f3910557f4f61b9f7910cde556713 [a->b]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/65e312dcd2854181923c5eed918e2b2f/projects/2a5f3910557f4f61b9f7910cde556713 [a->b]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/65e312dcd2854181923c5eed918e2b2f/projects/2a5f3910557f4f61b9f7910cde556713 [a->b]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/65e312dcd2854181923c5eed918e2b2f/projects/2a5f3910557f4f61b9f7910cde556713/documents [a->b]", "request": "attach file cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/65e312dcd2854181923c5eed918e2b2f/projects/2a5f3910557f4f61b9f7910cde556713/upload [a->b]", "request": "upload foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/files [a->b]", "request": "fid_x absent from listing", "status": 200, "pass": true, "note": "leak=False"}
+{"kind": "idor", "route": "GET /api/files/download/58b1a55d750f45b6999c795c529948b5 [a->b]", "request": "download cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/library/58b1a55d750f45b6999c795c529948b5 [a->b]", "request": "delete cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/65e312dcd2854181923c5eed918e2b2f/papers/58b1a55d750f45b6999c795c529948b5 [a->b]", "request": "delete paper cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/convert [a->b]", "request": "convert foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/compress [a->b]", "request": "compress foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/split [a->b]", "request": "split foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/58b1a55d750f45b6999c795c529948b5 [a->b]", "request": "chat cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/58b1a55d750f45b6999c795c529948b5/translate [a->b]", "request": "translate cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/research/ask [a->b]", "request": "ask foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/65e312dcd2854181923c5eed918e2b2f/ask [a->b]", "request": "ask foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/65e312dcd2854181923c5eed918e2b2f/projects/2a5f3910557f4f61b9f7910cde556713/ask [a->b]", "request": "ask foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/65e312dcd2854181923c5eed918e2b2f/ask/sessions [a->b]", "request": "sessions foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/65e312dcd2854181923c5eed918e2b2f/projects/2a5f3910557f4f61b9f7910cde556713/ask/sessions [a->b]", "request": "sessions foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/ask/sessions/doesnotexist123 [a->b]", "request": "unknown session", "status": 404, "pass": true, "note": "{\"detail\":\"Session not found\"}"}
+{"kind": "idor", "route": "POST /api/media/transcribe [a->b]", "request": "transcribe foreign file_id", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "GET /api/media/jobs/doesnotexist123 [a->b]", "request": "unknown job", "status": 404, "pass": true, "note": "{\"detail\":\"Job not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/65e312dcd2854181923c5eed918e2b2f/sources [a->b]", "request": "sources foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/65e312dcd2854181923c5eed918e2b2f/projects/2a5f3910557f4f61b9f7910cde556713/sources [a->b]", "request": "sources foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/65e312dcd2854181923c5eed918e2b2f/papers [a->b]", "request": "papers foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/65e312dcd2854181923c5eed918e2b2f/papers [a->b]", "request": "add paper foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/2a5f3910557f4f61b9f7910cde556713/brief [a->b]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/2a5f3910557f4f61b9f7910cde556713/brief [a->b]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/2a5f3910557f4f61b9f7910cde556713/sources [a->b]", "request": "autopilot sources foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/2a5f3910557f4f61b9f7910cde556713/sources [a->b]", "request": "add source foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/2a5f3910557f4f61b9f7910cde556713/versions [a->b]", "request": "versions foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/2a5f3910557f4f61b9f7910cde556713/draft [a->b]", "request": "draft foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/2a5f3910557f4f61b9f7910cde556713/autopilot/runs [a->b]", "request": "run autopilot foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/runs/doesnotexist123 [a->b]", "request": "unknown run", "status": 404, "pass": true, "note": "{\"detail\":\"Run not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/8927296989414fc78e2cd69979fb34eb [a->b]", "request": "own ws sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "idor", "route": "GET /api/me/profile [a->b]", "request": "own profile sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "idor", "route": "GET /api/workspaces/8927296989414fc78e2cd69979fb34eb [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/8927296989414fc78e2cd69979fb34eb [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/8927296989414fc78e2cd69979fb34eb [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/8927296989414fc78e2cd69979fb34eb/open [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/8927296989414fc78e2cd69979fb34eb/projects [b->a]", "request": "list proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/8927296989414fc78e2cd69979fb34eb/projects [b->a]", "request": "create proj in foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/8927296989414fc78e2cd69979fb34eb/projects/d6ff56462dd140cabcbaf6661d41b04f [b->a]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/8927296989414fc78e2cd69979fb34eb/projects/d6ff56462dd140cabcbaf6661d41b04f [b->a]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/8927296989414fc78e2cd69979fb34eb/projects/d6ff56462dd140cabcbaf6661d41b04f [b->a]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/8927296989414fc78e2cd69979fb34eb/projects/d6ff56462dd140cabcbaf6661d41b04f/documents [b->a]", "request": "attach file cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/8927296989414fc78e2cd69979fb34eb/projects/d6ff56462dd140cabcbaf6661d41b04f/upload [b->a]", "request": "upload foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/files [b->a]", "request": "fid_x absent from listing", "status": 200, "pass": true, "note": "leak=False"}
+{"kind": "idor", "route": "GET /api/files/download/07cde72e9a5f46e3af47879dd1318def [b->a]", "request": "download cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/library/07cde72e9a5f46e3af47879dd1318def [b->a]", "request": "delete cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/8927296989414fc78e2cd69979fb34eb/papers/07cde72e9a5f46e3af47879dd1318def [b->a]", "request": "delete paper cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/convert [b->a]", "request": "convert foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/compress [b->a]", "request": "compress foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/split [b->a]", "request": "split foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/07cde72e9a5f46e3af47879dd1318def [b->a]", "request": "chat cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/07cde72e9a5f46e3af47879dd1318def/translate [b->a]", "request": "translate cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/research/ask [b->a]", "request": "ask foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/8927296989414fc78e2cd69979fb34eb/ask [b->a]", "request": "ask foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/8927296989414fc78e2cd69979fb34eb/projects/d6ff56462dd140cabcbaf6661d41b04f/ask [b->a]", "request": "ask foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/8927296989414fc78e2cd69979fb34eb/ask/sessions [b->a]", "request": "sessions foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/8927296989414fc78e2cd69979fb34eb/projects/d6ff56462dd140cabcbaf6661d41b04f/ask/sessions [b->a]", "request": "sessions foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/ask/sessions/doesnotexist123 [b->a]", "request": "unknown session", "status": 404, "pass": true, "note": "{\"detail\":\"Session not found\"}"}
+{"kind": "idor", "route": "POST /api/media/transcribe [b->a]", "request": "transcribe foreign file_id", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "GET /api/media/jobs/doesnotexist123 [b->a]", "request": "unknown job", "status": 404, "pass": true, "note": "{\"detail\":\"Job not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/8927296989414fc78e2cd69979fb34eb/sources [b->a]", "request": "sources foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/8927296989414fc78e2cd69979fb34eb/projects/d6ff56462dd140cabcbaf6661d41b04f/sources [b->a]", "request": "sources foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/8927296989414fc78e2cd69979fb34eb/papers [b->a]", "request": "papers foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/8927296989414fc78e2cd69979fb34eb/papers [b->a]", "request": "add paper foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/d6ff56462dd140cabcbaf6661d41b04f/brief [b->a]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/d6ff56462dd140cabcbaf6661d41b04f/brief [b->a]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/d6ff56462dd140cabcbaf6661d41b04f/sources [b->a]", "request": "autopilot sources foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/d6ff56462dd140cabcbaf6661d41b04f/sources [b->a]", "request": "add source foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/d6ff56462dd140cabcbaf6661d41b04f/versions [b->a]", "request": "versions foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/d6ff56462dd140cabcbaf6661d41b04f/draft [b->a]", "request": "draft foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/d6ff56462dd140cabcbaf6661d41b04f/autopilot/runs [b->a]", "request": "run autopilot foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/runs/doesnotexist123 [b->a]", "request": "unknown run", "status": 404, "pass": true, "note": "{\"detail\":\"Run not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/65e312dcd2854181923c5eed918e2b2f [b->a]", "request": "own ws sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "idor", "route": "GET /api/me/profile [b->a]", "request": "own profile sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "noauth", "route": "GET /api/workspaces", "request": "no token", "status": 401, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/auth/signup", "request": "user_a@example.test", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/auth/login", "request": "user_a@example.test", "status": 200, "pass": true, "note": "login after signup"}
+{"kind": "journey", "route": "POST /api/workspaces", "request": "name=Tenant A", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/workspaces/{wid}/projects", "request": "name=Proj A", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/files/upload", "request": "paper.pdf", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST .../documents", "request": "file_id", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/research/ask", "request": "file_id=user_a", "status": 200, "pass": true, "note": "extractive"}
+{"kind": "journey", "route": "POST /api/workspaces/{wid}/ask", "request": "url=example.com", "status": 200, "pass": true, "note": "{\"session_id\":\"d37909ad87f34a919287d9c3be2db3ac\",\"answer\":\"T"}
+{"kind": "journey", "route": "POST /api/profile", "request": "set profile", "status": 200, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/research/start", "request": "create topic", "status": 201, "pass": true, "note": "{\"id\":\"633a6e493c2140728e3c25ca782bf334\",\"purpose\":\"literatu"}
+{"kind": "journey", "route": "POST /api/research/{tid}/run", "request": "run discovery", "status": 200, "pass": true, "note": "{\"topic_id\":\"633a6e493c2140728e3c25ca782bf334\",\"derived_quer"}
+{"kind": "journey", "route": "POST /api/files/save-paper", "request": "paper_id", "status": 201, "pass": true, "note": "{\"file_id\":\"ac1f608243304d32a7769abef10c1d80\",\"kind\":\"txt\",\""}
+{"kind": "journey", "route": "GET .../sources", "request": "list sources", "status": 200, "pass": true, "note": ""}
+{"kind": "journey", "route": "GET /api/workspaces/{wid}/papers", "request": "list papers", "status": 200, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/pdf/convert", "request": "target=txt", "status": 200, "pass": true, "note": "{\"target\":\"txt\",\"file_id\":\"dae25498ad784cc2af15c9cd0c7cab39\""}
+{"kind": "idor", "route": "GET /api/workspaces/794da5285df54200ad4044319475e333 [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/794da5285df54200ad4044319475e333 [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/794da5285df54200ad4044319475e333 [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/794da5285df54200ad4044319475e333/open [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/794da5285df54200ad4044319475e333/projects [a->b]", "request": "list proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/794da5285df54200ad4044319475e333/projects [a->b]", "request": "create proj in foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/794da5285df54200ad4044319475e333/projects/81fcc1e003744ef3adf794d7a11fc5cc [a->b]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/794da5285df54200ad4044319475e333/projects/81fcc1e003744ef3adf794d7a11fc5cc [a->b]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/794da5285df54200ad4044319475e333/projects/81fcc1e003744ef3adf794d7a11fc5cc [a->b]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/794da5285df54200ad4044319475e333/projects/81fcc1e003744ef3adf794d7a11fc5cc/documents [a->b]", "request": "attach file cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/794da5285df54200ad4044319475e333/projects/81fcc1e003744ef3adf794d7a11fc5cc/upload [a->b]", "request": "upload foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/files [a->b]", "request": "fid_x absent from listing", "status": 200, "pass": true, "note": "leak=False"}
+{"kind": "idor", "route": "GET /api/files/download/5f474c946ca9425a86d21ff6b1da222c [a->b]", "request": "download cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/library/5f474c946ca9425a86d21ff6b1da222c [a->b]", "request": "delete cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/794da5285df54200ad4044319475e333/papers/5f474c946ca9425a86d21ff6b1da222c [a->b]", "request": "delete paper cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/convert [a->b]", "request": "convert foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/compress [a->b]", "request": "compress foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/split [a->b]", "request": "split foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/5f474c946ca9425a86d21ff6b1da222c [a->b]", "request": "chat cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/5f474c946ca9425a86d21ff6b1da222c/translate [a->b]", "request": "translate cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/research/ask [a->b]", "request": "ask foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/794da5285df54200ad4044319475e333/ask [a->b]", "request": "ask foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/794da5285df54200ad4044319475e333/projects/81fcc1e003744ef3adf794d7a11fc5cc/ask [a->b]", "request": "ask foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/794da5285df54200ad4044319475e333/ask/sessions [a->b]", "request": "sessions foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/794da5285df54200ad4044319475e333/projects/81fcc1e003744ef3adf794d7a11fc5cc/ask/sessions [a->b]", "request": "sessions foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/ask/sessions/doesnotexist123 [a->b]", "request": "unknown session", "status": 404, "pass": true, "note": "{\"detail\":\"Session not found\"}"}
+{"kind": "idor", "route": "POST /api/media/transcribe [a->b]", "request": "transcribe foreign file_id", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "GET /api/media/jobs/doesnotexist123 [a->b]", "request": "unknown job", "status": 404, "pass": true, "note": "{\"detail\":\"Job not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/794da5285df54200ad4044319475e333/sources [a->b]", "request": "sources foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/794da5285df54200ad4044319475e333/projects/81fcc1e003744ef3adf794d7a11fc5cc/sources [a->b]", "request": "sources foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/794da5285df54200ad4044319475e333/papers [a->b]", "request": "papers foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/794da5285df54200ad4044319475e333/papers [a->b]", "request": "add paper foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/81fcc1e003744ef3adf794d7a11fc5cc/brief [a->b]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/81fcc1e003744ef3adf794d7a11fc5cc/brief [a->b]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/81fcc1e003744ef3adf794d7a11fc5cc/sources [a->b]", "request": "autopilot sources foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/81fcc1e003744ef3adf794d7a11fc5cc/sources [a->b]", "request": "add source foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/81fcc1e003744ef3adf794d7a11fc5cc/versions [a->b]", "request": "versions foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/81fcc1e003744ef3adf794d7a11fc5cc/draft [a->b]", "request": "draft foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/81fcc1e003744ef3adf794d7a11fc5cc/autopilot/runs [a->b]", "request": "run autopilot foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/runs/doesnotexist123 [a->b]", "request": "unknown run", "status": 404, "pass": true, "note": "{\"detail\":\"Run not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/4f52dc6724884c4cb9975d6763f519f9 [a->b]", "request": "own ws sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "idor", "route": "GET /api/me/profile [a->b]", "request": "own profile sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "idor", "route": "GET /api/workspaces/4f52dc6724884c4cb9975d6763f519f9 [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/4f52dc6724884c4cb9975d6763f519f9 [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/4f52dc6724884c4cb9975d6763f519f9 [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/4f52dc6724884c4cb9975d6763f519f9/open [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/4f52dc6724884c4cb9975d6763f519f9/projects [b->a]", "request": "list proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/4f52dc6724884c4cb9975d6763f519f9/projects [b->a]", "request": "create proj in foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/4f52dc6724884c4cb9975d6763f519f9/projects/4f5601ce7224427ba1d5ce6c859640c1 [b->a]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/4f52dc6724884c4cb9975d6763f519f9/projects/4f5601ce7224427ba1d5ce6c859640c1 [b->a]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/4f52dc6724884c4cb9975d6763f519f9/projects/4f5601ce7224427ba1d5ce6c859640c1 [b->a]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/4f52dc6724884c4cb9975d6763f519f9/projects/4f5601ce7224427ba1d5ce6c859640c1/documents [b->a]", "request": "attach file cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/4f52dc6724884c4cb9975d6763f519f9/projects/4f5601ce7224427ba1d5ce6c859640c1/upload [b->a]", "request": "upload foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/files [b->a]", "request": "fid_x absent from listing", "status": 200, "pass": true, "note": "leak=False"}
+{"kind": "idor", "route": "GET /api/files/download/c417ecfa634943a2b07bf0e1e0c62cf3 [b->a]", "request": "download cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/library/c417ecfa634943a2b07bf0e1e0c62cf3 [b->a]", "request": "delete cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/4f52dc6724884c4cb9975d6763f519f9/papers/c417ecfa634943a2b07bf0e1e0c62cf3 [b->a]", "request": "delete paper cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/convert [b->a]", "request": "convert foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/compress [b->a]", "request": "compress foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/split [b->a]", "request": "split foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/c417ecfa634943a2b07bf0e1e0c62cf3 [b->a]", "request": "chat cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/c417ecfa634943a2b07bf0e1e0c62cf3/translate [b->a]", "request": "translate cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/research/ask [b->a]", "request": "ask foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/4f52dc6724884c4cb9975d6763f519f9/ask [b->a]", "request": "ask foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/4f52dc6724884c4cb9975d6763f519f9/projects/4f5601ce7224427ba1d5ce6c859640c1/ask [b->a]", "request": "ask foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/4f52dc6724884c4cb9975d6763f519f9/ask/sessions [b->a]", "request": "sessions foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/4f52dc6724884c4cb9975d6763f519f9/projects/4f5601ce7224427ba1d5ce6c859640c1/ask/sessions [b->a]", "request": "sessions foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/ask/sessions/doesnotexist123 [b->a]", "request": "unknown session", "status": 404, "pass": true, "note": "{\"detail\":\"Session not found\"}"}
+{"kind": "idor", "route": "POST /api/media/transcribe [b->a]", "request": "transcribe foreign file_id", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "GET /api/media/jobs/doesnotexist123 [b->a]", "request": "unknown job", "status": 404, "pass": true, "note": "{\"detail\":\"Job not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/4f52dc6724884c4cb9975d6763f519f9/sources [b->a]", "request": "sources foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/4f52dc6724884c4cb9975d6763f519f9/projects/4f5601ce7224427ba1d5ce6c859640c1/sources [b->a]", "request": "sources foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/4f52dc6724884c4cb9975d6763f519f9/papers [b->a]", "request": "papers foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/4f52dc6724884c4cb9975d6763f519f9/papers [b->a]", "request": "add paper foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/4f5601ce7224427ba1d5ce6c859640c1/brief [b->a]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/4f5601ce7224427ba1d5ce6c859640c1/brief [b->a]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/4f5601ce7224427ba1d5ce6c859640c1/sources [b->a]", "request": "autopilot sources foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/4f5601ce7224427ba1d5ce6c859640c1/sources [b->a]", "request": "add source foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/4f5601ce7224427ba1d5ce6c859640c1/versions [b->a]", "request": "versions foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/4f5601ce7224427ba1d5ce6c859640c1/draft [b->a]", "request": "draft foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/4f5601ce7224427ba1d5ce6c859640c1/autopilot/runs [b->a]", "request": "run autopilot foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/runs/doesnotexist123 [b->a]", "request": "unknown run", "status": 404, "pass": true, "note": "{\"detail\":\"Run not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/794da5285df54200ad4044319475e333 [b->a]", "request": "own ws sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "idor", "route": "GET /api/me/profile [b->a]", "request": "own profile sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "noauth", "route": "GET /api/workspaces", "request": "no token", "status": 401, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/auth/signup", "request": "user_a@example.test", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/auth/login", "request": "user_a@example.test", "status": 200, "pass": true, "note": "login after signup"}
+{"kind": "journey", "route": "POST /api/workspaces", "request": "name=Tenant A", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/workspaces/{wid}/projects", "request": "name=Proj A", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/files/upload", "request": "paper.pdf", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST .../documents", "request": "file_id", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/research/ask", "request": "file_id=user_a", "status": 200, "pass": true, "note": "extractive"}
+{"kind": "journey", "route": "POST /api/workspaces/{wid}/ask", "request": "url=example.com", "status": 200, "pass": true, "note": "{\"session_id\":\"5ade88628a6c42f59988da5f50e5fd72\",\"answer\":\"T"}
+{"kind": "journey", "route": "POST /api/profile", "request": "set profile", "status": 200, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/research/start", "request": "create topic", "status": 201, "pass": true, "note": "{\"id\":\"46d1d3137fb1428bb8da45384c419e29\",\"purpose\":\"literatu"}
+{"kind": "journey", "route": "POST /api/research/{tid}/run", "request": "run discovery", "status": 200, "pass": true, "note": "{\"topic_id\":\"46d1d3137fb1428bb8da45384c419e29\",\"derived_quer"}
+{"kind": "journey", "route": "POST /api/files/save-paper", "request": "paper_id", "status": 201, "pass": true, "note": "{\"file_id\":\"a601892044764b1ab7541ed4ccd5290e\",\"kind\":\"txt\",\""}
+{"kind": "journey", "route": "GET .../sources", "request": "list sources", "status": 200, "pass": true, "note": ""}
+{"kind": "journey", "route": "GET /api/workspaces/{wid}/papers", "request": "list papers", "status": 200, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/pdf/convert", "request": "target=txt", "status": 200, "pass": true, "note": "{\"target\":\"txt\",\"file_id\":\"22bf864ac63a4ed987c329a3b404db3a\""}
+{"kind": "idor", "route": "GET /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23 [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23 [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23 [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23/open [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23/projects [a->b]", "request": "list proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23/projects [a->b]", "request": "create proj in foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23/projects/38cbcb1a9b5545689c8643cc7035c2e3 [a->b]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23/projects/38cbcb1a9b5545689c8643cc7035c2e3 [a->b]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23/projects/38cbcb1a9b5545689c8643cc7035c2e3 [a->b]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23/projects/38cbcb1a9b5545689c8643cc7035c2e3/documents [a->b]", "request": "attach file cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23/projects/38cbcb1a9b5545689c8643cc7035c2e3/upload [a->b]", "request": "upload foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/files [a->b]", "request": "fid_x absent from listing", "status": 200, "pass": true, "note": "leak=False"}
+{"kind": "idor", "route": "GET /api/files/download/601defc4f22d4b9ea55353998719ce06 [a->b]", "request": "download cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/library/601defc4f22d4b9ea55353998719ce06 [a->b]", "request": "delete cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23/papers/601defc4f22d4b9ea55353998719ce06 [a->b]", "request": "delete paper cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/convert [a->b]", "request": "convert foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/compress [a->b]", "request": "compress foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/split [a->b]", "request": "split foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/601defc4f22d4b9ea55353998719ce06 [a->b]", "request": "chat cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/601defc4f22d4b9ea55353998719ce06/translate [a->b]", "request": "translate cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/research/ask [a->b]", "request": "ask foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23/ask [a->b]", "request": "ask foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23/projects/38cbcb1a9b5545689c8643cc7035c2e3/ask [a->b]", "request": "ask foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23/ask/sessions [a->b]", "request": "sessions foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23/projects/38cbcb1a9b5545689c8643cc7035c2e3/ask/sessions [a->b]", "request": "sessions foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/ask/sessions/doesnotexist123 [a->b]", "request": "unknown session", "status": 404, "pass": true, "note": "{\"detail\":\"Session not found\"}"}
+{"kind": "idor", "route": "POST /api/media/transcribe [a->b]", "request": "transcribe foreign file_id", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "GET /api/media/jobs/doesnotexist123 [a->b]", "request": "unknown job", "status": 404, "pass": true, "note": "{\"detail\":\"Job not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23/sources [a->b]", "request": "sources foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23/projects/38cbcb1a9b5545689c8643cc7035c2e3/sources [a->b]", "request": "sources foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23/papers [a->b]", "request": "papers foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23/papers [a->b]", "request": "add paper foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/38cbcb1a9b5545689c8643cc7035c2e3/brief [a->b]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/38cbcb1a9b5545689c8643cc7035c2e3/brief [a->b]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/38cbcb1a9b5545689c8643cc7035c2e3/sources [a->b]", "request": "autopilot sources foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/38cbcb1a9b5545689c8643cc7035c2e3/sources [a->b]", "request": "add source foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/38cbcb1a9b5545689c8643cc7035c2e3/versions [a->b]", "request": "versions foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/38cbcb1a9b5545689c8643cc7035c2e3/draft [a->b]", "request": "draft foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/38cbcb1a9b5545689c8643cc7035c2e3/autopilot/runs [a->b]", "request": "run autopilot foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/runs/doesnotexist123 [a->b]", "request": "unknown run", "status": 404, "pass": true, "note": "{\"detail\":\"Run not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b [a->b]", "request": "own ws sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "idor", "route": "GET /api/me/profile [a->b]", "request": "own profile sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "idor", "route": "GET /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b/open [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b/projects [b->a]", "request": "list proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b/projects [b->a]", "request": "create proj in foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b/projects/c9acea002f3a4acd8cee5d555eda389b [b->a]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b/projects/c9acea002f3a4acd8cee5d555eda389b [b->a]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b/projects/c9acea002f3a4acd8cee5d555eda389b [b->a]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b/projects/c9acea002f3a4acd8cee5d555eda389b/documents [b->a]", "request": "attach file cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b/projects/c9acea002f3a4acd8cee5d555eda389b/upload [b->a]", "request": "upload foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/files [b->a]", "request": "fid_x absent from listing", "status": 200, "pass": true, "note": "leak=False"}
+{"kind": "idor", "route": "GET /api/files/download/5e570f8de7eb48958d6fbcb20d20255d [b->a]", "request": "download cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/library/5e570f8de7eb48958d6fbcb20d20255d [b->a]", "request": "delete cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b/papers/5e570f8de7eb48958d6fbcb20d20255d [b->a]", "request": "delete paper cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/convert [b->a]", "request": "convert foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/compress [b->a]", "request": "compress foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/split [b->a]", "request": "split foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/5e570f8de7eb48958d6fbcb20d20255d [b->a]", "request": "chat cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/5e570f8de7eb48958d6fbcb20d20255d/translate [b->a]", "request": "translate cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/research/ask [b->a]", "request": "ask foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b/ask [b->a]", "request": "ask foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b/projects/c9acea002f3a4acd8cee5d555eda389b/ask [b->a]", "request": "ask foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b/ask/sessions [b->a]", "request": "sessions foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b/projects/c9acea002f3a4acd8cee5d555eda389b/ask/sessions [b->a]", "request": "sessions foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/ask/sessions/doesnotexist123 [b->a]", "request": "unknown session", "status": 404, "pass": true, "note": "{\"detail\":\"Session not found\"}"}
+{"kind": "idor", "route": "POST /api/media/transcribe [b->a]", "request": "transcribe foreign file_id", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "GET /api/media/jobs/doesnotexist123 [b->a]", "request": "unknown job", "status": 404, "pass": true, "note": "{\"detail\":\"Job not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b/sources [b->a]", "request": "sources foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b/projects/c9acea002f3a4acd8cee5d555eda389b/sources [b->a]", "request": "sources foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b/papers [b->a]", "request": "papers foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/3a6d41ac3eca48419c44e032d16b9a5b/papers [b->a]", "request": "add paper foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/c9acea002f3a4acd8cee5d555eda389b/brief [b->a]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/c9acea002f3a4acd8cee5d555eda389b/brief [b->a]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/c9acea002f3a4acd8cee5d555eda389b/sources [b->a]", "request": "autopilot sources foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/c9acea002f3a4acd8cee5d555eda389b/sources [b->a]", "request": "add source foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/c9acea002f3a4acd8cee5d555eda389b/versions [b->a]", "request": "versions foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/c9acea002f3a4acd8cee5d555eda389b/draft [b->a]", "request": "draft foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/c9acea002f3a4acd8cee5d555eda389b/autopilot/runs [b->a]", "request": "run autopilot foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/runs/doesnotexist123 [b->a]", "request": "unknown run", "status": 404, "pass": true, "note": "{\"detail\":\"Run not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/b716ec4d048e423fa9b47ddfc2f9ce23 [b->a]", "request": "own ws sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "idor", "route": "GET /api/me/profile [b->a]", "request": "own profile sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "noauth", "route": "GET /api/workspaces", "request": "no token", "status": 401, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/auth/signup", "request": "user_a@example.test", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/auth/login", "request": "user_a@example.test", "status": 200, "pass": true, "note": "login after signup"}
+{"kind": "journey", "route": "POST /api/workspaces", "request": "name=Tenant A", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/workspaces/{wid}/projects", "request": "name=Proj A", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/files/upload", "request": "paper.pdf", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST .../documents", "request": "file_id", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/research/ask", "request": "file_id=user_a", "status": 200, "pass": true, "note": "extractive"}
+{"kind": "journey", "route": "POST /api/workspaces/{wid}/ask", "request": "url=example.com", "status": 200, "pass": true, "note": "{\"session_id\":\"f87ef78c67bd4a9e99da7e2b31c19a42\",\"answer\":\"T"}
+{"kind": "journey", "route": "POST /api/profile", "request": "set profile", "status": 200, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/research/start", "request": "create topic", "status": 201, "pass": true, "note": "{\"id\":\"9d810125aa2d46d6820cee5f593b462f\",\"purpose\":\"literatu"}
+{"kind": "journey", "route": "POST /api/research/{tid}/run", "request": "run discovery", "status": 200, "pass": true, "note": "{\"topic_id\":\"9d810125aa2d46d6820cee5f593b462f\",\"derived_quer"}
+{"kind": "journey", "route": "POST /api/files/save-paper", "request": "paper_id", "status": 201, "pass": true, "note": "{\"file_id\":\"cd58983c3e554dcca7c3d1cacacfe93b\",\"kind\":\"txt\",\""}
+{"kind": "journey", "route": "GET .../sources", "request": "list sources", "status": 200, "pass": true, "note": ""}
+{"kind": "journey", "route": "GET /api/workspaces/{wid}/papers", "request": "list papers", "status": 200, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/pdf/convert", "request": "target=txt", "status": 200, "pass": true, "note": "{\"target\":\"txt\",\"file_id\":\"3ad20955e62243ac8b85ddc27358eef7\""}
+{"kind": "idor", "route": "GET /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b/open [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b/projects [a->b]", "request": "list proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b/projects [a->b]", "request": "create proj in foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b/projects/59239e631fd4433e949fe7fd18dd3330 [a->b]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b/projects/59239e631fd4433e949fe7fd18dd3330 [a->b]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b/projects/59239e631fd4433e949fe7fd18dd3330 [a->b]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b/projects/59239e631fd4433e949fe7fd18dd3330/documents [a->b]", "request": "attach file cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b/projects/59239e631fd4433e949fe7fd18dd3330/upload [a->b]", "request": "upload foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/files [a->b]", "request": "fid_x absent from listing", "status": 200, "pass": true, "note": "leak=False"}
+{"kind": "idor", "route": "GET /api/files/download/83c7c99cba0245e28692ea8152c393db [a->b]", "request": "download cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/library/83c7c99cba0245e28692ea8152c393db [a->b]", "request": "delete cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b/papers/83c7c99cba0245e28692ea8152c393db [a->b]", "request": "delete paper cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/convert [a->b]", "request": "convert foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/compress [a->b]", "request": "compress foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/split [a->b]", "request": "split foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/83c7c99cba0245e28692ea8152c393db [a->b]", "request": "chat cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/83c7c99cba0245e28692ea8152c393db/translate [a->b]", "request": "translate cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/research/ask [a->b]", "request": "ask foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b/ask [a->b]", "request": "ask foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b/projects/59239e631fd4433e949fe7fd18dd3330/ask [a->b]", "request": "ask foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b/ask/sessions [a->b]", "request": "sessions foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b/projects/59239e631fd4433e949fe7fd18dd3330/ask/sessions [a->b]", "request": "sessions foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/ask/sessions/doesnotexist123 [a->b]", "request": "unknown session", "status": 404, "pass": true, "note": "{\"detail\":\"Session not found\"}"}
+{"kind": "idor", "route": "POST /api/media/transcribe [a->b]", "request": "transcribe foreign file_id", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "GET /api/media/jobs/doesnotexist123 [a->b]", "request": "unknown job", "status": 404, "pass": true, "note": "{\"detail\":\"Job not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b/sources [a->b]", "request": "sources foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b/projects/59239e631fd4433e949fe7fd18dd3330/sources [a->b]", "request": "sources foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b/papers [a->b]", "request": "papers foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b/papers [a->b]", "request": "add paper foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/59239e631fd4433e949fe7fd18dd3330/brief [a->b]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/59239e631fd4433e949fe7fd18dd3330/brief [a->b]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/59239e631fd4433e949fe7fd18dd3330/sources [a->b]", "request": "autopilot sources foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/59239e631fd4433e949fe7fd18dd3330/sources [a->b]", "request": "add source foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/59239e631fd4433e949fe7fd18dd3330/versions [a->b]", "request": "versions foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/59239e631fd4433e949fe7fd18dd3330/draft [a->b]", "request": "draft foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/59239e631fd4433e949fe7fd18dd3330/autopilot/runs [a->b]", "request": "run autopilot foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/runs/doesnotexist123 [a->b]", "request": "unknown run", "status": 404, "pass": true, "note": "{\"detail\":\"Run not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82 [a->b]", "request": "own ws sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "idor", "route": "GET /api/me/profile [a->b]", "request": "own profile sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "idor", "route": "GET /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82 [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82 [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82 [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82/open [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82/projects [b->a]", "request": "list proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82/projects [b->a]", "request": "create proj in foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82/projects/c167d37e0d7a45a3bdd1cca89cd32fda [b->a]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82/projects/c167d37e0d7a45a3bdd1cca89cd32fda [b->a]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82/projects/c167d37e0d7a45a3bdd1cca89cd32fda [b->a]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82/projects/c167d37e0d7a45a3bdd1cca89cd32fda/documents [b->a]", "request": "attach file cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82/projects/c167d37e0d7a45a3bdd1cca89cd32fda/upload [b->a]", "request": "upload foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/files [b->a]", "request": "fid_x absent from listing", "status": 200, "pass": true, "note": "leak=False"}
+{"kind": "idor", "route": "GET /api/files/download/40a83aedc0b149779fd3fc0f356142ad [b->a]", "request": "download cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/library/40a83aedc0b149779fd3fc0f356142ad [b->a]", "request": "delete cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82/papers/40a83aedc0b149779fd3fc0f356142ad [b->a]", "request": "delete paper cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/convert [b->a]", "request": "convert foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/compress [b->a]", "request": "compress foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/split [b->a]", "request": "split foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/40a83aedc0b149779fd3fc0f356142ad [b->a]", "request": "chat cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/40a83aedc0b149779fd3fc0f356142ad/translate [b->a]", "request": "translate cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/research/ask [b->a]", "request": "ask foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82/ask [b->a]", "request": "ask foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82/projects/c167d37e0d7a45a3bdd1cca89cd32fda/ask [b->a]", "request": "ask foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82/ask/sessions [b->a]", "request": "sessions foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82/projects/c167d37e0d7a45a3bdd1cca89cd32fda/ask/sessions [b->a]", "request": "sessions foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/ask/sessions/doesnotexist123 [b->a]", "request": "unknown session", "status": 404, "pass": true, "note": "{\"detail\":\"Session not found\"}"}
+{"kind": "idor", "route": "POST /api/media/transcribe [b->a]", "request": "transcribe foreign file_id", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "GET /api/media/jobs/doesnotexist123 [b->a]", "request": "unknown job", "status": 404, "pass": true, "note": "{\"detail\":\"Job not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82/sources [b->a]", "request": "sources foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82/projects/c167d37e0d7a45a3bdd1cca89cd32fda/sources [b->a]", "request": "sources foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82/papers [b->a]", "request": "papers foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/f16f2ff0d57b409a9d3422a26828fd82/papers [b->a]", "request": "add paper foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/c167d37e0d7a45a3bdd1cca89cd32fda/brief [b->a]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/c167d37e0d7a45a3bdd1cca89cd32fda/brief [b->a]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/c167d37e0d7a45a3bdd1cca89cd32fda/sources [b->a]", "request": "autopilot sources foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/c167d37e0d7a45a3bdd1cca89cd32fda/sources [b->a]", "request": "add source foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/c167d37e0d7a45a3bdd1cca89cd32fda/versions [b->a]", "request": "versions foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/c167d37e0d7a45a3bdd1cca89cd32fda/draft [b->a]", "request": "draft foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/c167d37e0d7a45a3bdd1cca89cd32fda/autopilot/runs [b->a]", "request": "run autopilot foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/runs/doesnotexist123 [b->a]", "request": "unknown run", "status": 404, "pass": true, "note": "{\"detail\":\"Run not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/7444bc9c4a084fdc87a1481ab71ab73b [b->a]", "request": "own ws sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "idor", "route": "GET /api/me/profile [b->a]", "request": "own profile sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "noauth", "route": "GET /api/workspaces", "request": "no token", "status": 401, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/auth/signup", "request": "user_a@example.test", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/auth/login", "request": "user_a@example.test", "status": 200, "pass": true, "note": "login after signup"}
+{"kind": "journey", "route": "POST /api/workspaces", "request": "name=Tenant A", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/workspaces/{wid}/projects", "request": "name=Proj A", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/files/upload", "request": "paper.pdf", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST .../documents", "request": "file_id", "status": 201, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/research/ask", "request": "file_id=user_a", "status": 200, "pass": true, "note": "extractive"}
+{"kind": "journey", "route": "POST /api/workspaces/{wid}/ask", "request": "url=example.com", "status": 200, "pass": true, "note": "{\"session_id\":\"f907855ec43c4b87b5d847e1166480f9\",\"answer\":\"T"}
+{"kind": "journey", "route": "POST /api/profile", "request": "set profile", "status": 200, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/research/start", "request": "create topic", "status": 201, "pass": true, "note": "{\"id\":\"0f2020290fe64577b1f1e10f47146eb7\",\"purpose\":\"literatu"}
+{"kind": "journey", "route": "POST /api/research/{tid}/run", "request": "run discovery", "status": 200, "pass": true, "note": "{\"topic_id\":\"0f2020290fe64577b1f1e10f47146eb7\",\"derived_quer"}
+{"kind": "journey", "route": "POST /api/files/save-paper", "request": "paper_id", "status": 201, "pass": true, "note": "{\"file_id\":\"ac69d29d628941ff9eba4066e60aba57\",\"kind\":\"txt\",\""}
+{"kind": "journey", "route": "GET .../sources", "request": "list sources", "status": 200, "pass": true, "note": ""}
+{"kind": "journey", "route": "GET /api/workspaces/{wid}/papers", "request": "list papers", "status": 200, "pass": true, "note": ""}
+{"kind": "journey", "route": "POST /api/pdf/convert", "request": "target=txt", "status": 200, "pass": true, "note": "{\"target\":\"txt\",\"file_id\":\"371b02a3fdd9458bbc87dd22e7c253c0\""}
+{"kind": "idor", "route": "GET /api/workspaces/6928ca2f13c8464b999bfbd6073255f8 [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/6928ca2f13c8464b999bfbd6073255f8 [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/6928ca2f13c8464b999bfbd6073255f8 [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/6928ca2f13c8464b999bfbd6073255f8/open [a->b]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/6928ca2f13c8464b999bfbd6073255f8/projects [a->b]", "request": "list proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/6928ca2f13c8464b999bfbd6073255f8/projects [a->b]", "request": "create proj in foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/6928ca2f13c8464b999bfbd6073255f8/projects/911344108fc14137ad40162ec7688334 [a->b]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/6928ca2f13c8464b999bfbd6073255f8/projects/911344108fc14137ad40162ec7688334 [a->b]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/6928ca2f13c8464b999bfbd6073255f8/projects/911344108fc14137ad40162ec7688334 [a->b]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/6928ca2f13c8464b999bfbd6073255f8/projects/911344108fc14137ad40162ec7688334/documents [a->b]", "request": "attach file cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/6928ca2f13c8464b999bfbd6073255f8/projects/911344108fc14137ad40162ec7688334/upload [a->b]", "request": "upload foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/files [a->b]", "request": "fid_x absent from listing", "status": 200, "pass": true, "note": "leak=False"}
+{"kind": "idor", "route": "GET /api/files/download/49134f45a85c44aa96b3bc97cff2cf4d [a->b]", "request": "download cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/library/49134f45a85c44aa96b3bc97cff2cf4d [a->b]", "request": "delete cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/6928ca2f13c8464b999bfbd6073255f8/papers/49134f45a85c44aa96b3bc97cff2cf4d [a->b]", "request": "delete paper cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/convert [a->b]", "request": "convert foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/compress [a->b]", "request": "compress foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/split [a->b]", "request": "split foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/49134f45a85c44aa96b3bc97cff2cf4d [a->b]", "request": "chat cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/49134f45a85c44aa96b3bc97cff2cf4d/translate [a->b]", "request": "translate cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/research/ask [a->b]", "request": "ask foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/6928ca2f13c8464b999bfbd6073255f8/ask [a->b]", "request": "ask foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/6928ca2f13c8464b999bfbd6073255f8/projects/911344108fc14137ad40162ec7688334/ask [a->b]", "request": "ask foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/6928ca2f13c8464b999bfbd6073255f8/ask/sessions [a->b]", "request": "sessions foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/6928ca2f13c8464b999bfbd6073255f8/projects/911344108fc14137ad40162ec7688334/ask/sessions [a->b]", "request": "sessions foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/ask/sessions/doesnotexist123 [a->b]", "request": "unknown session", "status": 404, "pass": true, "note": "{\"detail\":\"Session not found\"}"}
+{"kind": "idor", "route": "POST /api/media/transcribe [a->b]", "request": "transcribe foreign file_id", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "GET /api/media/jobs/doesnotexist123 [a->b]", "request": "unknown job", "status": 404, "pass": true, "note": "{\"detail\":\"Job not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/6928ca2f13c8464b999bfbd6073255f8/sources [a->b]", "request": "sources foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/6928ca2f13c8464b999bfbd6073255f8/projects/911344108fc14137ad40162ec7688334/sources [a->b]", "request": "sources foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/6928ca2f13c8464b999bfbd6073255f8/papers [a->b]", "request": "papers foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/6928ca2f13c8464b999bfbd6073255f8/papers [a->b]", "request": "add paper foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/911344108fc14137ad40162ec7688334/brief [a->b]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/911344108fc14137ad40162ec7688334/brief [a->b]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/911344108fc14137ad40162ec7688334/sources [a->b]", "request": "autopilot sources foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/911344108fc14137ad40162ec7688334/sources [a->b]", "request": "add source foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/911344108fc14137ad40162ec7688334/versions [a->b]", "request": "versions foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/911344108fc14137ad40162ec7688334/draft [a->b]", "request": "draft foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/911344108fc14137ad40162ec7688334/autopilot/runs [a->b]", "request": "run autopilot foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/runs/doesnotexist123 [a->b]", "request": "unknown run", "status": 404, "pass": true, "note": "{\"detail\":\"Run not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4 [a->b]", "request": "own ws sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "idor", "route": "GET /api/me/profile [a->b]", "request": "own profile sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "idor", "route": "GET /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4 [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4 [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4 [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4/open [b->a]", "request": "wid cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4/projects [b->a]", "request": "list proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4/projects [b->a]", "request": "create proj in foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4/projects/572a4f5ef32a42c382496b31ac482660 [b->a]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "PATCH /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4/projects/572a4f5ef32a42c382496b31ac482660 [b->a]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4/projects/572a4f5ef32a42c382496b31ac482660 [b->a]", "request": "proj cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4/projects/572a4f5ef32a42c382496b31ac482660/documents [b->a]", "request": "attach file cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4/projects/572a4f5ef32a42c382496b31ac482660/upload [b->a]", "request": "upload foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/files [b->a]", "request": "fid_x absent from listing", "status": 200, "pass": true, "note": "leak=False"}
+{"kind": "idor", "route": "GET /api/files/download/e1a8b43a2c2d49cfb41c5f44255783d4 [b->a]", "request": "download cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/library/e1a8b43a2c2d49cfb41c5f44255783d4 [b->a]", "request": "delete cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "DELETE /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4/papers/e1a8b43a2c2d49cfb41c5f44255783d4 [b->a]", "request": "delete paper cross", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/convert [b->a]", "request": "convert foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/compress [b->a]", "request": "compress foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/pdf/split [b->a]", "request": "split foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/e1a8b43a2c2d49cfb41c5f44255783d4 [b->a]", "request": "chat cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/chat/pdf/e1a8b43a2c2d49cfb41c5f44255783d4/translate [b->a]", "request": "translate cross", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/research/ask [b->a]", "request": "ask foreign file", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4/ask [b->a]", "request": "ask foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4/projects/572a4f5ef32a42c382496b31ac482660/ask [b->a]", "request": "ask foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4/ask/sessions [b->a]", "request": "sessions foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4/projects/572a4f5ef32a42c382496b31ac482660/ask/sessions [b->a]", "request": "sessions foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/ask/sessions/doesnotexist123 [b->a]", "request": "unknown session", "status": 404, "pass": true, "note": "{\"detail\":\"Session not found\"}"}
+{"kind": "idor", "route": "POST /api/media/transcribe [b->a]", "request": "transcribe foreign file_id", "status": 404, "pass": true, "note": "{\"detail\":\"File not found\"}"}
+{"kind": "idor", "route": "GET /api/media/jobs/doesnotexist123 [b->a]", "request": "unknown job", "status": 404, "pass": true, "note": "{\"detail\":\"Job not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4/sources [b->a]", "request": "sources foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4/projects/572a4f5ef32a42c382496b31ac482660/sources [b->a]", "request": "sources foreign proj", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4/papers [b->a]", "request": "papers foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "POST /api/workspaces/2d1c7aaf03f944278864e3dfd449d2e4/papers [b->a]", "request": "add paper foreign ws", "status": 404, "pass": true, "note": "{\"detail\":\"Workspace not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/572a4f5ef32a42c382496b31ac482660/brief [b->a]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/572a4f5ef32a42c382496b31ac482660/brief [b->a]", "request": "brief foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/572a4f5ef32a42c382496b31ac482660/sources [b->a]", "request": "autopilot sources foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/572a4f5ef32a42c382496b31ac482660/sources [b->a]", "request": "add source foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/projects/572a4f5ef32a42c382496b31ac482660/versions [b->a]", "request": "versions foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "PUT /api/projects/572a4f5ef32a42c382496b31ac482660/draft [b->a]", "request": "draft foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "POST /api/projects/572a4f5ef32a42c382496b31ac482660/autopilot/runs [b->a]", "request": "run autopilot foreign", "status": 404, "pass": true, "note": "{\"detail\":\"Project not found\"}"}
+{"kind": "idor", "route": "GET /api/runs/doesnotexist123 [b->a]", "request": "unknown run", "status": 404, "pass": true, "note": "{\"detail\":\"Run not found\"}"}
+{"kind": "idor", "route": "GET /api/workspaces/6928ca2f13c8464b999bfbd6073255f8 [b->a]", "request": "own ws sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "idor", "route": "GET /api/me/profile [b->a]", "request": "own profile sanity", "status": 200, "pass": true, "note": ""}
+{"kind": "noauth", "route": "GET /api/workspaces", "request": "no token", "status": 401, "pass": true, "note": ""}

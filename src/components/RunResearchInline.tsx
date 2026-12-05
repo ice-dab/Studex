@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useLang } from "@/i18n";
 import { postResearchRun, ApiError } from "@/lib/api";
+import { clearSession } from "@/lib/auth";
 
 export function RunResearchInline({ topicId, onDone }: { topicId: string; onDone: (ok: boolean) => void }) {
   const { t } = useLang();
@@ -17,7 +18,7 @@ export function RunResearchInline({ topicId, onDone }: { topicId: string; onDone
       onDone(true);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        window.localStorage.removeItem("studex-token");
+        clearSession();
         router.replace("/login");
         return;
       }

@@ -1,243 +1,49 @@
-// RUN_ID=a7597e79-9dce-4669-8094-32d5ecdb4879
 "use client";
-/* W20: /workspace/[id] — detail workspace.
-   - Judul = NAMA workspace (bukan "Workspace"); eyebrow = tipe (RESEARCH PAPER).
-   - GET /api/workspaces/{id} (nyata; touch last_opened_at di backend).
-   - Empty state: "Add your first project" + template saran per tipe
-     (GET /api/workspaces/{id}/templates), boleh edit/skip.
-   - New Project: dari dalam workspace — tanpa picker (NewProjectModal).
-   - Error spesifik (not found / no permission / server / offline) + Retry. */
 
-import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
-import { fmt, useLang } from "@/i18n";
-import { ApiError } from "@/lib/api";
-import { clearSession } from "@/lib/auth";
-import { ErrorBlock, PageHead, PageShell, SkeletonRows } from "@/components/v2/PageShell";
-import { AskPanel } from "@/components/AskPanel";
-import { NewProjectModal } from "@/components/dashboard-v2/NewProjectModal";
-import {
-  errorKind,
-  getProjects,
-  getWorkspace,
-  getWorkspaceTemplates,
-  type WsProject,
-  type WsTemplateItem,
-  type WsWorkspace,
-} from "@/lib/workspace";
-import { MODAL_COPY, pick } from "@/components/dashboard-v2/modal-i18n";
-import type { Lang } from "@/components/dashboard-v2/i18n";
+// RUN_ID=9589b4c6-60c1-40c2-864c-ef520504cf37
+// M8b poin 16-17: /workspace/[id] LANGSUNG tampil chat General lebar penuh
+// (bukan grid card). Layout dipakai ulang dari ProjectShell scope=workspace
+// (sidebar project sama, isi/posisi tidak diubah). Kolom kanan TIDAK ada;
+// tombol "Sources (n)" di header chat membuka pop-up SourcesDialog.
+// Documents scope = dokumen yang di-link ke workspace (GET /api/workspaces/{wid}/papers,
+// adapter src/lib/sourcesAdapter.ts) — kontrak M8b-BE menyusul.
+import { useCallback, useState } from "react";
+import { useLang } from "@/i18n";
+import { ChatPane, type Preset } from "@/components/project/ChatPane";
+import { SourcesDialog } from "@/components/project/SourcesDialog";
+import { useProject } from "@/components/project/ProjectShell";
+import { useUploads } from "@/components/project/useUploads";
+import { useSources } from "@/lib/sourcesAdapter";
 
-function wsTypeLabel(type: string | null): string {
-  switch (type) {
-    case "research_paper": return "RESEARCH PAPER";
-    case "assignment": return "ASSIGNMENT";
-    case "journal": return "JOURNAL";
-    case "essay": return "ESSAY";
-    case "others": return "OTHERS";
-    default: return "WORKSPACE";
-  }
-}
+export default function WorkspaceChatPage() {
+  const { lang } = useLang();
+  const { wid, pid, reload, onAuthError, documents } = useProject();
+  // uploads: route workspace memakai endpoint upload proyek sementara (backend M8b
+  // akan menambah upload workspace; Documents panel tetap berfungsi penuh di pop-up).
+  const uploads = useUploads({ lang, wid, pid, reload, onAuthError });
+  const [preset, setPreset] = useState<Preset | null>(null);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const sources = useSources({ wid });
 
-function errKey(kind: "not_found" | "forbidden" | "server" | "offline"): string {
-  switch (kind) {
-    case "not_found": return "workspace.errNotFound";
-    case "forbidden": return "workspace.errForbidden";
-    case "offline": return "workspace.errOffline";
-    default: return "workspace.errServer";
-  }
-}
+  const quick = useCallback((p: { mode: Preset["mode"]; text: string; docId?: string }) => {
+    setPreset((cur) => ({ ...p, n: (cur?.n ?? 0) + 1 }));
+    setSourcesOpen(false);
+  }, []);
 
-const EMPTY_CPY = {
-  heading: ["Add your first project.", "Tambah projek pertama anda."],
-  headingJournal: ["Add your first entry.", "Tambah entri pertama anda."],
-  body: [
-    "Projects can be chapters of a long work — Chapter 1, Chapter 2, Chapter 3 — or separate tasks and assignments inside this workspace.",
-    "Projek boleh jadi bab bagi kerja panjang — Bab 1, Bab 2, Bab 3 — atau tugasan berasingan di dalam ruang kerja ini.",
-  ],
-  bodyJournal: [
-    "Entries are dated pieces of ongoing work — reflections, notes, or drafts added over time inside this journal.",
-    "Entri ialah kerja berterusan bertarikh — refleksi, nota atau draf yang ditambah dari masa ke semasa dalam jurnal ini.",
-  ],
-  suggested: ["Suggested sections — edit or skip", "Saranan bahagian — edit atau langkau"],
-} as const;
-
-export default function WorkspaceViewPage() {
-  const { t, lang } = useLang();
-  const router = useRouter();
-  const v2Lang: Lang = lang === "ms" ? "bm" : "en";
-  const tp = (pair: readonly [string, string]) => pick(v2Lang, pair);
-  const params = useParams<{ id: string }>();
-  const wid = params?.id ?? "";
-  const [ws, setWs] = useState<WsWorkspace | null>(null);
-  const [projects, setProjects] = useState<WsProject[] | null>(null);
-  const [templates, setTemplates] = useState<WsTemplateItem[] | null>(null);
-  const [errKind, setErrKind] = useState<"not_found" | "forbidden" | "server" | "offline" | null>(null);
-  const [projModalOpen, setProjModalOpen] = useState(false);
-
-  const handleAuthErr = useCallback(
-    (e: unknown) => {
-      if (e instanceof ApiError && e.status === 401) {
-        clearSession();
-        router.replace("/login");
-        return true;
-      }
-      return false;
-    },
-    [router],
-  );
-
-  const load = useCallback(() => {
-    if (!wid) return;
-    setErrKind(null);
-    setWs(null);
-    setProjects(null);
-    setTemplates(null);
-    getWorkspace(wid)
-      .then((w) => {
-        setWs(w);
-        return getProjects(wid);
-      })
-      .then((r) => {
-        setProjects(r.projects);
-        return getWorkspaceTemplates(wid);
-      })
-      .then((r) => setTemplates(r.templates))
-      .catch((e) => {
-        if (!handleAuthErr(e)) setErrKind(errorKind(e));
-      });
-  }, [wid, handleAuthErr]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const isJournal = ws?.type === "journal";
-  const empty = projects !== null && projects.length === 0;
+  const attach = useCallback((files: FileList | null) => {
+    void uploads.upload(files);
+    if (files?.length) setSourcesOpen(true);
+  }, [uploads]);
 
   return (
-    <PageShell>
-      <div className="flex flex-col gap-8">
-        <Link href="/workspace" className="v2-backlink">
-          ← {t("workspace.backToWorkspaces")}
-        </Link>
-
-        {ws === null && !errKind && <SkeletonRows n={3} label={t("common.loading")} />}
-
-        {errKind && <ErrorBlock message={t(errKey(errKind))} onRetry={load} retryLabel={t("v2.retry")} />}
-
-        {ws !== null && (
-          <>
-            <PageHead
-              eyebrow={wsTypeLabel(ws.type)}
-              title={ws.name}
-              lead={ws.description || undefined}
-              actions={
-                <button type="button" className="v2-btn" onClick={() => setProjModalOpen(true)}>
-                  {isJournal ? tp(MODAL_COPY.ctaJournal) : t("workspace.newProject")}
-                </button>
-              }
-            />
-
-            {projects !== null && (
-              <div className="flex flex-col gap-8 lg:flex-row lg:gap-8">
-                <div className="min-w-0 flex-1 flex flex-col gap-8">
-                  <section aria-labelledby="wv-projects-heading" className="flex flex-col gap-3">
-                    <h2 id="wv-projects-heading" className="v2-h3">
-                      {isJournal ? (lang === "ms" ? "Entri" : "Entries") : t("workspace.projects")}
-                    </h2>
-
-                    {empty && (
-                      <div className="rounded-[8px] border border-dashed border-[#B9B7AB] bg-[#FFFFFF]/40 px-6 py-8">
-                        <p className="font-serif text-[24px] leading-[1.2] text-[#1A1A18]">
-                          {tp(isJournal ? EMPTY_CPY.headingJournal : EMPTY_CPY.heading)}
-                        </p>
-                        <p className="mt-2 max-w-[520px] text-[14.5px] leading-[1.5] text-[#3F3E38]">
-                          {tp(isJournal ? EMPTY_CPY.bodyJournal : EMPTY_CPY.body)}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => setProjModalOpen(true)}
-                          className="focus-visible:w9-focus mt-5 flex h-11 cursor-pointer items-center gap-2 rounded-[6px] border border-[#0E6F59] bg-[#0E6F59] px-3.5 text-[13.5px] font-medium text-white transition-colors duration-[120ms] hover:border-[#0B594A] hover:bg-[#0B594A]"
-                        >
-                          {isJournal ? tp(MODAL_COPY.ctaJournal) : tp(MODAL_COPY.cta)}
-                        </button>
-
-                        {/* template saran per tipe (backend /templates) — edit/skip */}
-                        {templates !== null && templates.length > 0 && (
-                          <div className="mt-6">
-                            <p className="v2-eyebrow">{tp(EMPTY_CPY.suggested)}</p>
-                            <ul className="mt-3 flex flex-wrap gap-2">
-                              {templates.map((tpl) => (
-                                <li key={tpl.name}>
-                                  <button
-                                    type="button"
-                                    className="v2-focus flex min-h-[44px] cursor-pointer items-center rounded-[6px] border border-[#DCDAD0] bg-[#FFFFFF] px-3.5 text-[13.5px] text-[#1A1A18] transition-colors duration-[120ms] hover:border-[#1A1A18]"
-                                    onClick={() => setProjModalOpen(true)}
-                                  >
-                                    {tpl.name}
-                                  </button>
-                                </li>
-                              ))}
-                            </ul>
-                            <p className="mt-2 text-[12.5px] text-[#5C5B53]">
-                              {lang === "ms"
-                                ? "Klik saranan untuk mula, atau langkau dan namakan sendiri."
-                                : "Tap a suggestion to start, or skip and name it yourself."}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {!empty && (
-                      <ul className="flex flex-col gap-2">
-                        {projects.map((p) => (
-                          <li key={p.id}>
-                            <Link
-                              href={`/workspace/${wid}/project/${p.id}`}
-                              className="v2-card v2-focus flex flex-col gap-1 p-5"
-                            >
-                              <span className="font-[family-name:var(--font-serif-v2)] text-[20px] leading-[1.25]">{p.name}</span>
-                              <span className="v2-meta">
-                                {fmt(t("workspace.docCount"), { n: p.document_count })} ·{" "}
-                                {fmt(t("workspace.sessionCount"), { n: p.ask_session_count })}
-                              </span>
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-
-                    {!empty && (
-                      <button type="button" className="v2-btn-secondary w-fit" onClick={() => setProjModalOpen(true)}>
-                        {t("workspace.newProject")}
-                      </button>
-                    )}
-                  </section>
-
-                  <AskPanel mode={{ kind: "workspace", wid }} onAuthError={handleAuthErr} ariaTitleId="wv-ask-heading" />
-                </div>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-
-      {/* New Project dari DALAM workspace — tanpa picker */}
-      {ws && (
-        <NewProjectModal
-          open={projModalOpen}
-          onClose={() => setProjModalOpen(false)}
-          onCreated={(p, w) => {
-            load();
-            router.push(`/workspace/${w}/project/${p.id}`);
-          }}
-          lang={v2Lang}
-          workspace={{ id: ws.id, name: ws.name }}
-        />
-      )}
-    </PageShell>
+    <>
+      <ChatPane onAttach={attach} attachBusy={uploads.busy} preset={preset} onOpenSources={() => setSourcesOpen(true)} sources={sources} />
+      <SourcesDialog
+        open={sourcesOpen} onClose={() => setSourcesOpen(false)}
+        uploads={uploads} onQuick={quick}
+        sources={{ papers: sources.papers, error: sources.error, source_errors: sources.source_errors, prisma: sources.prisma }}
+        onSummarize={sources.summarize}
+      />
+    </>
   );
 }

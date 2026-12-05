@@ -91,3 +91,34 @@ def detach_paper(wid: str, file_id: str, user: User = Depends(current_user)) -> 
         return {"ok": True}
     finally:
         db.close()
+
+
+@router.delete("/library/{file_id}")
+def delete_library_item(file_id: str, user: User = Depends(current_user)) -> dict:
+    """M8: hapus SATU item library (paper/hasil research) milik user —
+    hard delete: row workspace_files + semua link (workspace_papers,
+    documents) + file fisik di disk. Journal topic research klasik
+    (topic_journals) tidak tersentuh (dihapus lewat delete workspace/
+    account saja). IDOR-safe: 404 bila bukan milik user."""
+    from sqlalchemy import delete as sa_delete
+
+    import os
+
+    from .db import Document, WorkspacePaper
+    from .workspace import workspace_root
+
+    db = SessionLocal()
+    try:
+        f = owned_file(db, user.id, file_id)  # 404 bila hilang/bukan milik
+        db.execute(sa_delete(Document).where(Document.file_id == file_id))
+        db.execute(sa_delete(WorkspacePaper).where(WorkspacePaper.file_id == file_id))
+        if f.storage_path:
+            try:
+                os.unlink(f.storage_path)
+            except OSError:
+                pass  # file sudah tidak ada di disk; row tetap dihapus
+        db.delete(f)
+        db.commit()
+        return {"ok": True, "file_id": file_id}
+    finally:
+        db.close()

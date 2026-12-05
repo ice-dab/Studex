@@ -1,52 +1,26 @@
-/* Dashboard v2 nav — struktur sidebar per docs/DASHBOARD-SPEC.md §5.1/§5.2.
-   w20 (order pemilik): Rubric KELUAR dari sidebar — entri {key:'rubric'} dihapus
-   dari NAV (total item tidak ditampilkan). Route /rubric dan page TETAP ADA,
-   hanya tidak bisa dicapai dari nav. View internal "rubric" ikut dihapus
-   dari SidebarView karena pemicunya satu-satunya adalah nav item itu.
-   RUN_ID=213c3166-a8ed-4d02-98da-b91c5edc52a3 */
+/* Dashboard v2 nav. M8 (spec sir 2026-12-04): sidebar datar; dropdown Research dihapus.
+   FIXER 7e8b155c (sir): HAPUS item "File Converter" + "Media Transcribe" dari sidebar
+   (tools pindah konteks ke /tools — bukan nav utama). Urutan: Dashboard, Workspace,
+   My Library, Settings, History.
+   RUN_ID=7e8b155c-9c27-403a-aa4e-55ad1c7b8233 */
 
 export interface NavItem {
-  /** key i18n + identitas internal stabil */
-  key: "dashboard" | "research" | "converter" | "settings";
+  key: "dashboard" | "workspace" | "library" | "settings" | "history";
   icon: string;
-  href: string | null; // null = internal view switch (Dashboard sendiri)
+  href: string; // semua item = route nyata
 }
 
 export const NAV: NavItem[] = [
-  { key: "dashboard", icon: "grid", href: null },
-  { key: "research", icon: "search", href: null }, // dropdown trigger, bukan link
-  { key: "converter", icon: "fileText", href: "/tools/pdf" },
+  { key: "dashboard", icon: "grid", href: "/dashboard" },
+  { key: "workspace", icon: "chat", href: "/workspace" },
+  { key: "library", icon: "book", href: "/library" },
   { key: "settings", icon: "gear", href: "/settings" },
+  { key: "history", icon: "history", href: "/history" },
 ];
 
-export interface ResearchOption {
-  key: "new" | "literature" | "library" | "workspace" | "assistant" | "transcriber" | "history";
-  href: string | null; // null = internal coming-soon view
-  /** w11: true = buka modal "New workspace" (bukan navigasi). Route lama dipertahankan. */
-  modal?: boolean;
-}
-
-/** Urutan PERSIS §5.2 + transcriber (wave10) setelah assistant.
-    w11: opsi "new" sekarang buka modal New workspace (spec menang atas nav lama);
-    route /research/new TETAP ADA dan tidak dihapus. */
-export const RESEARCH_OPTIONS: ResearchOption[] = [
-  { key: "new", href: null, modal: true }, // w11: modal, bukan /research/new
-  { key: "literature", href: "/search" },
-  { key: "library", href: "/library" },
-  { key: "workspace", href: "/workspace" },
-  { key: "assistant", href: "/tools/research" },
-  { key: "transcriber", href: "/transcriber" },
-  { key: "history", href: "/history" },
-];
-
-/** Route -> key opsi dropdown Research (untuk sliding dot saat pilihan dropdown aktif). */
-export function researchKeyForPath(pathname: string): string | null {
-  if (pathname === "/research/new" || pathname.startsWith("/research")) return "new";
-  if (pathname === "/search" || pathname.startsWith("/search/")) return "literature";
-  if (pathname === "/library") return "library";
-  if (pathname === "/workspace" || pathname.startsWith("/workspace")) return "workspace";
-  if (pathname === "/tools/research" || pathname.startsWith("/tools/research")) return "assistant";
-  if (pathname === "/transcriber") return "transcriber";
-  if (pathname === "/history" || pathname.startsWith("/history")) return "history";
-  return null;
+/** Route -> key nav aktif. null = tidak ada (mis. /search, /tools/* hidup tapi tak ada di nav). */
+export function navKeyForPath(pathname: string): NavItem["key"] | null {
+  if (pathname === "/dashboard" || pathname === "/dashboard2") return "dashboard";
+  const hit = NAV.find((n) => n.key !== "dashboard" && (pathname === n.href || pathname.startsWith(`${n.href}/`)));
+  return hit?.key ?? null;
 }

@@ -63,7 +63,8 @@ function HeroBadge({ tier, score, label, testId }: { tier: Tier; score?: number;
         {BADGE_ICONS[tier]}
       </svg>
       <span>{label}</span>
-      {typeof score === "number" && <span className="font-mono tabular-nums opacity-95">· {score}</span>}
+      {/* QA-020: opacity-95 dihapus — kontras score #15803D/#B45309 4.62/4.67:1 vs 4.5 diperlukan saat opacity. Tanpa opacity: 4.84/4.91:1. */}
+      {typeof score === "number" && <span className="font-mono tabular-nums">· {score}</span>}
     </span>
   );
 }
@@ -177,7 +178,7 @@ function PreviewCard() {
         {t("l2.stamp")}
       </div>
       <div className="flex items-center justify-between border-b border-[#E5E3DC] pb-3 font-mono text-[11px] uppercase tracking-[0.14em] text-[#4A4D4A]">
-        <span>studex / search</span>
+        <span>situdex / search</span>
         <span className="flex items-center gap-1.5">
           <span className={`h-2 w-2 rounded-full ${done ? "bg-[#15803D]" : "animate-pulse bg-[#B45309]"}`} />
           {statusText}
