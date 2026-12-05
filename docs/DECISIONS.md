@@ -213,3 +213,12 @@ RUN_ID=4d6d3b5a-bda9-4501-8315-af75291e53a1
 - Gerbang: `cd backend && unset PYTHONPATH VIRTUAL_ENV && .venv/bin/python -m pytest -q -n auto -m 'not slow'` = 462 passed, 1 skipped, 0 failed.
 - Commit lokal file spesifik, TIDAK push. Frontend tidak disentuh.
 RUN_ID=859b64a3-9031-4256-a324-fe8c5cf7fb23
+
+## 2026-12-05 - ingest: fix 2 typo regex label Pure (Tutkimustuotos, käännös) (backend-engineer)
+- Bug: `_PURE_LABEL` di backend/app/ingest.py TIDAK pernah match label FI nyata prod. Dua typo (terverifikasi python re + tes RED): (1) 'Tutkimustuodos?' (d) vs teks nyata 'Tutkimustuotos' (t); (2) 'käännöksen?' butuh 'e' sebelum ':' vs teks nyata 'käännös:'. Fix: `Tutkimustuo[td]os?` (varian d diizinkan — tidak ada bukti muncul di halaman mana pun, klas karakter lebih aman) dan `käännös(?:en)?`.
+- Bug ketiga ditemukan saat GREEN (probe re langsung): quantifier lama `(?::[^\\n.]{0,120}?)?` selalu match kosong (lazy + opsional) -> hanya 'Tutkimustuotos:' terstrip, frasa 'Artikkeli › Tieteellinen › vertaisarvioitu' bocor ke teks. Tes lama tidak menangkap karena blok label pendek (< 40 char filter / blok terpanjang). Fix: frasa tipe = segmen '›' eksplisit `(?::\\s?[^\\n.›,]{1,40}(?:\\s*›\\s*[^\\n.›,]{1,40}){1,3}(?=\\s|$|,)|(?=\\s|$))` untuk FI dan EN.
+- TDD: 2 tes unit regex ejaan nyata prod ('Tutkimustuotos: Artikkeli › Tieteellinen › vertaisarvioitu' + 'Julkaisun otsikon käännös: ...') di tests/test_ingest_clean.py -> RED 2 gagal (label tidak terstrip), GREEN 8/8 lulus.
+- Sensitivity: git checkout ingest.py (revert fix) -> 2 tes baru gagal; restore fix -> lulus.
+- Gerbang: `cd backend && unset PYTHONPATH VIRTUAL_ENV && .venv/bin/python -m pytest -q -n auto -m 'not slow'` = 464 passed, 1 skipped, 0 failed (exit 0). Catatan: 2 run xdist pertama sempat 9 lalu 1 failed (test_w13_scoring/test_usage_endpoint/sqlalchemy InvalidRequest — flake reload modul xdist, sudah tercatat RUN_ID 1af937da); lulus serial 15/15 dan lulus penuh 2x run paralel berikutnya, bukan efek patch (patch hanya menyentuh regex module-level).
+- Commit lokal file spesifik (ingest.py + test), TIDAK push. Frontend/tree lain tidak disentuh.
+RUN_ID=54093c80-a442-4fce-b8c2-14bbd3ebfd62

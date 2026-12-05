@@ -34,13 +34,16 @@ _cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
 _NOISY = re.compile(r"bibtex|cite|citation|export|nav|menu|breadcrumb", re.I)
 # Label UI portal riset Pure (FI/EN) — dibuang SETELAH fallback body (RUN_ID=859b64a3)
+# RUN_ID=54093c80: ejaan nyata prod 'Tutkimustuotos' (bukan 'Tutkimustuodos') dan
+# 'käännös:' (tanpa 'e'); frasa tipe = segmen '›' (lazy {0,120}? lama tidak pernah
+# memakan frasa -> sisa 'Artikkeli › ...' bocor).
 _PURE_LABEL = re.compile(
-    r"(?:Julkaisun otsikon käännöksen?)\s*:"  # FI: label terjemahan judul
+    r"(?:Julkaisun otsikon käännös(?:en)?)\s*:"  # FI: label terjemahan judul ('käännös:' nyata, 'käännöksen' varian)
     r"|(?:Translation of the (?:publication|work) title)\s*:"  # EN
     # FI: "Tutkimustuotos: Artikkeli › Tieteellinen › vertaisarvioitu" (frasa panjang)
-    r"|Tutkimustuodos?(?::[^\n.]{0,120}?)?(?=\s|$)"
+    r"|Tutkimustuo[td]os?(?::\s?[^\n.›,]{1,40}(?:\s*›\s*[^\n.›,]{1,40}){1,3}(?=\s|$|,)|(?=\s|$))"
     # EN: "Research output: Scientific › Article › peer reviewed"
-    r"|Research outputs?(?::[^\n.]{0,120}?)?(?=\s|$)",
+    r"|Research outputs?(?::\s?[^\n.›,]{1,40}(?:\s*›\s*[^\n.›,]{1,40}){1,3}(?=\s|$|,)|(?=\s|$))",
     re.I)
 _VOID = {"meta", "br", "img", "input", "link", "hr", "source", "wbr"}
 _BLOCK_TAGS = {"script", "style", "noscript", "nav", "header", "footer",

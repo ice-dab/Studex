@@ -138,3 +138,23 @@ def test_fallback_body_longest_blocks_not_all():
     c = core_text(ex)
     for bad in ("Julkaisun otsikon", "Tutkimustuotos", "vertaisarvioitu"):
         assert bad not in c, bad
+
+
+# --- RUN_ID=54093c80-a442-4fce-b8c2-14bbd3ebfd62: label ejaan NYATA prod (2 typo regex _PURE_LABEL)
+def test_pure_label_fi_real_spelling_stripped():
+    from app.ingest import _strip_pure_labels
+    text = ("Tutkimustuotos: Artikkeli › Tieteellinen › vertaisarvioitu "
+            "Tämä on tutkimus esittelee menetelmän.")
+    cleaned = _strip_pure_labels(text)
+    assert "Tutkimustuotos" not in cleaned
+    assert "Artikkeli" not in cleaned and "vertaisarvioitu" not in cleaned
+    assert "esittelee menetelmän" in cleaned
+
+
+def test_pure_label_fi_translation_real_spelling_stripped():
+    from app.ingest import _strip_pure_labels
+    text = "Julkaisun otsikon käännös: Kehittyneet koneoppimismenetelmät"
+    cleaned = _strip_pure_labels(text)
+    assert "Julkaisun otsikon" not in cleaned
+    assert "käännös" not in cleaned
+    assert "Kehittyneet" in cleaned
