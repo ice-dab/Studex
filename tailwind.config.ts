@@ -35,7 +35,7 @@ const config: Config = {
           redbg: "#FEF2F2",
           redline: "#F2C7C7",
         },
-        "watermark": "#242826",
+        "watermark": "#636764", // QA-020: 3.03:1 vs footer ink2 #1A1A1A (teks 281px butuh 3:1; #242826 lama = 1.16)
         "badge-credible": {
           bg: "#EBF7F2",
           border: "#B8E2D0",

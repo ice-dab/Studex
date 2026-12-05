@@ -187,7 +187,7 @@ export default function PdfConverterPage() {
         <div
           role="button"
           tabIndex={0}
-          aria-label={x("pdf.aria", { n: MAX_MB })}
+          aria-label={x("pdf.drop")}
           aria-describedby="upload-hint"
           className="v2-dropzone"
           data-drag={dragOver}
@@ -211,17 +211,17 @@ export default function PdfConverterPage() {
         >
           <p className="text-[16px] text-[var(--ink-2)]">{x("pdf.drop")}</p>
           <p id="upload-hint" className="v2-meta">{x("pdf.hint", { n: MAX_MB })}</p>
-          <input
-            ref={inputRef}
-            id="pdf-convert-file-input"
-            type="file"
-            aria-label={x("pdf.drop")}
-            accept={acceptAttr(converterExts.length ? converterExts : ACCEPTED_EXTS)}
-            className="sr-only"
-            tabIndex={-1}
-            onChange={(e) => onPick(e.target.files?.[0] ?? null)}
-          />
         </div>
+        {/* QA-020: input keluar dari div role=button (nested-interactive). */}
+        <input
+          ref={inputRef}
+          id="pdf-convert-file-input"
+          type="file"
+          aria-label={x("pdf.drop")}
+          accept={acceptAttr(converterExts.length ? converterExts : ACCEPTED_EXTS)}
+          className="sr-only"
+          onChange={(e) => onPick(e.target.files?.[0] ?? null)}
+        />
         {file && (
           <p className="v2-meta" role="status">
             {file.name} ({(file.size / (1024 * 1024)).toFixed(1)} MB) · {fromPdf ? x("pdf.dirPdf") : x("pdf.dirDoc")}

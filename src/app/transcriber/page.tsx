@@ -260,7 +260,7 @@ function TranscriberPageInner() {
         <div
           role="button"
           tabIndex={0}
-          aria-label={x("tr.aria")}
+          aria-label={x("tr.drop")}
           aria-describedby="upload-hint"
           className="v2-dropzone"
           data-drag={dragOver}
@@ -282,19 +282,19 @@ function TranscriberPageInner() {
           }}
           onClick={openPicker}
         >
+          {/* QA-020: input keluar dari div role=button (nested-interactive). */}
           <p className="text-[16px] text-[var(--ink-2)]">{x("tr.drop")}</p>
           <p id="upload-hint" className="v2-meta">{x("tr.hint")}</p>
           <p className="v2-meta">{x("tr.hintDuration", { n: MAX_MINUTES })}</p>
-          <input
-            id="media-file-input"
-            type="file"
-            aria-label={x("tr.drop")}
-            accept={acceptAttr(mediaExts.length ? mediaExts : latestFiletypes().audio.concat(latestFiletypes().video))}
-            className="sr-only"
-            tabIndex={-1}
-            onChange={(e) => onPick(e.target.files?.[0] ?? null)}
-          />
         </div>
+        <input
+          id="media-file-input"
+          type="file"
+          aria-label={x("tr.drop")}
+          accept={acceptAttr(mediaExts.length ? mediaExts : latestFiletypes().audio.concat(latestFiletypes().video))}
+          className="sr-only"
+          onChange={(e) => onPick(e.target.files?.[0] ?? null)}
+        />
         {file && (
           <p className="v2-meta" role="status">
             {file.name} ({(file.size / (1024 * 1024)).toFixed(1)} MB)

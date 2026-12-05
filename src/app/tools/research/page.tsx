@@ -146,7 +146,7 @@ export default function ResearchAssistantPage() {
         <div
           role="button"
           tabIndex={0}
-          aria-label={x("pdf.aria", { n: MAX_MB })}
+          aria-label={x("ra.drop")}
           aria-describedby="upload-hint"
           className="v2-dropzone"
           data-drag={dragOver}
@@ -168,19 +168,19 @@ export default function ResearchAssistantPage() {
           }}
           onClick={() => inputRef.current?.click()}
         >
+          {/* QA-020: input keluar dari div role=button (nested-interactive). */}
           <p className="text-[16px] text-[var(--ink-2)]">{x("ra.drop")}</p>
           <p id="upload-hint" className="v2-meta">{x("pdf.hint", { n: MAX_MB })}</p>
-          <input
-            ref={inputRef}
-            id="research-file-input"
-            type="file"
-            aria-label={x("ra.drop")}
-            accept={acceptAttr(askExts.length ? askExts : ACCEPTED_EXTS)}
-            className="sr-only"
-            tabIndex={-1}
-            onChange={(e) => onPick(e.target.files?.[0] ?? null)}
-          />
         </div>
+        <input
+          ref={inputRef}
+          id="research-file-input"
+          type="file"
+          aria-label={x("ra.drop")}
+          accept={acceptAttr(askExts.length ? askExts : ACCEPTED_EXTS)}
+          className="sr-only"
+          onChange={(e) => onPick(e.target.files?.[0] ?? null)}
+        />
         {file && (
           <p className="v2-meta" role="status">
             {file.name} ({(file.size / (1024 * 1024)).toFixed(1)} MB)

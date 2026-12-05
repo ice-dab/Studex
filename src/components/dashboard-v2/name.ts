@@ -18,3 +18,8 @@ export function displayUserName(profile: MyProfile | null, user: DashUser | null
 export function firstNameOf(profile: MyProfile | null, user: DashUser | null): string | null {
   return displayUserName(profile, user).split(/\s+/)[0] || null;
 }
+
+/** QA-030: true bila display_name & name kosong (nama tampil = email local-part). */
+export function nameIsEmailDerived(profile: MyProfile | null, user: DashUser | null): boolean {
+  return !(profile?.display_name ?? "").trim() && !(user?.name ?? "").trim();
+}

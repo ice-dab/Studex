@@ -40,6 +40,11 @@ const securityHeaders = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // QA-024 (HIGH): Next 14.2.35 advisories termasuk RCE kritis di Image Optimization
+  // API (/_next/image). Mitigasi cepat: optimizer dimatikan — app hanya 0 pemakaian
+  // next/image (grep: 0 hasil di src/), jadi /_next/image tidak lagi diproses server.
+  // Upgrade Next >=15.5.24/16.x = tugas terpisah (breaking; lihat DECISIONS.md).
+  images: { unoptimized: true },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

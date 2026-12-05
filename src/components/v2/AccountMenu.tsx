@@ -62,7 +62,7 @@ export function AccountMenu({ lang, name, sub, avatar, onNavigate }: {
         </div>
       )}
       <button
-        ref={btn} type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={`${T.menu[lang]}: ${name}`}
+        ref={btn} type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={`${name} — ${T.menu[lang]}`}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); setOpen(true); } }}
         className="flex min-h-[56px] w-full items-center gap-3 rounded-[12px] border border-[#DCDAD0] bg-[#FFFFFF] px-3 py-2.5 text-left hover:border-[#1A1A18] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E6F59]"

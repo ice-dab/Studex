@@ -202,8 +202,8 @@ const dict: Record<Lang, Record<string, string>> = {
     "auth.invalid": "Invalid email or password.",
     "auth.emailTaken": "This email is already registered. Try logging in.",
     "auth.genericError": "Could not sign in. Check your connection and try again.",
-    "auth.eyebrowLogin": "SIT UDEX / ACCESS",
-    "auth.eyebrowSignup": "SIT UDEX / NEW ACCOUNT",
+    "auth.eyebrowLogin": "Situdex / ACCESS",
+    "auth.eyebrowSignup": "Situdex / NEW ACCOUNT",
     "auth.headlineLogin": "Welcome back.",
     "auth.headlineSignup": "Join Situdex.",
     "auth.subLogin": "Sign in to continue checking your sources.",
@@ -250,7 +250,7 @@ const dict: Record<Lang, Record<string, string>> = {
     "auth.brandNote": "FIELD NOTE 01",
     "auth.cardLine": "Every claim, traced to its source.",
     "auth.cardRule2": "source / method / sample",
-    "auth.brandFooter": "SIT UDEX / ACCESS — RESEARCH CREDIBILITY",
+    "auth.brandFooter": "Situdex / ACCESS — RESEARCH CREDIBILITY",
     "common.loading": "Loading...",
     "paper.citations": "citations",
     "paper.retracted": "RETRACTED",
@@ -773,8 +773,8 @@ const dict: Record<Lang, Record<string, string>> = {
     "auth.invalid": "E-mel atau kata laluan tidak sah.",
     "auth.emailTaken": "E-mel ini sudah berdaftar. Cuba log masuk.",
     "auth.genericError": "Tidak dapat log masuk. Semak sambungan dan cuba lagi.",
-    "auth.eyebrowLogin": "SIT UDEX / AKSES",
-    "auth.eyebrowSignup": "SIT UDEX / AKAUN BAHARU",
+    "auth.eyebrowLogin": "Situdex / AKSES",
+    "auth.eyebrowSignup": "Situdex / AKAUN BAHARU",
     "auth.headlineLogin": "Selamat kembali.",
     "auth.headlineSignup": "Sertai Situdex.",
     "auth.subLogin": "Log masuk untuk terus menyemak sumber anda.",
@@ -821,7 +821,7 @@ const dict: Record<Lang, Record<string, string>> = {
     "auth.brandNote": "NOTA LAPANGAN 01",
     "auth.cardLine": "Setiap dakwaan, dijejak ke sumbernya.",
     "auth.cardRule2": "sumber / kaedah / sampel",
-    "auth.brandFooter": "SIT UDEX / AKSES — KREDIBILITI PENYELIDIKAN",
+    "auth.brandFooter": "Situdex / AKSES — KREDIBILITI PENYELIDIKAN",
     "common.loading": "Memuatkan...",
     "paper.citations": "petikan",
     "paper.retracted": "DITARIK BALIK",
@@ -1176,6 +1176,11 @@ export function LangProvider({ children }: { children: React.ReactNode }) {
     const saved = window.localStorage.getItem("studex-lang");
     if (saved === "en" || saved === "ms") setLangState(saved);
   }, []);
+
+  // QA-032: <html lang> ikut locale (screen reader / terjemahan benar).
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   const setLang = useCallback((l: Lang) => {
     setLangState(l);

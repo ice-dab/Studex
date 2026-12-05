@@ -27,14 +27,20 @@ export function ProjectSidebar({
   const name = displayUserName(profile, user);
   const t = (p: Parameters<typeof tr>[1]) => tr(lang, p);
 
+  /* FIXER 7e8b155c (sir): sidebar bersih — Research Assistant = chat General
+     workspace INI (tetap dalam layout, bukan redirect ke /tools/research);
+     Media Transcribe & File Converter HAPUS dari sidebar (fitur tetap hidup
+     di halaman /transcriber & /tools/pdf, diakses dari /tools — bukan nav). */
   const tools: { href: string; label: string; icon: string }[] = [
-    { href: "/tools/research", label: t(C.assistant), icon: "search" },
-    { href: "/transcriber", label: t(C.transcribe), icon: "clock" },
-    { href: "/tools/pdf", label: t(C.converter), icon: "fileText" },
+    { href: `/workspace/${wid}`, label: t(C.assistant), icon: "search" },
   ];
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-5 overflow-y-auto p-4">
+    /* FIXER 7e8b155c: outer = h-full tanpa scroll; hanya daftar (kolom tengah)
+       yang scroll. History + kartu akun dipin di dasar — akun tidak lagi
+       "mengapung" mengikuti panjang daftar proyek. */
+    <div className="flex h-full min-h-0 flex-col p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
       <div className="flex items-center justify-between gap-2">
         <Link href="/dashboard" onClick={onNavigate} className={`${ROW} w-auto font-medium text-[var(--ink)]`}>
           <V2Icon name="grid" size={18} strokeWidth={1.6} />
@@ -113,16 +119,21 @@ export function ProjectSidebar({
         </button>
       </nav>
 
+      {/* FIXER 7e8b155c: Research Assistant (chat General) aktif saat ini di scope workspace. */}
       <nav aria-label="Tools" className="flex flex-col gap-1 border-t border-[var(--line)] pt-4">
         {tools.map((x) => (
-          <Link key={x.href} href={x.href} onClick={onNavigate} className={ROW}>
+          <Link key={x.href} href={x.href} onClick={onNavigate} aria-current={x.href === `/workspace/${wid}` && scope === "workspace" ? "page" : undefined} className={`${ROW} ${x.href === `/workspace/${wid}` && scope === "workspace" ? "bg-[var(--surface)] font-medium text-[var(--ink)] ring-1 ring-[var(--line)]" : ""}`}>
             <V2Icon name={x.icon} size={16} strokeWidth={1.5} className="shrink-0 text-[var(--muted)]" />
             {x.label}
           </Link>
         ))}
       </nav>
+      </div>
 
-      <div className="mt-auto flex flex-col gap-3">
+      {/* FIXER 7e8b155c: blok bawah = anchor (pin dasar, di luar kolom scroll) —
+          kartu akun selalu menempel dasar sidebar sejajar History, tidak lagi
+          "mengapung" mengikuti panjang daftar proyek. */}
+      <div className="shrink-0 pt-4">
         <Link href="/history" onClick={onNavigate} className={ROW}>
           <V2Icon name="clock" size={16} strokeWidth={1.5} className="shrink-0 text-[var(--muted)]" />
           {t(C.history)}

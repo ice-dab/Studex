@@ -53,6 +53,13 @@ const MENU_ROW = "flex min-h-[44px] w-full items-center rounded-[var(--radius-sm
 
 export interface Preset { mode: Mode; text: string; n: number; docId?: string }
 
+/* Contoh prompt empty-state (klik-able → isi composer). */
+const EXAMPLE_PROMPTS: { pair: Pair; mode: Mode }[] = [
+  { pair: C.chip1, mode: "chat" },
+  { pair: C.chip2, mode: "literature" },
+  { pair: C.chip3, mode: "chat" },
+];
+
 export function ChatPane({
   onAttach, attachBusy, preset, onOpenSources, sources,
 }: {
@@ -230,6 +237,9 @@ export function ChatPane({
 
   return (
     <section aria-label={title || t(C.loading)} className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {/* QA-027: header responsif — di <768 tombol Sources tampil ikon-saja
+          (label sr-only) supaya blok judul dapat lebar penuh; tombol aksi
+          tetap >=44px. Judul truncate di batas kata (min-w-0 + truncate). */}
       <header className="flex items-start gap-2 border-b border-[var(--line)] px-4 py-4 sm:px-6">
         <button type="button" onClick={openSidebar} aria-label={t(C.menu)} className={`${ICON_BTN} md:hidden`}>
           <V2Icon name="menu" size={20} strokeWidth={1.8} />
@@ -252,14 +262,25 @@ export function ChatPane({
               <button type="button" className="v2-btn" onClick={() => void submitRename()}>{t(C.save)}</button>
               <button type="button" className="v2-btn-secondary" onClick={() => { setRenaming(false); setRenameErr(null); }}>{t(C.cancel)}</button>
             </div>
+          ) : scope === "workspace" ? (
+            /* M8b-FE: scope workspace = General chat. `project` TIDAK PERNAH di-set
+               oleh ProjectShell (payload General mock/backend tidak berbentuk project),
+               jadi skeleton judul lama tergantung selamanya = tampak "sedang loading".
+               Empty-state selesai: h1 langsung pakai nama workspace, tanpa skeleton. */
+            <>
+              <h1 className="mt-1 font-[family-name:var(--font-serif-v2)] text-[28px] font-normal leading-tight tracking-[-0.01em] text-[var(--ink)] [overflow-wrap:anywhere] sm:text-[36px]">{workspace?.name ?? "…"}</h1>
+              <p className="mt-1 text-[16px] text-[var(--ink-2)]">{t(C.subtitleGeneral)}</p>
+            </>
           ) : (
             <>
               {project ? (
-                <h1 className="mt-1 font-[family-name:var(--font-serif-v2)] text-[28px] font-normal leading-tight tracking-[-0.01em] text-[var(--ink)] [overflow-wrap:anywhere] sm:text-[36px]">{title}</h1>
+                /* QA-027: truncate dgn ellipsis di batas kata (bukan pecah tengah
+                   kata via overflow-wrap:anywhere). min-w-0 wajib agar flex shrink. */
+                <h1 className="mt-1 min-w-0 truncate font-[family-name:var(--font-serif-v2)] text-[28px] font-normal leading-tight tracking-[-0.01em] text-[var(--ink)] sm:text-[36px]" title={title}>{title}</h1>
               ) : (
                 <span className="v2-skeleton mt-2 block h-9 w-56" />
               )}
-              <p className="mt-1 text-[16px] text-[var(--ink-2)]">{t(C.subtitle)}</p>
+              <p className="mt-1 truncate text-[16px] text-[var(--ink-2)]">{t(C.subtitle)}</p>
             </>
           )}
           {renameErr && <p id={`${uid}-rne`} role="alert" className="v2-error mt-2 px-3 py-2 text-[16px]">{renameErr}</p>}
@@ -268,13 +289,17 @@ export function ChatPane({
           <button type="button" onClick={toggleMenu} aria-haspopup="menu" aria-expanded={menuOpen} aria-label={t(C.more)} className={ICON_BTN}>
             <span aria-hidden="true" className="text-[22px] leading-none">⋯</span>
           </button>
-          {/* M8b poin 17: tombol "Sources (n)" menggantikan kolom Resources permanen. */}
+          {/* M8b poin 17: tombol "Sources (n)" menggantikan kolom Resources permanen.
+              QA-027: di <768 label jadi sr-only (ikon + angka) supaya judul
+              tidak terdesak ke ~113px di 390px. */}
           <button
             type="button" onClick={openSources} aria-haspopup="dialog" data-testid="chat-sources-btn"
+            aria-label={`${t(S.sourcesBtn)}${documents ? ` (${documents.length})` : ""}`}
             className={`flex min-h-[44px] shrink-0 items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface)] px-3 text-[16px] font-medium text-[var(--ink)] hover:border-[var(--ink)] ${FOCUS_BTN}`}
           >
             <V2Icon name="book" size={18} strokeWidth={1.6} className="text-[var(--accent)]" />
-            <span>{t(S.sourcesBtn)}{documents ? ` (${documents.length})` : ""}</span>
+            <span aria-hidden="true" className="hidden sm:inline">{t(S.sourcesBtn)}{documents ? ` (${documents.length})` : ""}</span>
+            <span aria-hidden="true" className="sm:hidden">{documents ? documents.length : "0"}</span>
           </button>
           {menuOpen && (
             <div role="menu" aria-label={t(C.more)} className="absolute right-0 top-12 z-30 w-[300px] max-w-[85vw] rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] p-2" onKeyDown={(e) => { if (e.key === "Escape") setMenuOpen(false); }}>
@@ -318,13 +343,16 @@ export function ChatPane({
           {!error && msgs.length === 0 && (
             <div className="flex flex-col items-center gap-4 px-2 py-8 text-center">
               <span aria-hidden="true" className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--ok-bg)] text-[var(--accent)]"><V2Icon name="doc" size={26} strokeWidth={1.5} /></span>
-              <h2 className="font-[family-name:var(--font-serif-v2)] text-[26px] font-normal leading-tight text-[var(--ink)] [overflow-wrap:anywhere]">{t(C.welcome)} {title || "…"}</h2>
-              <p className="max-w-[460px] text-[16px] text-[var(--ink-2)]">{t(C.welcomeSub)}</p>
+              {/* FIXER: wrap (bukan truncate) — "Welcome to <judul>" panjang tidak terpotong. */}
+              <h2 className="max-w-[560px] font-[family-name:var(--font-serif-v2)] text-[26px] font-normal leading-tight text-[var(--ink)] [overflow-wrap:anywhere]">
+                {scope === "workspace" ? `${t(C.welcome)} ${workspace?.name ?? "…"}` : `${t(C.welcome)} ${title || "…"}`}
+              </h2>
+              <p className="max-w-[460px] text-[16px] text-[var(--ink-2)]">{t(C.welcomeSubGeneral)}</p>
               <p className="mt-2 text-[14px] text-[var(--muted)]">{t(C.tryAsking)}</p>
               <ul className="flex w-full max-w-[520px] flex-col gap-2">
-                {([[C.chip1, "chat"], [C.chip2, "literature"], [C.chip3, "chat"]] as [Pair, Mode][]).map(([c, m]) => (
-                  <li key={c[0]}>
-                    <button type="button" onClick={() => { setMode(m); setText(t(c)); setFieldErr(null); taRef.current?.focus(); }} className="flex min-h-[44px] w-full items-center rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface)] px-4 py-2 text-left text-[16px] text-[var(--ink)] transition-colors hover:border-[var(--ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">{t(c)}</button>
+                {EXAMPLE_PROMPTS.map(({ pair, mode: m }) => (
+                  <li key={pair[0]}>
+                    <button type="button" onClick={() => { setMode(m); setText(t(pair)); setFieldErr(null); taRef.current?.focus(); }} className="flex min-h-[44px] w-full items-center rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface)] px-4 py-2 text-left text-[16px] text-[var(--ink)] transition-colors hover:border-[var(--ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">{t(pair)}</button>
                   </li>
                 ))}
               </ul>

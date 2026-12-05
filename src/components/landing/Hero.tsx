@@ -63,7 +63,8 @@ function HeroBadge({ tier, score, label, testId }: { tier: Tier; score?: number;
         {BADGE_ICONS[tier]}
       </svg>
       <span>{label}</span>
-      {typeof score === "number" && <span className="font-mono tabular-nums opacity-95">· {score}</span>}
+      {/* QA-020: opacity-95 dihapus — kontras score #15803D/#B45309 4.62/4.67:1 vs 4.5 diperlukan saat opacity. Tanpa opacity: 4.84/4.91:1. */}
+      {typeof score === "number" && <span className="font-mono tabular-nums">· {score}</span>}
     </span>
   );
 }

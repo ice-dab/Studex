@@ -155,7 +155,8 @@ export function Sidebar(props: Omit<SidebarProps, "inDrawer" | "onNavigate"> & {
     );
   }
   return (
-    <aside className="relative hidden w-[248px] shrink-0 border-r border-[#DCDAD0] min-[900px]:block">
+      <aside id="app-sidebar" className="relative hidden w-[248px] shrink-0 border-r border-[#DCDAD0] min-[900px]:block">
+        {/* QA-020: id app-sidebar = target aria-controls toggle collapse. */}
       {onToggleCollapse && (
         <button
           type="button" onClick={onToggleCollapse} aria-expanded aria-controls="app-sidebar"

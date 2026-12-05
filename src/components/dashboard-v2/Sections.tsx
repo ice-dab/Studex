@@ -7,17 +7,22 @@
 import Link from "next/link";
 import { COPY, pick, type Lang } from "./i18n";
 import { eyebrowDate, relDate, statusKind, useReveal, type DashData, type DashProject } from "./shared";
+import { wsTypeLabel } from "./wsTypeLabel";
 
 // ---- §5.4 Welcome ----
-export function Welcome({ lang, firstName, loading }: { lang: Lang; firstName: string | null; loading: boolean }) {
+export function Welcome({ lang, firstName, nameIsEmailDerived, loading }: { lang: Lang; firstName: string | null; nameIsEmailDerived?: boolean; loading: boolean }) {
   const name = firstName ?? "there";
+  // QA-030: nama turunan email (belum ada display_name/name) -> sapaan netral.
+  const title = nameIsEmailDerived
+    ? pick(lang, COPY.welcome.title).replace(", {name}.", ".").replace(", {name}", "")
+    : pick(lang, COPY.welcome.title).replace("{name}", name);
   return (
     <section aria-labelledby="welcome-h">
-      {/* w16 bug 6: judul/eyebrow tampil LANGSUNG (skeleton hanya menggantikan
-          isi yang belum ada — nama + lead), dimensi baris sama dengan final. */}
+      {/* QA-030: greeting tanpa email local-part — bila nama turunan email (belum
+          ada display_name / name), sapaan netral, bukan "fe-full-1796448507". */}
       <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#5C5B53]">{eyebrowDate(new Date(), lang)}</p>
       <h1 id="welcome-h" className="w9-h1 mt-2.5 mb-2 font-serif text-[36px] leading-[1.08] tracking-[-0.02em] text-[#1A1A18] min-[900px]:text-[48px]">
-        {loading ? <span className="v2-skeleton block h-[48px] w-[420px] max-w-full" /> : pick(lang, COPY.welcome.title).replace("{name}", name)}
+        {loading ? <span className="v2-skeleton block h-[48px] w-[420px] max-w-full" /> : title}
         {loading && <span className="sr-only">Loading</span>}
       </h1>
       <p className="max-w-[560px] text-[16px] leading-[1.5] text-[#3F3E38]">
@@ -101,7 +106,7 @@ export function YourWorkspaces({ lang, data, state, onRetry, creating, onNew, on
                 href={`/workspace/${w.id}`}
                 className="flex h-full min-h-[120px] flex-col gap-3.5 rounded-[12px] border border-[#DCDAD0] bg-[#FFFFFF] p-5 text-inherit no-underline transition-colors duration-[120ms] hover:border-[#1A1A18] focus-visible:w9-focus"
               >
-                <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#5C5B53]">{w.type?.trim() || "Workspace"}</span>
+                <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#5C5B53]">{wsTypeLabel(w.type, lang) ?? "Workspace"}</span>
                 <span className="font-serif text-[22px] leading-[1.2] text-[#1A1A18]">{w.name}</span>
                 <span className="mt-auto font-mono text-[12px] text-[#5C5B53]">
                   {pick(lang, COPY.ws.meta).replace("{n}", String(w.project_count)).replace("{date}", relDate(w.updated_at, lang))}

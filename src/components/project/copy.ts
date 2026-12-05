@@ -38,6 +38,9 @@ export const C = {
   renameFail: ["Could not rename. Try again.", "Tidak dapat menamakan semula. Cuba lagi."],
   welcome: ["Welcome to", "Selamat datang ke"],
   welcomeSub: ["Ask anything about this project, or let me help you with your research.", "Tanya apa sahaja tentang projek ini, atau biar saya bantu penyelidikan anda."],
+  // FIXER 7e8b155c: copy scope workspace (General chat) — empty-state selesai.
+  subtitleGeneral: ["Research assistant for this workspace", "Pembantu penyelidikan untuk ruang kerja ini"],
+  welcomeSubGeneral: ["Ask anything about this workspace, or let me help you with your research.", "Tanya apa sahaja tentang ruang kerja ini, atau biar saya bantu penyelidikan anda."],
   tryAsking: ["Try asking:", "Cuba tanya:"],
   chip1: ["Summarize the key points of my documents", "Ringkaskan perkara utama dokumen saya"],
   chip2: ["Find relevant research papers on my topic", "Cari kertas penyelidikan berkaitan topik saya"],

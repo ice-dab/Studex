@@ -74,23 +74,29 @@ function RubricPanel({ p }: { p: Paper }) {
       )}
 
       <p className="mt-6 border-t border-line pt-4 font-mono text-xs uppercase tracking-[0.1em] text-inksoft">{t("l2.signalRubric")}</p>
+      {/* QA-020 (definition-list): div boleh sebagai group, tapi hanya dt/dd di dalamnya.
+          Bar + rationale dipindah keluar group div menjadi sibling-nya. */}
       <dl className="mt-2 flex flex-col">
         {(p.signals ?? []).map((s) => (
+          <div key={s.name.en} className="contents">
+            <dt className="flex items-center gap-1.5 text-sm font-medium text-ink2">
+              {s.name[l]}
+              <span title={s.rationale[l]}><Icon name="info" size={13} className="text-inksoft" /></span>
+            </dt>
+            <dd className="font-mono text-xs text-inksoft">{s.weight} {t("l2.weight")}
+              <span className="ml-2 font-semibold text-ink2">{s.score}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-2 flex flex-col">
+        {(p.signals ?? []).map((s) => (
           <div key={s.name.en} className="border-b border-line py-4 last:border-b-0">
-            <div className="flex items-baseline justify-between gap-3">
-              <dt className="flex items-center gap-1.5 text-sm font-medium text-ink2">
-                {s.name[l]}
-                <span title={s.rationale[l]}><Icon name="info" size={13} className="text-inksoft" /></span>
-              </dt>
-              <dd className="font-mono text-xs text-inksoft">{s.weight} {t("l2.weight")}
-                <span className="ml-2 font-semibold text-ink2">{s.score}</span>
-              </dd>
-            </div>
             <div className="mt-2.5"><Bar pct={s.score} color={ui.donut} /></div>
             <p className="mt-2 text-[13px] leading-relaxed text-inksoft">{s.rationale[l]}</p>
           </div>
         ))}
-      </dl>
+      </div>
 
       <div className="mt-5 flex flex-wrap gap-3">
         <button
