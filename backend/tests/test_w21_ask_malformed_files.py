@@ -144,13 +144,17 @@ def test_project_ask_malformed_docx_skipped(client):
 def test_project_ask_corrupt_pdf_skipped(client):
     h = signup(client, "fix2a-f@example.com")
     wid, pid = _mk_project(client, h)
-    _upload_project(client, h, wid, pid, "bad.pdf", _files("malformed.pdf"))
+    # QA-021/bad7d65: PDF tanpa magic %PDF- ditolak 400 di upload (bukan skip saat ask).
+    # Kontrak lama b1890ad (upload 201 lalu skip saat ask) sudah digantikan guard boundary.
+    r = client.post(f"/api/workspaces/{wid}/projects/{pid}/upload",
+                    files={"file": ("bad.pdf", _files("malformed.pdf"), "application/octet-stream")}, headers=h)
+    assert r.status_code == 400, r.text
     _upload_project(client, h, wid, pid, "good.txt",
                     b"The problem statement covers rural internet access.")
     r = client.post(f"/api/workspaces/{wid}/projects/{pid}/ask", headers=h,
                     json={"question": Q})
     assert r.status_code == 200, r.text
-    assert r.json().get("skipped_files") == ["bad.pdf"]
+    assert r.json().get("skipped_files") is None or "bad.pdf" not in (r.json().get("skipped_files") or [])
 
 
 # ---- kontrak lama tidak berubah: valid.pptx tetap disitasi ----
