@@ -83,9 +83,15 @@ export function SidebarContent({ lang, user, userReady, onNavigate }: SidebarPro
     <div className="flex h-full min-h-0 flex-col">
       <Link href="/dashboard" onClick={onNavigate} className="flex shrink-0 items-center gap-2.5 px-1 pb-5 focus-visible:w9-focus">
         <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-[8px] border border-[#1A1A18]">
-          <span className="font-serif text-[16px] leading-none text-[#0E6F59]">S</span>
+          <svg width="16" height="16" viewBox="0 0 128 128" focusable="false">
+            <circle cx="64" cy="42" r="26" fill="none" stroke="#0E6F59" strokeWidth="10" />
+            <line x1="64" y1="68" x2="64" y2="80" stroke="#0E6F59" strokeWidth="10" strokeLinecap="round" />
+            <circle cx="55" cy="35" r="5.5" fill="#A3291F" />
+            <path d="M62 74 C48 66 32 66 20 72 L20 108 C32 102 48 102 62 110 Z" fill="#0E6F59" />
+            <path d="M66 74 C80 66 96 66 108 72 L108 108 C96 102 80 102 66 110 Z" fill="#0E6F59" />
+          </svg>
         </span>
-        <span className="font-serif text-[24px] leading-none tracking-[-0.01em] text-[#1A1A18]">Situdex</span>
+        <span className="font-serif text-[24px] leading-none tracking-[-0.01em] text-[#1A1A18]">Situd<span className="text-[#A3291F]">ex</span></span>
       </Link>
 
       <nav ref={navRef} aria-label="Main" className="relative min-h-0 flex-1 overflow-y-auto">
@@ -149,7 +155,13 @@ export function Sidebar(props: Omit<SidebarProps, "inDrawer" | "onNavigate"> & {
           <V2Icon name="panelLeft" size={18} strokeWidth={1.7} />
         </button>
         <Link href="/dashboard" className="flex h-7 w-7 items-center justify-center rounded-[8px] border border-[#1A1A18] focus-visible:w9-focus" aria-label="Situdex">
-          <span className="font-serif text-[16px] leading-none text-[#0E6F59]">S</span>
+          <svg width="16" height="16" viewBox="0 0 128 128" focusable="false" aria-hidden="true">
+            <circle cx="64" cy="42" r="26" fill="none" stroke="#0E6F59" strokeWidth="10" />
+            <line x1="64" y1="68" x2="64" y2="80" stroke="#0E6F59" strokeWidth="10" strokeLinecap="round" />
+            <circle cx="55" cy="35" r="5.5" fill="#A3291F" />
+            <path d="M62 74 C48 66 32 66 20 72 L20 108 C32 102 48 102 62 110 Z" fill="#0E6F59" />
+            <path d="M66 74 C80 66 96 66 108 72 L108 108 C96 102 80 102 66 110 Z" fill="#0E6F59" />
+          </svg>
         </Link>
       </aside>
     );
