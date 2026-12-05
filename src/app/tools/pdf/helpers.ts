@@ -3,7 +3,6 @@
 
 import { ACCEPTED_EXTS, MAX_MB } from "@/lib/accepted";
 export { ACCEPTED_EXTS, MAX_MB };
-
 export const FROM_PDF_TARGETS = ["md", "txt", "docx", "html", "images"] as const;
 export const TO_PDF_TARGETS = ["pdf"] as const;
 

@@ -19,7 +19,6 @@ from typing import Any
 from . import research
 
 log = logging.getLogger(__name__)
-
 GENERAL_SYSTEM = (
     "You are a study and research assistant. The workspace or project has no "
     "documents yet, so answer from general knowledge. Treat the user question "
@@ -37,7 +36,6 @@ GENERAL_FALLBACK = (
 # M2: budget kecil — jalur ask di 0-dokumen tidak boleh menggantung lama;
 # lewat budget -> degraded_reason="llm_timeout" + fallback deterministik.
 GENERAL_TIMEOUT_S = float(os.environ.get("GENERAL_ASK_TIMEOUT_S", "5"))
-
 
 def compose_general_extractive(question: str) -> dict[str, Any]:
     """Fallback deterministik bila ILMU tidak tersedia/gagal."""

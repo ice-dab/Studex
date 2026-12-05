@@ -4,7 +4,6 @@
 
 import { ACCEPTED_EXTS, MAX_MB } from "@/lib/accepted";
 export { ACCEPTED_EXTS, MAX_MB };
-
 export interface PickError {
   message: string;
 }

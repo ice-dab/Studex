@@ -31,9 +31,19 @@ export class ApiError extends Error {
   }
 }
 
-function authHeaders(): Record<string, string> {
-  const token = typeof window !== "undefined" ? window.localStorage.getItem("studex-token") : null;
+const USE_NEON_AUTH = process.env.NEXT_PUBLIC_AUTH_PROVIDER === "neon";
+
+async function authHeaders(): Promise<Record<string, string>> {
   const h: Record<string, string> = { "Content-Type": "application/json" };
+  let token: string | null = null;
+  if (USE_NEON_AUTH && typeof window !== "undefined") {
+    // dynamic import: api.ts dipakai banyak halaman; jangan sertakan bundel auth di alur lama.
+    const { authClient } = await import("@/lib/auth/client");
+    const { data } = await authClient.token();
+    token = data?.token ?? null;
+  } else {
+    token = typeof window !== "undefined" ? window.localStorage.getItem("studex-token") : null;
+  }
   if (token) h.Authorization = `Bearer ${token}`;
   return h;
 }
@@ -41,7 +51,7 @@ function authHeaders(): Record<string, string> {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {
     ...init,
-    headers: { ...authHeaders(), ...(init?.headers as Record<string, string> | undefined) },
+    headers: { ...(await authHeaders()), ...(init?.headers as Record<string, string> | undefined) },
   });
   if (!res.ok) {
     throw new ApiError(res.status, `API error ${res.status}: ${await res.text()}`);
@@ -218,7 +228,7 @@ async function upload(path: string, file: File, query = ""): Promise<{ file_id: 
   fd.append("file", file);
   const res = await fetch(`${BASE_URL}${path}${query}`, {
     method: "POST",
-    headers: { Authorization: authHeaders().Authorization ?? "" },
+    headers: { Authorization: (await authHeaders()).Authorization ?? "" },
     body: fd,
   });
   if (!res.ok) {
@@ -325,7 +335,7 @@ export function transcribeMedia(
     return (async () => {
       const res = await fetch(`${BASE_URL}/api/media/transcribe${query}`, {
         method: "POST",
-        headers: { Authorization: authHeaders().Authorization ?? "" },
+        headers: { Authorization: (await authHeaders()).Authorization ?? "" },
         body: fd,
       });
       if (!res.ok) {

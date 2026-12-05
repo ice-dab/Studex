@@ -1116,7 +1116,6 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
                 "search_results": search_results,
                 "sources_link": _sources_link(scope_type, scope_id),
                 "sources_count": len(search_results)}
-
     result = ask_question(req.question, all_chunks)
     citations = _citations_with_provenance(result["citations"], provenance)
     db.add(AskResult(session_id=sess.id, question=req.question, answer=result["answer"],

@@ -42,6 +42,7 @@ _FFMPEG = shutil.which("ffmpeg")
 # 16kHz mono wav first because whisper expects raw audio, not a video file.
 _AUDIO_EXTS = {"mp3", "wav", "m4a"}
 
+_FFMPEG = shutil.which("ffmpeg")
 
 def _extract_wav_16k_mono(src: str) -> str:
     """ffmpeg mp4 -> temp wav 16kHz mono. Caller must delete the temp file."""

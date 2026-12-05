@@ -222,8 +222,12 @@ def current_user(
     db = SessionLocal()
     try:
         from .auth import user_for_token
+        from .neon_auth import NeonAuthError, resolve_token
 
-        user = user_for_token(db, creds.credentials)
+        try:
+            user = resolve_token(db, creds.credentials)
+        except NeonAuthError as e:
+            raise HTTPException(status_code=401, detail=str(e))
         if user is None:
             raise HTTPException(status_code=401, detail="Invalid or expired token")
         db.add(user)  # re-attach for request lifetime
@@ -523,13 +527,19 @@ def login(req: LoginRequest) -> AuthResponse:
 def logout(
     creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
 ) -> dict:
-    """M-4: server-side logout — deletes the session row; token becomes invalid."""
+    """M-4: server-side logout — deletes the session row; token becomes invalid.
+    D1 (design-review 2026-12-05): token JWT Neon (3 segmen) tidak punya baris
+    sessions — cabut via denylist in-memory neon_auth, bukan delete_session."""
     if creds is None or not creds.credentials:
         raise HTTPException(status_code=401, detail="Missing bearer token")
     db = SessionLocal()
     try:
         from .auth import delete_session
+        from .neon_auth import is_jwt_shape, revoke_neon_token
 
+        if is_jwt_shape(creds.credentials):
+            revoke_neon_token(creds.credentials)
+            return {"ok": True}
         if not delete_session(db, creds.credentials):
             raise HTTPException(status_code=401, detail="Invalid or expired token")
         return {"ok": True}
