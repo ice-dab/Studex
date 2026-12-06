@@ -541,9 +541,15 @@ def _make_topic_with_journals(client, h, monkeypatch, included=2):
         # jalan (dulu 400 diam-diam) — mock supaya test tetap offline.
         return []
 
+    async def fake_core(query, limit):
+        # srcfix-20261206-owl: fix language dict membuat _fetch_core hidup —
+        # tanpa mock ini test melakukan network call live.
+        return []
+
     monkeypatch.setattr(src, "_fetch_semantic_scholar", fake_ss)
     monkeypatch.setattr(src, "_fetch_openalex", fake_oa)
     monkeypatch.setattr(src, "_fetch_crossref", fake_cr)
+    monkeypatch.setattr(src, "_fetch_core", fake_core)
     monkeypatch.setattr(src, "_get_cache", lambda key: None)
 
     r = client.post("/api/research/start", json={"purpose": "literature_review"}, headers=h)
