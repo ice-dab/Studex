@@ -28,6 +28,25 @@ _CHARSET = {
 }
 
 
+# Kata penanda ID/BM sebagai kata utuh (tokenize sederhana, bukan substring).
+# Query topik polos ID/BM ('pengaruh media sosial terhadap prestasi
+# belajar mahasiswa', 'kesan media sosial terhadap pelajar') TIDAK
+# mengandung kata khas lama (yang/dan/adalah/dst) -> dulu "en", translate
+# tak pernah jalan (gate RE-VERIFY W4 FAIL, s1-20261206-owl).
+# ponytail: "media" SENGAJA dikeluarkan — identik di kata EN; kalau
+# dimasukkan, query EN murni ('social media impact ...') ikut "id".
+# Tradeoff diterima: false-positive kecil karena jalur translate punya
+# fallback query asli bila LLM down/yang diterjemahkan bukan EN.
+# BM ("kesan", "daripada", "kolej", "universiti", "tinjauan") dipetakan
+# label "id" — FE hanya butuh non-en, jalur translate sama.
+_ID_MARKERS = frozenset("""
+pengaruh terhadap prestasi belajar mahasiswa pelajar dapat melalui
+dengan untuk yang dan adalah tidak juga kajian penelitian siswa
+sekolah universitas pendidikan sosial kesan daripada tinjauan
+kolej universiti
+""".split())
+
+
 def detect_language(text: str) -> str:
     t = text or ""
     best, best_hits = "en", 0
@@ -38,11 +57,12 @@ def detect_language(text: str) -> str:
         if hits > best_hits:
             best, best_hits = lang, hits
     if best_hits == 0 and t:
-        # ASCII murni: 'id' bila ada kata khas Indonesia, selain itu 'en'
-        low = " " + t.lower() + " "
-        for w in (" yang ", " dan ", " adalah ", " dengan ", " untuk ", " tidak "):
-            if w in low:
-                return "id"
+        # ASCII murni: 'id' bila >=1 kata penanda ID/BM sebagai kata utuh
+        # (boundary spasi/tanda baca via tokenize alnum), selain itu 'en'.
+        tokens = [w for w in "".join(
+            c if c.isalnum() else " " for c in t.lower()).split()]
+        if any(w in _ID_MARKERS for w in tokens):
+            return "id"
     return best
 
 

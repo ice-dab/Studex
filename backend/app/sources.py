@@ -626,8 +626,9 @@ async def guided_fetch(profile: dict[str, Any], limit: int = 20) -> dict[str, An
     source_errors: list[dict[str, str]] = []
     errors: list[str] = []
     per_source: dict[str, dict[str, Any]] = {}
-    # M8b B7: default filter bahasa EN (preferensi user bila ada).
-    target_lang = (profile.get("language") or "en").strip().lower() or "en"
+    # S1 B1: filter bahasa TIDAK lagi default 'en' (bug recall query non-EN);
+    # hanya dipakai bila profile.language eksplisit di-set user.
+    target_lang = (profile.get("language") or "").strip().lower() or None
     for name, attr in _SOURCE_FETCHERS.items():
         if name == "core" and not os.environ.get("CORE_API_KEY"):
             progress.append("source_skipped:core:no_key")
@@ -642,7 +643,10 @@ async def guided_fetch(profile: dict[str, Any], limit: int = 20) -> dict[str, An
         fetcher = globals()[attr]
         for q in queries:
             fq = name + ":" + q
-            kw = {"language": target_lang} if name == "openalex" else {}
+            # S1 B1: kw language hanya bila target_lang eksplisit (profile
+            # user memilih bahasa); tanpa itu -> tanpa filter bahasa.
+            kw = ({"language": target_lang} if name == "openalex"
+                  and target_lang else {})
             tasks[fq] = asyncio.ensure_future(
                 _fetch_with_retry(fetcher, q, limit, **kw))
     done, pending = await asyncio.wait(
@@ -705,7 +709,7 @@ async def guided_fetch(profile: dict[str, Any], limit: int = 20) -> dict[str, An
     from .langdetect import translate_text
 
     for p in unique:
-        if (p.language or "").lower() in ("", "en"):
+        if (p.language or "").lower() in ("", "en") or not target_lang:
             continue
         p.translated_title = translate_text(p.title or "", target_lang)
         if (p.abstract or "").strip():

@@ -12,6 +12,8 @@ import { tr, type L, type Pair } from "@/components/project/copy";
 export const T = {
   // label bertahap (fallback generik bila state backend tidak tersedia)
   stSearchSources: ["Searching sources…", "Mencari sumber…"],
+  // S1 UX-copy: satu string jujur — BE bisa jadi menerjemahkan dulu.
+  stTranslatingSearch: ["Translating & searching…", "Menerjemahkan & mencari…"],
   stReadingPage: ["Reading the page…", "Membaca halaman…"],
   stTranslating: ["Translating…", "Menerjemahkan…"],
   stComposing: ["Composing the answer…", "Menyusun jawaban…"],

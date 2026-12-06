@@ -10,6 +10,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
@@ -42,6 +43,8 @@ from .db import (
 from .deps import current_user
 from .general_ask import ask_general
 from .ingest import find_urls, ingest_url  # M8b B8
+from .langdetect import detect_language  # S1 B3: label bahasa ProjectSource
+from .models import Paper  # S1 B3: hitung ulang credibility paper
 from .rate_limit import ask_rate_check  # M8b-3 F4
 from .research_assistant import ask_question, doc_chunks
 from .sources import guided_fetch  # M2: helper search — hanya dipanggil, tidak diubah
@@ -736,11 +739,49 @@ def add_document_from_paper(pid: str, req: PaperDocumentRequest,
         # because it does not enforce FK by default. See .lead/w19/pg-report.md.
         db.flush()
         db.add(Document(file_id=row.id, project_id=pid))
+        # S1 B3: dual-write ProjectSource SATU transaksi (gagal satu =
+        # rollback semua) — Sources panel membaca ProjectSource; sebelum ini
+        # jalur save tidak pernah menulisnya (Sources selalu 0 untuk paper
+        # hasil chat). origin=manual, language=heuristik judul, credibility
+        # via score_paper bila field cukup (else default 40).
+        db.add(ProjectSource(
+            project_id=pid, origin="manual", title=req.title,
+            authors=[a.strip() for a in (req.authors or "").split(",") if a.strip()],
+            year=req.year,
+            doi=_doi_of(req.url), source_url=req.url or None,
+            journal=req.venue or None,
+            abstract=((req.abstract or "").strip() or None) or text,
+            language=detect_language(req.title or ""),
+            credibility=_paper_credibility(req),
+            score_explain={"signals": [],
+                           "explanation": "Saved from literature search"}))
         db.commit()
         db.refresh(row)
         return _paper_out(row, pid)
     finally:
         db.close()
+
+
+def _doi_of(url: str | None) -> str | None:
+    """S1 B3: DOI dari url https://doi.org/<doi> bila ada."""
+    if not url:
+        return None
+    doi = url.removeprefix("https://doi.org/")
+    return doi if url.startswith("https://doi.org/") and doi else None
+
+
+def _paper_credibility(req: PaperDocumentRequest) -> int:
+    """S1 B3: skor 0-100 untuk ProjectSource.credibility — dari kredibilitas
+    paper bila field cukup, else default 40 (manual-save)."""
+    try:
+        from .credibility import score_paper
+
+        res = score_paper(Paper(
+            id="s1-save", title=req.title, authors=[], year=req.year,
+            citation_count=0, journal=req.venue or None, doi=_doi_of(req.url)))
+        return max(0, min(100, int(res.score)))
+    except Exception:  # noqa: BLE001 — skor pelengkap, jangan gagalkan save
+        return 40
 
 
 class _UploadBytes:
@@ -882,7 +923,12 @@ def _citations_with_provenance(citations: list, chunk_provenance: dict[int, tupl
 # (credibility.py); tidak mengubah scoring. Module-level alias
 # `guided_fetch` agar tes bisa mem-patch tanpa menyentuh sources.py.
 
-SEARCH_TIMEOUT_S = float(os.environ.get("M2_SEARCH_TIMEOUT_S", "5"))
+# S1W4 FIX1: default 5 kalah dari guided_fetch (30s) -> literature selalu
+# kosong. Default baru 35 (di atas budget internal guided_fetch 30s + margin;
+# TASK minta 25 tapi live terukur fetch butuh ~30.0s -> 25 tetap 0 paper,
+# TUJUAN >=10 paper hanya tercapai bila timeout > 30). Env
+# M2_SEARCH_TIMEOUT_S tetap dipakai bila diset user.
+SEARCH_TIMEOUT_S = float(os.environ.get("M2_SEARCH_TIMEOUT_S", "35"))
 
 
 def _answer_with_ingest(question: str, general: dict, notes: list[dict]) -> dict:
@@ -1022,6 +1068,160 @@ def literature_search(question: str, limit: int = 5, context: str = "") -> list[
         return []
 
 
+# ---- S1 F1: router intent (chat tunggal, dropdown FE dihapus) ----
+
+ROUTER_LLM_TIMEOUT_S = 3.0
+INTENTS = ("literature", "assistant", "advisor", "chat")
+
+# rule keyword: EN+ID(+BM), lowercase substring match — deterministik, murah.
+# literature = intent MENCARI sumber publik: verb-cari + objek-sumber, atau
+# frasa "literature search" (bukan sekadar menyebut kata 'literature').
+_ROUTER_LIT_RE = re.compile(
+    r"\b(cari|carian|temukan|cari(?:kan)?|find|search(?: for)?|look(?:ing)? for)\b"
+    r".+\b(paper|papers|jurnal|journal|artikel|article|literatur|literature|"
+    r"sumber|referensi|reference|sources)\b"
+    r"|\b(paper|papers|jurnal|journal|artikel|literatur|literature|sumber|"
+    r"referensi)\b.+\btentang\b",
+)
+_ROUTER_LIT_EXACT = (
+    "literature search", "search literature", "sources for", "cari literatur",
+    "referensi tentang",
+)
+_ROUTER_ADV_RE = re.compile(
+    r"\b(evaluasi|evaluate|review|cek|asses|assess|nilai|rate)\b.+\bproposal\b"
+    r"|\bproposal\b.+\b(rubrik|rubric)\b",
+)
+_ROUTER_DOC = (
+    "dokumen ini", "document", "file ini", "this file", "ringkas dokumen",
+    "summarize the document", "summarize this document", "the document",
+    "dokumen aktif", "lampiran ini",
+)
+# kata tanya/petunjuk umum EN+ID — pertanyaan jelas -> chat (rule).
+_ROUTER_CHAT_RE = re.compile(
+    r"\b(apa|siapa|bagaimana|kenapa|mengapa|kapan|berapa|which|what|why|how|"
+    r"who|when|where|define|jelaskan|explain|tolong|bantu)\b")
+# S1W4 FIX2: heuristik topik-research — TANPA kata tanya apa|siapa|kapan|
+# mengapa|dimana|how|what|when|why|where (dan tanpa tanda tanya), tanpa
+# menyebut dokumen, >=3 kata konten -> literature (jalur utama F1 user
+# pemula ID/BM yang menulis topik polos, mis. "pengaruh media sosial ...").
+_ROUTER_QWORD_RE = re.compile(
+    r"\b(apa|siapa|kapan|mengapa|dimana|kenapa|bagaimana|berapa|how|what|"
+    r"when|why|where|who|which|explain|jelaskan|define|tolong|bantu)\b")
+_ROUTER_TOPIC_STOP = frozenset({
+    "dan", "yang", "di", "ke", "dari", "untuk", "dengan", "adalah", "ini",
+    "itu", "pada", "oleh", "the", "a", "an", "on", "of", "in", "to", "and",
+    "or", "for", "about", "tentang",
+})
+
+
+def _is_topic_phrase(q: str) -> bool:
+    """True bila q (sudah lowercase, URL dibuang) adalah frasa topik polos:
+    tanpa kata tanya, tanpa tanda tanya, tanpa sebutan dokumen, dan
+    >=3 kata konten (token >=3 huruf, bukan kata fungsi)."""
+    if "?" in q or _ROUTER_QWORD_RE.search(q):
+        return False
+    if any(k in q for k in _ROUTER_DOC):
+        return False
+    words = [w for w in re.findall(r"[a-z]{3,}", q)
+             if w not in _ROUTER_TOPIC_STOP]
+    return len(words) >= 3
+
+
+def _route_intent(question: str,
+                  has_docs: bool) -> tuple[str, str, float] | None:
+    """Router intent S1 F1. Return (intent, method, confidence).
+
+    Rule keyword dulu (deterministik); ambigu -> ILMU (timeout 3s);
+    gagal/timeout/tak ada key -> clarify (bertanya balik, bukan menebak).
+    """
+    q = (question or "").lower()
+    # URL jangan ikut match keyword (mis. '.../paper tentang?' bukan pencarian)
+    q = re.sub(r"https?://\S+\.\S*", " ", q)
+    q = re.sub(r"www\.\S+", " ", q)
+    if (_ROUTER_LIT_RE.search(q)
+            or any(k in q for k in _ROUTER_LIT_EXACT)):
+        return "literature", "rule", 0.95
+    if _ROUTER_ADV_RE.search(q):
+        if has_docs:
+            return "advisor", "rule", 0.9
+        # advisor butuh dokumen — tanpa doc: clarify, bukan tebak
+        # S1W4 FIX3: log tanpa isi pertanyaan (privacy) — intent/method/conf/len saja.
+        log.info("router intent=clarify method=rule conf=0.90 len=%d",
+                 len(q))
+        return "clarify", "rule", 0.9
+    if any(k in q for k in _ROUTER_DOC):
+        if has_docs:
+            return "assistant", "rule", 0.9
+        return None  # ambigu: minta LLM memutuskan
+    # S1W4 FIX2: topik polos tanpa verb-cari/kata tanya -> literature.
+    # (dicek sebelum chat-rule; _is_topic_phrase sendiri menolak kata tanya
+    # / tanda tanya, jadi pertanyaan jelas tetap jatuh ke chat di bawah.)
+    if _is_topic_phrase(q):
+        return "literature", "rule", 0.75
+    # pertanyaan jelas (kata tanya/tanda tanya) -> chat
+    if _ROUTER_CHAT_RE.search(q) or q.strip().endswith("?"):
+        return "chat", "rule", 0.85
+    return None
+
+
+def _route_intent_llm(question: str, has_docs: bool) -> tuple[str, str, float]:
+    resolved = _route_intent(question, has_docs)
+    if resolved is not None:
+        return resolved
+    if os.environ.get("ILMU_API_KEY"):
+        try:
+            answer = asyncio.run(asyncio.wait_for(
+                _ilmu_classify(question), timeout=ROUTER_LLM_TIMEOUT_S))
+            label = answer.strip().lower()
+            for i in INTENTS:
+                if i in label:
+                    if i in ("assistant", "advisor") and not has_docs:
+                        break  # butuh dokumen -> clarify
+                    return i, "llm", 0.7
+        except Exception as ex:  # noqa: BLE001 — degrade ke clarify
+            log.warning("router llm degraded (%s: %s)", type(ex).__name__, ex)
+        log.info("router intent=clarify method=fallback conf=0.50 len=%d",
+                 len(question or ""))
+        return "clarify", "fallback", 0.5
+    # tanpa key LLM: jangan menebak ambigu -> jalur chat (ask_general
+    # punya fallback deterministik sendiri), respons tetap berguna.
+    log.info("router intent=chat method=fallback conf=0.50 len=%d",
+             len(question or ""))
+    return "chat", "fallback", 0.5
+
+
+async def _ilmu_classify(question: str) -> str:
+    from .research import ilmu_chat
+    from .prompt_guard import guard_system_user
+
+    # S1W4 FIX3 (appsec HIGH): question user dibungkus guard_system_user
+    # seperti langdetect.py — instruksi classify di system, question sebagai
+    # data untrusted ter-fence (BEGIN/END_UNTRUSTED_DATA), bukan mentah.
+    system = ("Classify this message into chat|literature|assistant|advisor. "
+              "Reply one word only.")
+    system, user = guard_system_user(system, question[:4000])
+    return await ilmu_chat(
+        [{"role": "system", "content": system},
+         {"role": "user", "content": user}],
+        max_tokens=5)
+
+
+def _clarify_response(db: OrmSession, sess, question: str,
+                      scope_type: str, scope_id: str) -> dict:
+    """Ragu -> bertanya balik (FE menampilkan tombol pilihan). Kontrak lama
+    tetap: session_id/answer/mode/citations + clarify_options baru."""
+    answer = ("Aku belum yakin maksudmu. Mau apa? (cari literature, "
+              "tanya dokumen, evaluasi proposal, atau chat biasa)")
+    db.add(AskResult(session_id=sess.id, question=question, answer=answer,
+                     mode="clarify", citations=[]))
+    db.commit()
+    return {"session_id": sess.id, "answer": answer, "mode": "clarify",
+            "citations": [], "skipped_files": None, "grounded": False,
+            "degraded_reason": None, "search_results": [],
+            "sources_link": _sources_link(scope_type, scope_id),
+            "sources_count": 0, "clarify_options": list(INTENTS)}
+
+
 def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
             req: AskScopedRequest) -> dict:
     if req.session_id:
@@ -1055,6 +1255,15 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
         raise HTTPException(status_code=404, detail="Session not found")
     docs = _scope_docs(db, wid, pid)
 
+    # S1 F1: router intent — chat tunggal (dropdown FE dihapus). Rule dulu,
+    # ambigu -> ILMU (timeout 3s), gagal -> clarify (bertanya balik).
+    intent, route_method, route_conf = _route_intent_llm(
+        req.question, has_docs=bool(docs))
+    # S1W4 FIX3: tanpa isi pertanyaan di log (privacy) — intent/method/conf/len.
+    log.info("router intent=%s method=%s conf=%.2f len=%d", intent,
+             route_method, route_conf, len(req.question or ""))
+    router_meta = {"method": route_method, "confidence": route_conf}
+
     all_chunks = []
     provenance: dict[int, tuple] = {}
     seg_offset = 0
@@ -1081,6 +1290,52 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
             c.segment_index = seg_offset + c.segment_index  # renumber globally
         seg_offset += len(chunks)
         all_chunks.extend(chunks)
+    # S1 F1: clarify -> bertanya balik (BUKAN menebak), kontrak lama tetap.
+    if intent == "clarify":
+        out = _clarify_response(db, sess, req.question, scope_type, scope_id)
+        out["intent"] = intent
+        out["router"] = router_meta
+        return out
+    # S1 F1: literature -> search existing (limit 25) + papers; FE lama tetap
+    # baca search_results (isi sama), field papers = alias kontrak baru.
+    if intent == "literature":
+        papers = literature_search(
+            req.question, limit=25, context=_scope_context(db, wid, pid))
+        n = len(papers)
+        answer = (f"Ditemukan {n} paper tentang "
+                  f"\"{(req.question or '')[:120]}\".")
+        db.add(AskResult(session_id=sess.id, question=req.question,
+                         answer=answer, mode="literature", citations=[]))
+        db.commit()
+        return {"session_id": sess.id, "answer": answer, "mode": "literature",
+                "citations": [], "skipped_files": skipped_files or None,
+                "grounded": False, "degraded_reason": None,
+                "search_results": papers,
+                "sources_link": _sources_link(scope_type, scope_id),
+                "sources_count": n, "papers": papers,
+                "intent": intent, "router": router_meta}
+    # S1 F1: advisor -> evaluasi rubrik server-side atas chunks (perilaku
+    # advisor.evaluate; dokumen tak ada -> clarify, sudah dijamin router).
+    if intent == "advisor" and all_chunks:
+        from .advisor import evaluate as advisor_evaluate
+
+        adv = advisor_evaluate(all_chunks)
+        total = len(adv.get("criteria") or [])
+        score = adv.get("total_score", 0)
+        answer = (f"Evaluasi proposal: {score}/{total} kriteria terpenuhi.")
+        db.add(AskResult(session_id=sess.id, question=req.question,
+                         answer=answer, mode="advisor", citations=[]))
+        db.commit()
+        return {"session_id": sess.id, "answer": answer, "mode": "advisor",
+                "citations": [], "skipped_files": skipped_files or None,
+                "grounded": True, "degraded_reason": None,
+                "search_results": [],
+                "sources_link": _sources_link(scope_type, scope_id),
+                "sources_count": len(_scope_sources(db, wid, pid)),
+                "advisor_score": score, "advisor_total": total,
+                "intent": intent, "router": router_meta}
+    # assistant/chat -> jalur _do_ask existing (ask_question bila ada chunks,
+    # ask_general bila kosong); field router ditambahkan di return di bawah.
     if not all_chunks:
         # BUG 2 (TASK-2026-12-03-BUGSITUDEX) / M2: 0 dokumen bukan error —
         # jawab umum via ILMU/llm tanpa konteks dokumen (mode="general",
@@ -1115,7 +1370,8 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
                 "degraded_reason": result["degraded_reason"],
                 "search_results": search_results,
                 "sources_link": _sources_link(scope_type, scope_id),
-                "sources_count": len(search_results)}
+                "sources_count": len(search_results),
+                "intent": intent, "router": router_meta}
     result = ask_question(req.question, all_chunks)
     citations = _citations_with_provenance(result["citations"], provenance)
     db.add(AskResult(session_id=sess.id, question=req.question, answer=result["answer"],
@@ -1125,7 +1381,8 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
             "citations": citations, "skipped_files": skipped_files or None,
             "grounded": True, "degraded_reason": None, "search_results": [],
             "sources_link": _sources_link(scope_type, scope_id),
-            "sources_count": len(_scope_sources(db, wid, pid))}
+            "sources_count": len(_scope_sources(db, wid, pid)),
+            "intent": intent, "router": router_meta}
 
 
 @router.post("/workspaces/{wid}/ask")

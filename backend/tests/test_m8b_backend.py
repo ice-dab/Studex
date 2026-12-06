@@ -252,6 +252,7 @@ def test_b7_search_filters_language_openalex_param(monkeypatch):
     async def fake_oa(query, limit, language=None):
         captured["query"] = query
         captured["language"] = language
+        captured["limit"] = limit
         return [_paper(id="oa1", title="Artificial Intelligence in Education",
                        abstract="AI education", language="en")]
 
@@ -265,8 +266,11 @@ def test_b7_search_filters_language_openalex_param(monkeypatch):
     monkeypatch.setattr(src, "_get_cache", lambda key: None)
     out = asyncio.run(src.guided_fetch(
         {"research_topic": "AI in education", "field": "", "level": ""}, limit=10))
-    # default bahasa EN dikirim ke OpenAlex
-    assert captured["language"] == "en"
+    # Kontrak baru S1 (keputusan sir): filter language:en DIHAPUS dari
+    # OpenAlex param. Tanpa profile.language eksplisit -> tanpa kw language
+    # (None). JANGAN kembalikan default "en" lama.
+    assert captured["language"] is None
+    assert captured["limit"] == 10
     assert out["papers"]
 
 
@@ -290,8 +294,21 @@ def test_b7_non_en_papers_get_translated_fields(monkeypatch):
     assert out["papers"], "paper non-EN tidak boleh dibuang oleh reranker minim metadata"
     p = out["papers"][0]
     assert p.language == "fi"
-    assert p.translated_title is not None
-    assert p.translated_title.get("language") == "fi"
+    # Kontrak baru S1: tanpa profile.language eksplisit, guided_fetch TIDAK
+    # menerjemahkan field paper (skip `not target_lang`; translate query
+    # adalah tanggung jawab /api/search). Paper non-EN tetap dipertahankan.
+    assert p.translated_title is None
+    # Dengan target bahasa eksplisit ("en"), paper non-EN diterjemahkan:
+    # tanpa LLM -> fallback jujur (teks asli + label bahasa).
+    monkeypatch.delenv("ILMU_API_KEY", raising=False)
+    out2 = asyncio.run(src.guided_fetch(
+        {"research_topic": "AI in education", "field": "", "level": "",
+         "language": "en"}, limit=10))
+    assert out2["papers"]
+    p2 = out2["papers"][0]
+    assert p2.language == "fi"
+    assert p2.translated_title is not None
+    assert p2.translated_title.get("language") == "fi"
 
 
 def test_b7_project_source_language_persisted_and_translated(client):
@@ -640,7 +657,10 @@ def test_w12_search_relevance_and_source_errors(client, monkeypatch):
     from app import main as main_mod
     from app.models import Paper
 
+    seen_limit = {}
+
     async def fake_fetch(profile, limit=20):
+        seen_limit["limit"] = limit
         return {"query": profile["research_topic"], "queries": ["q"],
                 "papers": [
                     Paper(id="W1", title="Artificial Intelligence in Education",
@@ -657,11 +677,16 @@ def test_w12_search_relevance_and_source_errors(client, monkeypatch):
     assert client.post("/api/profile", headers=h, json={
         "field": "CS", "research_topic": "AI in education",
         "level": "undergraduate"}).status_code == 200
-    r = client.post("/api/search", headers=h, json={"query": "AI in education"})
+    r = client.post("/api/search", headers=h,
+                    json={"query": "AI in education", "limit": 7})
     assert r.status_code == 200, r.text
+    assert seen_limit["limit"] == 7  # limit param dari request diteruskan
     b = r.json()
     assert b["query"] == "AI in education"
-    assert b["source_errors"] == [{"source": "crossref", "reason": "HTTP 503"}]
+    # Kontrak baru: reason mentah "HTTP 503" dipetakan ramah di respons
+    # (main.py _friendly_source_reason); source diteruskan apa adanya.
+    assert b["source_errors"] == [{"source": "crossref",
+        "reason": "temporarily unavailable, showing results from other sources"}]
     assert b["queries"] == ["q"]
 
 

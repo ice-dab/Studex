@@ -18,7 +18,6 @@ import { formatCitation, sourceScores, serverTierOf, scoreTiers, CITE_STYLES, ty
 import { RelevanceAskButton, RelevanceResult } from "./RelevanceResult";
 import { askRelevance, type AskRelevanceInput, type AskRelevanceResponse } from "@/lib/relevanceAdapter";
 import type { useUploads } from "./useUploads";
-import type { Mode } from "./logic";
 import type { PrismaStage } from "@/lib/types";
 
 type Uploads = ReturnType<typeof useUploads>;
@@ -58,7 +57,7 @@ export function SourcesDialog({
 }: {
   open: boolean; onClose: () => void;
   uploads: Uploads;
-  onQuick: (p: { mode: Mode; text: string; docId?: string }) => void;
+  onQuick: (p: { text: string; docId?: string }) => void;
   sources: SourcesState;
   onSummarize: (fileId: string) => Promise<{ summary: string; degraded?: boolean } | null>;
 }) {
@@ -112,7 +111,7 @@ export function SourcesDialog({
     };
   }, [open, onClose]);
 
-  const quick = useCallback((p: { mode: Mode; text: string; docId?: string }) => {
+  const quick = useCallback((p: { text: string; docId?: string }) => {
     onClose();
     onQuick(p);
   }, [onClose, onQuick]);

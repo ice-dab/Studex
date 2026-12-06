@@ -72,10 +72,16 @@ class CredibilityResultV2(BaseModel):
 
 class SearchRequest(NoNulModel):
     query: str = Field(min_length=1, max_length=500)
+    # S1 B2-BE: limit hasil (default 25, maks 100) — validasi BE.
+    limit: int = Field(default=25, ge=1, le=100)
 
 
 class SearchResponse(BaseModel):
     query: str
+    # S1 B1: teks EN hasil translate (None bila tidak/fallback) + bahasa
+    # asli query — FE menampilkan chip "Dicari sebagai".
+    translated_query: str | None = None
+    detected_language: str | None = None
     results: list[Paper]
     # M8b B4: sumber gagal/terdegradasi — FE menampilkan 'sumber X tidak
     # tersedia', BUKAN fallback sampah.

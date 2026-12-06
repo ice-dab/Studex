@@ -1,8 +1,10 @@
 "use client";
 // RUN_ID=0f727129-fcb2-41b4-a869-5e01f3377585
-// M7b+d: kolom tengah. Header (breadcrumb, judul serif, menu ...), thread / empty state,
-// composer dengan dropdown mode (Chat | Literature Search | Research Assistant | Research Advisor).
-// Backend dipertahankan: askProject, searchPapers+savePaperToProject, /api/research/ask, evaluateAdvisor.
+// RUN_ID=s1-20261206-owl Wave 3: dropdown 4 mode DIHAPUS TOTAL — satu input,
+// backend router memutuskan intent (kontrak /ask Wave 2: intent, router,
+// papers, clarify_options, sources_link). FE tidak punya heuristik mode.
+// Jalur lama tetap dipakai DI BELAKANG router: askProject (chat/ingest URL),
+// relevance (M8b R3 p21). Render lit/adv/clarify via Bubble.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -10,16 +12,15 @@ import { DeleteAction } from "@/components/m8/DeleteAction";
 import { M as M8, tr as tr8 } from "@/components/m8/copy";
 import { V2Icon } from "@/components/dashboard-v2/icons";
 import { ApiError } from "@/lib/api";
-import { searchPapers } from "@/services/search";
-import type { Paper } from "@/lib/types";
+import { classifySaveError, looksLikeSearchQuery } from "@/lib/saveResult";
+import { useAutoDismiss } from "@/lib/notice";
 import {
   askProject, deleteProject, deleteSession, errorKind, evaluateAdvisor, getSessionDetail, getSessionSummaries, renameProject, savePaperToProject,
   type WsSessionSummary,
 } from "@/lib/workspace";
-import { askDocument } from "./api";
-import { Bubble, MODE_HINT, MODE_LABEL, type Msg, type SaveState } from "./Bubble";
+import { Bubble, type Msg, type SaveState } from "./Bubble";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
-import { MODES, eligibleDocs, needsDoc, needsText, type Mode } from "./logic";
+import { intentLabel, routeAskView, toRouterPapers } from "./logic";
 import { useProject } from "./ProjectShell";
 import { C, tr, type Pair } from "./copy";
 import { S } from "./sourcesCopy";
@@ -45,19 +46,25 @@ export function firstUrl(q: string): string | null {
   return m ? m[0] : null;
 }
 
+/** Pertanyaan user terakhir sebelum bubble id (untuk kirim ulang pilihan clarify). */
+export function lastUserQuestion(msgs: { id: number; kind: string; text?: string }[], beforeId: number): string {
+  const users = msgs.filter((m) => m.id < beforeId && m.kind === "user" && m.text);
+  return users[users.length - 1]?.text ?? "";
+}
+
 let seq = 0;
 const nid = () => ++seq;
 const ICON_BTN = "flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--ink)] hover:bg-[var(--hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]";
 const FOCUS_BTN = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]";
 const MENU_ROW = "flex min-h-[44px] w-full items-center rounded-[var(--radius-sm)] px-3 text-left text-[16px] hover:bg-[var(--hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]";
 
-export interface Preset { mode: Mode; text: string; n: number; docId?: string }
+export interface Preset { text: string; n: number; docId?: string }
 
-/* Contoh prompt empty-state (klik-able → isi composer). */
-const EXAMPLE_PROMPTS: { pair: Pair; mode: Mode }[] = [
-  { pair: C.chip1, mode: "chat" },
-  { pair: C.chip2, mode: "literature" },
-  { pair: C.chip3, mode: "chat" },
+/* Contoh prompt empty-state (klik-able → isi composer) — tanpa mode. */
+const EXAMPLE_PROMPTS: { pair: Pair }[] = [
+  { pair: C.chip1 },
+  { pair: C.chip2 },
+  { pair: C.chip3 },
 ];
 
 export function ChatPane({
@@ -72,11 +79,11 @@ export function ChatPane({
   const t = (p: Pair) => tr(lang, p);
   const router = useRouter();
   const [msgs, setMsgs] = useState<Msg[]>([]);
-  const [mode, setMode] = useState<Mode>("chat");
-  const [modeOpen, setModeOpen] = useState(false);
   const [text, setText] = useState("");
-  const [docId, setDocId] = useState("");
   const [busy, setBusy] = useState(false);
+  // S1 W4 FIX-1: label status saat busy diputuskan dari query terakhir —
+  // tampil SEBELUM respons router datang (buzzer gate item 1).
+  const [busyStage, setBusyStage] = useState<"stTranslatingSearch" | "stComposing">("stComposing");
   const [fieldErr, setFieldErr] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -85,27 +92,20 @@ export function ChatPane({
   const [renameVal, setRenameVal] = useState("");
   const [renameErr, setRenameErr] = useState<string | null>(null);
   const [saved, setSaved] = useState<Record<string, SaveState>>({});
+  // S1 B3-UI: banner save sukses auto-dismiss 4 dtk.
+  const saveNotice = useAutoDismiss(4000);
   const endRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const modeBtnRef = useRef<HTMLButtonElement>(null);
   const uid = useId();
-
-  const eligible = eligibleDocs(documents ?? [], mode);
-  const docMissing = needsDoc(mode) && !eligible.some((d) => d.id === docId);
 
   useEffect(() => { setMsgs([]); setSessionId(null); setText(""); setFieldErr(null); setSaved({}); }, [pid]);
   useEffect(() => {
     if (!preset) return;
-    setMode(preset.mode);
     setText(preset.text);
-    if (preset.docId) setDocId(preset.docId);
     setFieldErr(null);
     taRef.current?.focus();
   }, [preset]);
-  useEffect(() => {
-    if (needsDoc(mode) && !eligible.some((d) => d.id === docId)) setDocId(eligible[0]?.id ?? "");
-  }, [mode, documents]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     endRef.current?.scrollIntoView({ block: "end", behavior: calm ? "auto" : "smooth" });
@@ -115,32 +115,32 @@ export function ChatPane({
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
-  }, [text, mode]);
+  }, [text]);
 
   const failMsg = useCallback((e: unknown): string => {
     if (e instanceof ApiError && (e.status === 403 || e.status === 404)) return tr(lang, C.errDoc);
-    if (e instanceof ApiError && e.status === 400) return tr(lang, mode === "chat" || mode === "literature" ? C.errInput : C.errDoc);
+    if (e instanceof ApiError && e.status === 400) return tr(lang, C.errInput);
     const k = errorKind(e);
     if (k === "validation") return tr(lang, C.errInput);
     if (k === "timeout") return tr(lang, C.errTimeout);
     if (k === "offline") return tr(lang, C.errOffline);
     return tr(lang, C.errServer);
-  }, [lang, mode]);
+  }, [lang]);
 
-  const submit = async () => {
-    if (busy) return;
-    const q = text.trim();
-    if (needsText(mode) && !q) { setFieldErr(t(C.questionRequired)); taRef.current?.focus(); return; }
-    if (needsDoc(mode) && docMissing) { setFieldErr(t(C.noEligible)); return; }
-    setFieldErr(null);
+  // Router Wave 3: satu ask ke /ask; BE memutuskan intent; FE render.
+  // (pertanyaan balik clarify -> kirim ulang question asli + suffix [intent]
+  //  — BE AskScopedRequest belum punya field force_intent; suffix keyword
+  //  router BE menangkap hint. Tercatat di evidence.)
+  const ask = useCallback(async (q: string, opts?: { clarifyChoice?: string }) => {
+    setBusyStage(looksLikeSearchQuery(q) ? "stTranslatingSearch" : "stComposing");
     setBusy(true);
-    const docName = documents?.find((d) => d.id === docId)?.name ?? "";
-    setMsgs((m) => [...m, { id: nid(), kind: "user", text: needsText(mode) ? q : `${t(C.runCheck)}: ${docName}`, mode }]);
-    if (needsText(mode)) setText("");
+    let question = q;
+    if (opts?.clarifyChoice) question = `${q} [${opts.clarifyChoice}]`;
+    setMsgs((m) => [...m, { id: nid(), kind: "user", text: q }]);
     try {
       // M8b R3 poin 21: "relevan kah: <judul/link>" -> tanya relevansi (bukan askProject).
-      const relRef = mode === "chat" ? parseRelevanceQuestion(q) : null;
-      if (mode === "chat" && relRef) {
+      const relRef = parseRelevanceQuestion(q);
+      if (relRef) {
         const relTopic = [
           scope === "project" ? project?.name : workspace?.name,
           (documents ?? []).slice(0, 2).map((d) => d.name).join(", "),
@@ -154,48 +154,89 @@ export function ChatPane({
         return;
       }
       // M8b R3 B8: chat mengandung URL -> indikator "membaca halaman…".
-      const url = mode === "chat" ? firstUrl(q) : null;
+      const url = firstUrl(q);
       if (url) setMsgs((m) => [...m, { id: nid(), kind: "chatreading" }]);
-      if (mode === "chat") {
-        const r = await askProject(wid, pid, q, sessionId ?? undefined);
-        setSessionId(r.session_id);
+      const r = await askProject(wid, pid, question, sessionId ?? undefined);
+      setSessionId(r.session_id);
+      const d = routeAskView(r);
+      if (d.intent === "literature") {
+        // lit bubble Wave 1: render semua paper + save per paper.
+        const papers = toRouterPapers(d.papers);
+        // S1 F2: simpan paper ke localStorage supaya /search/[id] bisa dibuka.
+        papers.forEach((p) => window.localStorage.setItem(`studex-paper-${p.id}`, JSON.stringify(p)));
+        setMsgs((m) => [...m.filter((x) => x.kind !== "chatreading"), { id: nid(), kind: "lit", query: q, papers, sourcesLink: d.sourcesLink }]);
+      } else if (d.intent === "clarify") {
+        // bubble chat bertanya balik + tombol pilihan (kirim ulang question).
+        setMsgs((m) => [...m.filter((x) => x.kind !== "chatreading"), { id: nid(), kind: "clarify", res: r, clarifyOptions: d.clarify ?? [] }]);
+      } else if (d.intent === "advisor" && documents && documents.length > 0) {
+        // advisor: BE hanya jalankan evaluasi bila dokumen ada; FE panggil
+        // evaluateAdvisor pada dokumen eligible pertama untuk hasil lengkap.
+        const doc = documents.find((d2) => ["pdf", "docx", "txt", "md", "pptx"].includes(d2.kind));
+        if (doc) {
+          try {
+            const res = await evaluateAdvisor(doc.id);
+            setMsgs((m) => [...m.filter((x) => x.kind !== "chatreading"), { id: nid(), kind: "adv", res, doc: doc.name }]);
+          } catch (e) {
+            if (!onAuthError(e)) setMsgs((m) => [...m.filter((x) => x.kind !== "chatreading"), { id: nid(), kind: "chat", res: r, ingest: undefined }]);
+          }
+        } else {
+          setMsgs((m) => [...m.filter((x) => x.kind !== "chatreading"), { id: nid(), kind: "chat", res: r, ingest: undefined }]);
+        }
+      } else {
+        // assistant / chat / respons lama: render jawaban ask (bubble chat biasa).
         const ingest = r.web_ingest ? { url: r.web_ingest.url, title: r.web_ingest.title, quote: r.web_ingest.quote } : undefined;
         setMsgs((m) => [...m.filter((x) => x.kind !== "chatreading"), { id: nid(), kind: "chat", res: r, ingest }]);
-      } else if (mode === "literature") {
-        const r = await searchPapers(q);
-        setMsgs((m) => [...m, { id: nid(), kind: "lit", query: q, papers: r.results, source_errors: r.source_errors }]);
-      } else if (mode === "assistant") {
-        const r = await askDocument(docId, q);
-        setMsgs((m) => [...m, { id: nid(), kind: "assist", res: r, doc: docName }]);
-      } else {
-        const r = await evaluateAdvisor(docId);
-        setMsgs((m) => [...m, { id: nid(), kind: "adv", res: r, doc: docName }]);
       }
     } catch (e) {
       if (!onAuthError(e)) setMsgs((m) => [...m, { id: nid(), kind: "error", text: failMsg(e) }]);
     } finally {
       setBusy(false);
     }
+  }, [wid, pid, sessionId, scope, project, workspace, documents, onAuthError, failMsg]);
+
+  const submit = async () => {
+    if (busy) return;
+    const q = text.trim();
+    if (!q) { setFieldErr(t(C.questionRequired)); taRef.current?.focus(); return; }
+    setFieldErr(null);
+    setText("");
+    await ask(q);
   };
 
-  const savePaper = async (p: Paper) => {
+  // Tombol pilihan clarify: kirim ulang question asli + suffix [pilihan].
+  const pickClarify = (lastQuestion: string, choice: string) => {
+    if (busy) return;
+    void ask(lastQuestion, { clarifyChoice: choice });
+  };
+
+  const savePaper = async (p: { id: string; title: string; authors: string[]; year: number; doi: string | null; source_url: string | null }) => {
     setSaved((s) => ({ ...s, [p.id]: "saving" }));
+    const lines = [
+      `Title: ${p.title}`,
+      p.authors.length ? `Authors: ${p.authors.join(", ")}` : null,
+      p.year ? `Year: ${p.year}` : null,
+      p.doi ? `DOI: ${p.doi}` : null,
+      p.source_url ? `URL: ${p.source_url}` : null,
+    ].filter(Boolean);
     try {
-      const lines = [
-        `Title: ${p.title}`,
-        p.authors.length ? `Authors: ${p.authors.join(", ")}` : null,
-        p.year ? `Year: ${p.year}` : null,
-        p.doi ? `DOI: ${p.doi}` : null,
-        p.source_url ? `URL: ${p.source_url}` : null,
-      ].filter(Boolean);
       await savePaperToProject(pid, {
-        title: p.title, text: lines.join("\n"), authors: p.authors, year: p.year ?? undefined,
+        title: p.title, text: lines.join("\n"), authors: p.authors, year: p.year || undefined,
         url: p.source_url ?? (p.doi ? `https://doi.org/${p.doi}` : undefined),
       });
       setSaved((s) => ({ ...s, [p.id]: "saved" }));
       void reload();
+      saveNotice.show(`${t(C.saved)}: ${p.title}`);
     } catch (e) {
-      if (!onAuthError(e)) setSaved((s) => ({ ...s, [p.id]: "error" }));
+      // S1 B3-UI: 409 = sudah tersimpan → jalur sukses (reload + badge saved), BUKAN error.
+      const out = e instanceof ApiError ? classifySaveError(e.status) : "error";
+      if (out === "saved") {
+        setSaved((s) => ({ ...s, [p.id]: "saved" }));
+        void reload();
+        saveNotice.show(`${t(C.saved)}: ${p.title}`);
+        return;
+      }
+      if (out === "auth") { onAuthError(e); return; }
+      setSaved((s) => ({ ...s, [p.id]: "error" }));
     }
   };
 
@@ -233,7 +274,7 @@ export function ChatPane({
   };
 
   const title = project?.name ?? "";
-  const placeholder = mode === "literature" ? t(C.phLit) : mode === "assistant" ? t(C.phAsst) : t(C.ph);
+  const placeholder = t(C.ph);
 
   return (
     <section aria-label={title || t(C.loading)} className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -350,22 +391,32 @@ export function ChatPane({
               <p className="max-w-[460px] text-[16px] text-[var(--ink-2)]">{t(C.welcomeSubGeneral)}</p>
               <p className="mt-2 text-[14px] text-[var(--muted)]">{t(C.tryAsking)}</p>
               <ul className="flex w-full max-w-[520px] flex-col gap-2">
-                {EXAMPLE_PROMPTS.map(({ pair, mode: m }) => (
+                {EXAMPLE_PROMPTS.map(({ pair }) => (
                   <li key={pair[0]}>
-                    <button type="button" onClick={() => { setMode(m); setText(t(pair)); setFieldErr(null); taRef.current?.focus(); }} className="flex min-h-[44px] w-full items-center rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface)] px-4 py-2 text-left text-[16px] text-[var(--ink)] transition-colors hover:border-[var(--ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">{t(pair)}</button>
+                    <button type="button" onClick={() => { setText(t(pair)); setFieldErr(null); taRef.current?.focus(); }} className="flex min-h-[44px] w-full items-center rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface)] px-4 py-2 text-left text-[16px] text-[var(--ink)] transition-colors hover:border-[var(--ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">{t(pair)}</button>
                   </li>
                 ))}
               </ul>
             </div>
           )}
-          {msgs.map((m) => <Bubble key={m.id} m={m} lang={lang} saved={saved} onSave={savePaper} onOpenSources={openSources} />)}
-          {/* M8b-4: skeleton -> ThinkingIndicator (label bertahap, a11y). */}
-          {busy && (
-            <ThinkingIndicator
-              lang={lang}
-              stage={mode === "literature" ? "stSearchSources" : mode === "assistant" ? "stSearching" : undefined}
-              dotsLabel={t(C.sending)}
+          {msgs.map((m) => (
+            <Bubble
+              key={m.id} m={m} lang={lang} saved={saved} onSave={savePaper} onOpenSources={openSources}
+              onClarify={m.kind === "clarify" ? (choice: string) => pickClarify(lastUserQuestion(msgs, m.id), choice) : undefined}
             />
+          ))}
+          {/* S1 B3-UI: banner save auto-dismiss 4 dtk. */}
+          {saveNotice.notice && (
+            <p role="status" data-testid="save-notice" className="v2-ok px-4 py-3 text-[16px]">
+              {saveNotice.notice}
+            </p>
+          )}
+          {/* M8b-4: skeleton -> ThinkingIndicator (label bertahap, a11y).
+              S1 W4 FIX-1: heuristik query terakhir memilih stage — pola
+              pencarian/non-EN -> "Menerjemahkan & mencari…" saat busy,
+              sebelum respons router datang; selain itu "Menyusun jawaban…". */}
+          {busy && (
+            <ThinkingIndicator lang={lang} stage={busyStage} dotsLabel={t(C.sending)} />
           )}
           <div ref={endRef} />
         </div>
@@ -373,67 +424,21 @@ export function ChatPane({
 
       <div className="border-t border-[var(--line)] bg-[var(--bg)] px-4 pb-4 pt-3 sm:px-6">
         <div className="mx-auto w-full max-w-[760px]">
-          {needsDoc(mode) && (
-            <div className="mb-2 flex flex-col gap-1">
-              <label htmlFor={`${uid}-doc`} className="text-[14px] text-[var(--muted)]">{t(C.docLabel)}</label>
-              {eligible.length === 0 ? (
-                <p className="v2-empty px-3 py-2 text-[16px] text-[var(--ink-2)]">{t(C.noEligible)}</p>
-              ) : (
-                <select id={`${uid}-doc`} value={docId} onChange={(e) => setDocId(e.target.value)} className="min-h-[44px] w-full rounded-[var(--radius-sm)] border border-[var(--field-line)] bg-[var(--surface)] px-3 text-[16px] text-[var(--ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
-                  {eligible.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                </select>
-              )}
-            </div>
-          )}
-          {mode === "advisor" && <p className="mb-2 text-[14px] text-[var(--muted)]">{t(C.advNote)}</p>}
+          {/* Wave 3: composer tunggal — tanpa dropdown mode, tanpa pemilih dokumen. */}
           <div className="flex items-end gap-2 rounded-[var(--radius-md)] border border-[var(--field-line)] bg-[var(--surface)] p-2 focus-within:border-[var(--accent)]">
-            <div className="relative shrink-0">
-              <button
-                ref={modeBtnRef} type="button" aria-haspopup="listbox" aria-expanded={modeOpen}
-                aria-label={`${t(C.mode)}: ${t(MODE_LABEL[mode])}`} onClick={() => setModeOpen((o) => !o)}
-                onKeyDown={(e) => { if (e.key === "Escape") setModeOpen(false); }}
-                className="flex min-h-[44px] items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--bg)] px-3 text-[16px] text-[var(--ink)] hover:border-[var(--ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
-              >
-                <span className="max-w-[8rem] truncate">{t(MODE_LABEL[mode])}</span>
-                <V2Icon name="chevron" size={14} />
-              </button>
-              {modeOpen && (
-                <ul role="listbox" aria-label={t(C.mode)} className="absolute bottom-[52px] left-0 z-30 w-[290px] max-w-[80vw] rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] p-1.5">
-                  {MODES.map((k) => (
-                    <li key={k} role="option" aria-selected={k === mode}>
-                      <button
-                        type="button" autoFocus={k === mode}
-                        onClick={() => { setMode(k); setModeOpen(false); setFieldErr(null); modeBtnRef.current?.focus(); }}
-                        onKeyDown={(e) => { if (e.key === "Escape") { setModeOpen(false); modeBtnRef.current?.focus(); } }}
-                        className={`flex min-h-[44px] w-full flex-col items-start justify-center rounded-[var(--radius-sm)] px-3 py-1.5 text-left hover:bg-[var(--hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)] ${k === mode ? "bg-[var(--ok-bg)]" : ""}`}
-                      >
-                        <span className="text-[16px] font-medium text-[var(--ink)]">{t(MODE_LABEL[k])}</span>
-                        <span className="text-[14px] text-[var(--muted)]">{t(MODE_HINT[k])}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            {needsText(mode) ? (
-              <>
-                <label htmlFor={`${uid}-q`} className="sr-only">{placeholder}</label>
-                <textarea
-                  ref={taRef} id={`${uid}-q`} rows={1} value={text} maxLength={500} disabled={busy} placeholder={placeholder}
-                  aria-invalid={fieldErr ? true : undefined} aria-describedby={fieldErr ? `${uid}-fe` : undefined}
-                  onChange={(e) => setText(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void submit(); } }}
-                  className="min-h-[44px] min-w-0 flex-1 resize-none bg-transparent px-2 py-[10px] text-[16px] leading-snug text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none disabled:opacity-60"
-                />
-              </>
-            ) : (
-              <p className="min-h-[44px] min-w-0 flex-1 px-2 py-[10px] text-[16px] text-[var(--ink-2)]">{t(MODE_HINT.advisor)}</p>
-            )}
+            <label htmlFor={`${uid}-q`} className="sr-only">{placeholder}</label>
+            <textarea
+              ref={taRef} id={`${uid}-q`} rows={1} value={text} maxLength={2000} disabled={busy} placeholder={placeholder}
+              aria-invalid={fieldErr ? true : undefined} aria-describedby={fieldErr ? `${uid}-fe` : undefined}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void submit(); } }}
+              className="min-h-[44px] min-w-0 flex-1 resize-none bg-transparent px-2 py-[10px] text-[16px] leading-snug text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none disabled:opacity-60"
+            />
             <input ref={fileRef} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { onAttach(e.target.files); e.target.value = ""; }} />
             <button type="button" onClick={() => fileRef.current?.click()} disabled={attachBusy} aria-label={t(C.attach)} className={`${ICON_BTN} text-[var(--ink-2)] disabled:opacity-50`}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5" /></svg>
             </button>
-            <button type="button" onClick={() => void submit()} disabled={busy || (needsDoc(mode) && docMissing)} aria-label={mode === "advisor" ? t(C.runCheck) : t(C.send)} className="v2-btn shrink-0 !min-w-[44px] !px-3">
+            <button type="button" onClick={() => void submit()} disabled={busy} aria-label={t(C.send)} className="v2-btn shrink-0 !min-w-[44px] !px-3">
               {busy ? <span className="text-[16px]">{t(C.sending)}</span> : <V2Icon name="arrowUpRight" size={18} strokeWidth={2} />}
             </button>
           </div>

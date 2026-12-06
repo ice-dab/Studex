@@ -26,6 +26,9 @@ export const S = {
   sourcesLoading: ["Loading sources", "Memuatkan sumber"],
   sourcesErr: ["Could not load sources.", "Sumber tidak dapat dimuatkan."],
   sourceUnavailable: ["is not available right now.", "tidak tersedia sekarang."],
+  // S1 UX-copy: jangan tampilkan reason mentah (429/rate limited) — pesan ramah.
+  sourceFallback: ["Source unavailable — showing results from other sources.", "Sumber tidak tersedia — menampilkan hasil dari sumber lain."],
+  searchedAs: ["Searched as", "Dicari sebagai"],
   degraded: ["Shown without relevance ranking.", "Ditampilkan tanpa pemeringkatan relevansi."],
   openInSources: ["Open in Sources", "Buka di Sources"],
   litFound: ["papers found", "kertas ditemui"],

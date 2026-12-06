@@ -5,7 +5,7 @@
 import { useRef, useState } from "react";
 import { V2Icon } from "@/components/dashboard-v2/icons";
 import { useProject } from "./ProjectShell";
-import { ASK_KINDS, formatSize, isInstructionDoc, lastUpdated, typesLabel, type Mode } from "./logic";
+import { ASK_KINDS, formatSize, isInstructionDoc, lastUpdated, typesLabel } from "./logic";
 import type { useUploads } from "./useUploads";
 import { C, tr, type Pair } from "./copy";
 
@@ -15,7 +15,7 @@ const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outli
 export function ResourcesPanel({
   uploads, onClose, onQuick, inDialog,
 }: {
-  uploads: Uploads; onClose: () => void; onQuick: (p: { mode: Mode; text: string; docId?: string }) => void; inDialog?: boolean;
+  uploads: Uploads; onClose: () => void; onQuick: (p: { text: string; docId?: string }) => void; inDialog?: boolean;
 }) {
   const { lang, workspace, project, documents, error, reload } = useProject();
   const t = (p: Pair) => tr(lang, p);
@@ -27,10 +27,11 @@ export function ResourcesPanel({
   const when = updated ? new Date(updated).toLocaleDateString(lang === "en" ? "en-GB" : "ms-MY", { day: "numeric", month: "short", year: "numeric" }) : "-";
 
   const instr = (documents ?? []).filter(isInstructionDoc);
+  // Wave 3: quick actions tanpa mode — teks diisi, router BE memutuskan intent.
   const quick: { title: Pair; desc: Pair; run: () => void }[] = [
-    { title: C.qRubric, desc: C.qRubricD, run: () => onQuick({ mode: "advisor", text: "" }) },
-    { title: C.qGuide, desc: C.qGuideD, run: () => onQuick({ mode: "chat", text: t(C.qGuideQ) }) },
-    { title: C.qOutline, desc: C.qOutlineD, run: () => onQuick({ mode: "chat", text: t(C.qOutlineQ) }) },
+    { title: C.qRubric, desc: C.qRubricD, run: () => onQuick({ text: t(C.qOutlineQ) }) },
+    { title: C.qGuide, desc: C.qGuideD, run: () => onQuick({ text: t(C.qGuideQ) }) },
+    { title: C.qOutline, desc: C.qOutlineD, run: () => onQuick({ text: t(C.qOutlineQ) }) },
   ];
 
   return (
@@ -92,8 +93,8 @@ export function ResourcesPanel({
                       <button
                         type="button"
                         onClick={() => onQuick(ASK_KINDS.some((k) => k === d.kind)
-                          ? { mode: "assistant", text: t(C.qInstrQ), docId: d.id }
-                          : { mode: "chat", text: t(C.qInstrQ) })}
+                          ? { text: t(C.qInstrQ), docId: d.id }
+                          : { text: t(C.qInstrQ) })}
                         className={`flex min-h-[56px] w-full items-center gap-3 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-left transition-colors hover:border-[var(--ink)] ${FOCUS}`}
                       >
                         <V2Icon name="book" size={18} strokeWidth={1.6} className="shrink-0 text-[var(--accent)]" />

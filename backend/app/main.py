@@ -395,16 +395,54 @@ def _concepts_of(query: str) -> list[str]:
 def search(req: SearchRequest, user: User = Depends(current_user)) -> SearchResponse:
     import asyncio
 
-    profile = _profile_of(SessionLocal(), user)
-    fetched = asyncio.run(guided_fetch(
-        {"research_topic": req.query, "field": "", "level": ""}, limit=20))
+    profile_row = _profile_of(SessionLocal(), user)
+    # S1 B1: query non-EN diterjemahkan ke EN sebelum guided_fetch (bug
+    # recall query ID/BM); fallback jujur (mode != llm atau error) = query
+    # asli (perilaku lama). research_topic = teks EN; original_query dipegang
+    # supaya respons query tetap query ASLI.
+    translated_query: str | None = None
+    detected_lang: str | None = None
+    topic = req.query
+    try:
+        detected_lang = detect_language(req.query)
+        if detected_lang != "en":
+            t = translate_text(req.query, "en")
+            if t.get("mode") == "llm" and (t.get("text") or "").strip():
+                topic = t["text"].strip()
+                translated_query = topic
+    except Exception:  # noqa: BLE001 — fallback query asli, jangan gagalkan search
+        translated_query = None
+    # S1 B1: preferred_language TIDAK diteruskan — default-nya "en" sehingga
+    # akan mengembalikan filter language:en yang baru dihapus. field/level
+    # tetap "" (perilaku lama endpoint ini).
+    profile = {"research_topic": topic, "field": "", "level": "",
+               "original_query": req.query}
+    fetched = asyncio.run(guided_fetch(profile, limit=req.limit))
     results = [
         p.model_copy(update={"credibility": score_paper(p)})
         for p in fetched["papers"]
     ]
+    # UX-BE S1: reason mentah (429/rate limited/HTTP xxx) tidak dikirim ke FE;
+    # dipetakan ke pesan ramah di respons saja (log internal tetap jujur).
     return SearchResponse(query=req.query, results=results,
-                          source_errors=fetched.get("source_errors", []),
+                          translated_query=translated_query,
+                          detected_language=detected_lang,
+                          source_errors=[{"source": e.get("source", ""),
+                                          "reason": _friendly_source_reason(e.get("reason", ""))}
+                                         for e in fetched.get("source_errors", [])],
                           queries=fetched.get("queries", []))
+
+
+def _friendly_source_reason(reason: str) -> str:
+    """UX-BE S1: pesan ramah untuk source_errors (teknis mentah ke log saja)."""
+    low = (reason or "").lower()
+    if "429" in low or "rate limit" in low:
+        return "temporarily unavailable, showing results from other sources"
+    if low.startswith("http"):
+        return "temporarily unavailable, showing results from other sources"
+    if "timeout" in low:
+        return "temporarily unavailable, showing results from other sources"
+    return reason or "temporarily unavailable, showing results from other sources"
 
 
 @app.post("/api/credibility")
@@ -423,11 +461,32 @@ def credibility(paper: CredibilityRequest, user: User = Depends(current_user)) -
 
 
 @app.get("/api/export")
-def export(format: str = "md", user: User = Depends(current_user)) -> ExportResponse:
+def export(format: str = "md", user: User = Depends(current_user),
+           paper_id: str | None = None, title: str | None = None,
+           authors: str | None = None, year: int | None = None,
+           doi: str | None = None, url: str | None = None) -> ExportResponse:
+    # S1W4 FIX4: pdf tetap 501 jujur — requirements hanya punya PyMuPDF
+    # (bukan generator teks fpdf/reportlab); jangan tambah dependency.
     if format == "pdf":
         raise HTTPException(status_code=501, detail="PDF export not implemented yet")
     if format != "md":
         raise HTTPException(status_code=400, detail="format must be 'md' or 'pdf'")
+    # Per-paper (detail F2): title diset -> export SATU paper itu, bukan
+    # ResearchTopic terbaru. Kontrak FE mengikuti param ini.
+    if title:
+        lines = [f"# {title}", ""]
+        if authors:
+            lines.append(f"- Authors: {authors}")
+        if year is not None:
+            lines.append(f"- Year: {year}")
+        if doi:
+            lines.append(f"- DOI: {doi}")
+        if url:
+            lines.append(f"- URL: {url}")
+        if paper_id:
+            lines.append(f"- Paper ID: {paper_id}")
+        lines.append("")
+        return ExportResponse(filename="paper.md", content="\n".join(lines))
     db = SessionLocal()
     try:
         topics = db.scalars(

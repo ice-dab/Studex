@@ -63,10 +63,11 @@ export function getHealth(): Promise<HealthResponse> {
   return request<HealthResponse>("/api/health");
 }
 
-export function postSearch(query: string): Promise<SearchResponse> {
+/** S1: body {query, limit} — kontrak terkunci (BE gelombang paralel mengikuti). */
+export function postSearch(query: string, limit = 25): Promise<SearchResponse> {
   return request<SearchResponse>("/api/search", {
     method: "POST",
-    body: JSON.stringify({ query }),
+    body: JSON.stringify({ query, limit }),
   });
 }
 
@@ -79,6 +80,27 @@ export function postCredibility(paper: Omit<Paper, "credibility">): Promise<Cred
 
 export function getExport(format: "md" | "pdf"): Promise<ExportResponse> {
   return request<ExportResponse>(`/api/export?format=${format}`);
+}
+
+/** S1 W4 FIX-3: params paper-spesifik untuk /api/export (kontrak BE wave ini:
+ *  title/authors/year/doi/url). BE lama mengabaikan query tak dikenal —
+ *  fallback ke laporan topik tetap bekerja sampai BE beralih. */
+export interface ExportPaperParams {
+  title?: string;
+  authors?: string[];
+  year?: number;
+  doi?: string | null;
+  url?: string | null;
+}
+
+export function getExportPaper(format: "md" | "pdf", paper: ExportPaperParams): Promise<ExportResponse> {
+  const q = new URLSearchParams({ format });
+  if (paper.title) q.set("title", paper.title);
+  if (paper.authors?.length) q.set("authors", paper.authors.join(", "));
+  if (paper.year) q.set("year", String(paper.year));
+  if (paper.doi) q.set("doi", paper.doi);
+  if (paper.url) q.set("url", paper.url);
+  return request<ExportResponse>(`/api/export?${q.toString()}`);
 }
 
 // Auth

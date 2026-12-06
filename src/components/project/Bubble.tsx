@@ -1,13 +1,14 @@
 "use client";
 // RUN_ID=0f727129-fcb2-41b4-a869-5e01f3377585
-// M7b: gelembung pesan di thread chat proyek, satu varian per mode.
+// RUN_ID=s1-20261206-owl Wave 3: tanpa Mode dropdown — Bubble render per
+// intent router (lit / clarify / chat / adv) + kind lama (assist/history/
+// relevance/error). Tombol clarify mengirim ulang question (parent ChatPane).
 import { useState } from "react";
 import { AdvisorResult } from "@/components/AdvisorPanel";
 import { CredibilityBadge } from "@/components/CredibilityBadge";
 import type { Paper } from "@/lib/types";
 import type { AdvisorResponse, WsAskResponse } from "@/lib/workspace";
 import type { AssistAnswer } from "./api";
-import type { Mode } from "./logic";
 import { V2Icon } from "@/components/dashboard-v2/icons";
 import { C, tr, type L, type Pair } from "./copy";
 import { S } from "./sourcesCopy";
@@ -15,6 +16,9 @@ import { RelevanceResult } from "./RelevanceResult";
 import type { AskRelevanceResponse } from "@/lib/relevanceAdapter";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 import { splitAnswer, type ParsedCitation } from "@/lib/citationParse";
+import type { PaperLite, RouterPaper } from "./logic";
+import { qFromLitEmpty } from "./logic";
+import { MODE_LABEL } from "./modeLabelShim";
 
 /** M8b R3 B8: kutipan halaman URL ter-ingest (kontrak R3 web_ingest). */
 export interface IngestQuote {
@@ -24,22 +28,21 @@ export interface IngestQuote {
 }
 
 export type Msg =
-  | { id: number; kind: "user"; text: string; mode: Mode }
+  | { id: number; kind: "user"; text: string }
   | { id: number; kind: "chat"; res: WsAskResponse; ingest?: IngestQuote }
   | { id: number; kind: "chatreading" }
   | { id: number; kind: "relevance"; res: AskRelevanceResponse; reference: string }
   | { id: number; kind: "assist"; res: AssistAnswer; doc: string }
-  | { id: number; kind: "lit"; query: string; papers: Paper[]; source_errors?: { source: string; reason: string }[] }
+  | { id: number; kind: "lit"; query: string; papers: PaperLite[]; source_errors?: { source: string; reason: string }[]; sourcesLink?: { href: string; label: string } | null }
+  | { id: number; kind: "clarify"; res: WsAskResponse; clarifyOptions: string[] }
   | { id: number; kind: "adv"; res: AdvisorResponse; doc: string }
   | { id: number; kind: "history"; q: string; a: string }
   | { id: number; kind: "error"; text: string };
 
-export const MODE_LABEL: Record<Mode, Pair> = { chat: C.modeChat, literature: C.modeLit, assistant: C.modeAsst, advisor: C.modeAdv };
-export const MODE_HINT: Record<Mode, Pair> = { chat: C.modeChatHint, literature: C.modeLitHint, assistant: C.modeAsstHint, advisor: C.modeAdvHint };
-
 const CARD = "flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] p-4";
 const CITE = "flex min-h-[44px] w-full flex-col items-start rounded-[var(--radius-sm)] border border-[var(--line)] px-3 py-2 text-left hover:border-[var(--ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]";
 const USER = "max-w-[85%] whitespace-pre-line rounded-[var(--radius-md)] bg-[var(--accent)] px-4 py-3 text-[16px] text-white [overflow-wrap:anywhere]";
+const CHOOSE = "v2-btn-secondary";
 
 export type SaveState = "saving" | "saved" | "error";
 
@@ -70,14 +73,18 @@ export function ParsedCitations({ cites, lang, t }: { cites: ParsedCitation[]; l
   );
 }
 
-export function Bubble({ m, lang, saved, onSave, onOpenSources }: { m: Msg; lang: L; saved: Record<string, SaveState>; onSave: (p: Paper) => void; onOpenSources?: () => void }) {
+export function Bubble({
+  m, lang, saved, onSave, onOpenSources, onClarify,
+}: {
+  m: Msg; lang: L; saved: Record<string, SaveState>; onSave: (p: PaperLite) => void; onOpenSources?: () => void;
+  onClarify?: (choice: string) => void;
+}) {
   const t = (p: Pair) => tr(lang, p);
   const [openCite, setOpenCite] = useState<number | null>(null);
 
   if (m.kind === "user") {
     return (
       <div className="flex flex-col items-end gap-1">
-        <span className="text-[14px] text-[var(--muted)]">{t(C.you)} · {t(MODE_LABEL[m.mode])}</span>
         <p className={USER}>{m.text}</p>
       </div>
     );
@@ -118,6 +125,29 @@ export function Bubble({ m, lang, saved, onSave, onOpenSources }: { m: Msg; lang
     );
   }
 
+  // Wave 3 S1: clarify -> bubble chat bertanya balik + tombol pilihan.
+  if (m.kind === "clarify") {
+    const parsed = splitAnswer(m.res.answer);
+    return (
+      <div className={CARD} data-testid="clarify-bubble">
+        <span className="text-[14px] text-[var(--muted)]">{t(C.situdex)}</span>
+        <p className="whitespace-pre-line text-[16px] leading-relaxed text-[var(--ink)]">{parsed.text}</p>
+        {m.clarifyOptions.length > 0 && onClarify && (
+          <div role="group" aria-label={t(C.mode)} className="flex flex-wrap gap-2">
+            {m.clarifyOptions.map((o) => (
+              <button
+                key={o} type="button" data-testid={`clarify-choice-${o}`} onClick={() => onClarify(o)}
+                className={`${CHOOSE} !min-h-[44px]`}
+              >
+                {t(MODE_LABEL[intentLabelSafe(o)])}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   if (m.kind === "chat") {
     const r = m.res;
     // M8b-4: buang fence json/Note bocor dari jawaban -> panel citation.
@@ -140,7 +170,7 @@ export function Bubble({ m, lang, saved, onSave, onOpenSources }: { m: Msg; lang
         {r.mode === "general" && r.degraded_reason === "llm_unavailable" && <p role="status" className="v2-error px-3 py-2 text-[16px]">{t(C.llmDown)}</p>}
         {r.mode === "general" && r.degraded_reason === "llm_timeout" && <p role="status" className="v2-error px-3 py-2 text-[16px]">{t(C.llmSlow)}</p>}
         {/* M8-B2: search_results SENGAJA tidak dirender di mode Chat. Paper acak hasil pencarian
-            literatur milik mode Literature Search, bukan jawaban atas konteks proyek. */}
+            literatur milik intent literature (router BE), bukan jawaban atas konteks proyek. */}
         {r.citations.length > 0 && (
           <div className="border-t border-[var(--line-soft)] pt-3">
             <p className="text-[14px] font-medium text-[var(--muted)]">{t(C.citations)}</p>
@@ -185,37 +215,62 @@ export function Bubble({ m, lang, saved, onSave, onOpenSources }: { m: Msg; lang
   }
 
   if (m.kind === "lit") {
-    // M8b poin 13: chat menampilkan ringkasan + tombol "Buka di Sources", bukan daftar panjang.
+    // S1 B2/Wave 3: bubble lit dari router — semua paper + save per paper +
+    // deep-link Sources (sources_link respons bila ada).
     return (
       <div className={CARD}>
         <span className="text-[14px] text-[var(--muted)]">{t(C.modeLit)} · {m.query}</span>
         {m.source_errors && m.source_errors.length > 0 && (
-          <div role="status" className="v2-empty px-3 py-2 text-[14px]">
-            {m.source_errors.map((e) => (
-              <p key={e.source}>{e.source} {t(S.sourceUnavailable)}</p>
-            ))}
+          <div role="status" data-testid="source-errors" className="v2-empty px-3 py-2 text-[14px]">
+            {/* S1 UX-copy: pesan ramah — reason mentah (429/rate limited) TIDAK dirender. */}
+            <p>{t(S.sourceFallback)}</p>
           </div>
         )}
         {m.papers.length === 0 ? (
-          <p className="v2-empty px-3 py-3 text-[16px] text-[var(--ink-2)]">{t(C.litEmpty)}</p>
+          <div className="flex flex-col gap-3">
+            <p className="v2-empty px-3 py-3 text-[16px] text-[var(--ink-2)]">{t(C.litEmpty)}</p>
+            {/* S1 W3 R3: papers=[] + intent=literature → jalan keluar ke halaman
+                Search (jalur /api/search) dengan query sama; teks kosong tetap jujur. */}
+            <a
+              href={qFromLitEmpty(m.query)}
+              data-testid="lit-try-search"
+              className="v2-btn-secondary w-fit"
+            >
+              {t(C.litTrySearch)}
+            </a>
+          </div>
         ) : (
           <div className="flex flex-col gap-2">
             <p className="text-[16px] text-[var(--ink)]">
-              {m.papers.length} {t(S.litFound)}: {m.papers.slice(0, 3).map((p) => p.title).join("; ")}{m.papers.length > 3 ? "…" : ""}
+              {m.papers.length} {t(S.litFound)}
             </p>
-            <div className="flex flex-wrap items-center gap-2">
-              {onOpenSources && (
-                <button
-                  type="button" onClick={onOpenSources} data-testid="lit-open-sources"
-                  className="v2-btn-secondary w-fit"
-                >{t(S.openInSources)}</button>
-              )}
-              {m.papers.slice(0, 1).map((p) => (
-                <button key={p.id} type="button" className="v2-btn-secondary w-fit" disabled={saved[p.id] === "saving" || saved[p.id] === "saved"} onClick={() => onSave(p)}>
-                  {saved[p.id] === "saving" ? t(C.saving) : saved[p.id] === "saved" ? t(C.saved) : t(C.savePaper)}
-                </button>
+            {/* S1 B2: render SEMUA paper (tanpa slice) sebagai kartu ringkas dalam
+                scroll-area vertikal — max-height + overflow-y-auto, tanpa horizontal scroll. */}
+            <ul data-testid="lit-papers" className="flex max-h-[420px] flex-col gap-2 overflow-y-auto pr-1">
+              {m.papers.map((p) => (
+                <li key={p.id} data-testid={`lit-paper-${p.id}`} className="flex flex-col gap-2 rounded-[var(--radius-sm)] border border-[var(--line-soft)] bg-[var(--bg)] p-3">
+                  {/* S1 F2: judul → /search/[id] (paper sudah di localStorage). */}
+                  <a href={`/search/${encodeURIComponent(p.id)}`} className="font-[family-name:var(--font-serif-v2)] text-[17px] font-normal leading-snug text-[var(--ink)] hover:underline [overflow-wrap:anywhere]">{p.title}</a>
+                  <p className="text-[14px] text-[var(--muted)]">
+                    {p.authors.length > 0 ? `${p.authors.slice(0, 4).join(", ")}${p.authors.length > 4 ? " et al." : ""} · ` : ""}
+                    {p.year || "—"} · {p.citation_count} {t(C.citations)}
+                  </p>
+                  {p.doi && (
+                    <a href={`https://doi.org/${p.doi}`} target="_blank" rel="noreferrer" className="v2-link w-fit text-[14px] [overflow-wrap:anywhere]">{p.doi}</a>
+                  )}
+                  {/* S1 B2: tombol Simpan per paper (bukan cuma paper pertama). */}
+                  <button type="button" className="v2-btn-secondary w-fit" disabled={saved[p.id] === "saving" || saved[p.id] === "saved"} onClick={() => onSave(p)}>
+                    {saved[p.id] === "saving" ? t(C.saving) : saved[p.id] === "saved" ? t(C.saved) : t(C.savePaper)}
+                  </button>
+                </li>
               ))}
-            </div>
+            </ul>
+            {(onOpenSources || m.sourcesLink) && (
+              <button
+                type="button" onClick={onOpenSources} data-testid="lit-open-sources"
+                className="v2-btn-secondary w-fit"
+              >{t(S.openInSources)}</button>
+            )}
           </div>
         )}
       </div>
@@ -229,4 +284,13 @@ export function Bubble({ m, lang, saved, onSave, onOpenSources }: { m: Msg; lang
       <AdvisorResult result={m.res} />
     </div>
   );
+}
+
+function intentLabelSafe(o: string): keyof typeof MODE_LABEL {
+  switch (o) {
+    case "literature": return "literature";
+    case "assistant": return "assistant";
+    case "advisor": return "advisor";
+    default: return "chat";
+  }
 }

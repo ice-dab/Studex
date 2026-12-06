@@ -81,6 +81,8 @@ export const C = {
   citations: ["Citations", "Sitasi"],
   page: ["page", "halaman"],
   litEmpty: ["No papers found. Try different keywords.", "Tiada kertas ditemui. Cuba kata kunci lain."],
+  // S1 W3 R3: jalan keluar saat bubble lit kosong → halaman Search (deep-link ?q=).
+  litTrySearch: ["Try the Search page", "Cuba halaman Carian"],
   savePaper: ["Save to project", "Simpan ke projek"],
   saving: ["Saving…", "Menyimpan…"],
   saved: ["Saved", "Disimpan"],
