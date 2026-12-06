@@ -78,6 +78,20 @@ export interface WsAskResponse {
   search_results?: WsSearchResultItem[];
   /** M8b R3 B8: kutipan halaman URL ter-ingest server-side (opsional; BE lama tanpa ini). */
   web_ingest?: { url: string; title: string | null; quote: string } | null;
+  // ---- Wave 3 S1 (router intent BE, opsional — FE lama tidak boleh rusak) ----
+  /** Intent router BE: "chat"|"literature"|"assistant"|"advisor"|"clarify". */
+  intent?: string;
+  /** Metadata router: metode keputusan + confidence. */
+  router?: { method: string; confidence: number };
+  /** Alias search_results bila intent=literature (papers dari _search_paper_out). */
+  papers?: WsSearchResultItem[];
+  /** Pilihan intent bila intent=clarify (tombol pilihan FE). */
+  clarify_options?: string[];
+  /** Deep-link Sources (M8b poin 13, semua intent). */
+  sources_link?: { href: string; label: string } | null;
+  /** Skor advisor bila router memilih advisor + dokumen ada. */
+  advisor_score?: number;
+  advisor_total?: number;
 }
 
 export interface WsSessionSummary {
