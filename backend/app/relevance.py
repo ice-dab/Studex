@@ -20,7 +20,14 @@ MIN_CONCEPTS_FOR_STRICT = 2  # query >=2 konsep: wajib tercakup (lihat _required
 
 STOP = {"in", "of", "the", "and", "for", "a", "an", "on", "with", "to", "using",
         "use", "at", "by", "from", "is", "are", "dan", "di", "ke", "dari",
-        "untuk", "yang", "dalam", "how", "what", "does", "do"}
+        "untuk", "yang", "dalam", "how", "what", "does", "do",
+        # RUN_ID=relstop-20261206-owl: kata bantu/modal bukan konsep wajib;
+        # sebelumnya 'can mathematics help...' -> n=7 konsep, _required(7)=5,
+        # paper yang cakup real+world+problems saja ikut dibuang.
+        "can", "cannot", "could", "should", "would", "will", "shall", "may",
+        "might", "must", "help", "helps", "helped", "really", "actually",
+        "truly", "make", "makes", "made", "get", "gets", "way", "ways",
+        "thing", "things", "still", "also", "even", "ever", "always"}
 # kata umum: boleh membantu skor (BM25) tapi bukan konsep wajib — kalau tidak,
 # "Topics For Research" cocok dengan semua query berakhiran "research".
 # Kata level (survey/introduction/...) diinjeksi compose_query, bukan intent user.
