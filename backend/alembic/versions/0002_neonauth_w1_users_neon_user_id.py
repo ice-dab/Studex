@@ -2,7 +2,8 @@
 
 Revisi: 0002
 Revisi ID: neonauth_w1_users_neon_user_id
-Revisi: setelah baseline (baseline). TIDAK DIJALANKAN di task W1 (file saja).
+Revisi: setelah qa019_fk_idx (chain A). TIDAK DIJALANKAN di task W1 (file saja).
+RUN_ID=amlib-20261206-owl
 """
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ import sqlalchemy as sa
 
 
 revision: str = "neonauth_w1_users"
-down_revision: Union[str, None] = "baseline"
+down_revision: Union[str, None] = "qa019_fk_idx"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
