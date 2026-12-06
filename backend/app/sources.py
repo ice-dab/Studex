@@ -255,7 +255,9 @@ async def _fetch_openalex(query: str, limit: int, language: str | None = None) -
                 "cursor": cursor,
             }
             if language:
-                params["language"] = language  # B7: e.g. 'en'
+                # srcfix-20261206-owl: param 'language' tidak valid lagi (400);
+                # filter language:en terbukti 200 via curl.
+                params["filter"] = f"language:{language}"
             key = os.environ.get("OPENALEX_API_KEY")
             headers = {"api_key": key} if key else {}  # keyless works; mailto improves pool
             email = os.environ.get("OPENALEX_EMAIL", "team@studex.app")  # polite placeholder
@@ -384,7 +386,10 @@ async def _fetch_core(query: str, limit: int) -> list[Paper]:
             source_url=(it.get("downloadUrl") or it.get("fullTextUrl") or None),
             journal=_clean_text((it.get("journals") or [{}])[0].get("title")) if it.get("journals") else None,
             doc_type=_oa_doc_type(it.get("documentType") or it.get("document_type")),
-            language=it.get("language") or None,
+            # srcfix-20261206-owl: CORE v3 kirim language sebagai dict
+            # {'code': 'en', 'name': 'English'} -> ambil 'code'.
+            language=(it.get("language") or {}).get("code")
+            if isinstance(it.get("language"), dict) else (it.get("language") or None),
             oa_url=it.get("downloadUrl") or None,
         ))
     return out
