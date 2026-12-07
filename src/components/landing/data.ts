@@ -1,5 +1,5 @@
 // Fictional sample data — copied verbatim from the reference site
-// (studex-lab emergentagent landing, EN strings; BM labels via i18n keys).
+// (situdex-lab emergentagent landing, EN strings; BM labels via i18n keys).
 //
 // Scoring migrated from the reference papers.ts: score is COMPUTED, not
 // hardcoded — score = round(Σ signal×weight) with WEIGHTS below, and

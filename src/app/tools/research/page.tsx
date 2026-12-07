@@ -3,13 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, uploadFile } from "@/lib/api";
+import { API_BASE as BASE_URL } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { useT } from "@/i18n/w12b";
 import { ErrorBlock, PageHead, PageShell } from "@/components/v2/PageShell";
 import { ACCEPTED_EXTS, MAX_MB, modeLabel, validateFile, validateQuestion } from "./helpers";
 import { askErrorMessage } from "./helpers";
-
-const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+import { acceptAttr, loadFiletypes } from "@/lib/accepted";
 
 interface ResearchCitation {
   page: number;
@@ -39,12 +39,17 @@ export default function ResearchAssistantPage() {
   const [activeCitation, setActiveCitation] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const citationRef = useRef<HTMLDivElement | null>(null);
+  // M3: allow-list research_ask dari GET /api/filetypes
+  const [askExts, setAskExts] = useState<string[]>([]);
 
-  // Guard auth: no token -> login (AppShell also redirects; this covers direct loads).
+  // Guard auth: no token -> login (AppChrome also redirects; this covers direct loads).
   useEffect(() => {
     if (typeof window !== "undefined" && !window.localStorage.getItem("studex-token")) {
       router.replace("/login");
     }
+    loadFiletypes()
+      .then((b) => setAskExts(b.research_ask))
+      .catch(() => {});
   }, [router]);
 
   const onPick = (f: File | null) => {
@@ -141,7 +146,7 @@ export default function ResearchAssistantPage() {
         <div
           role="button"
           tabIndex={0}
-          aria-label={x("pdf.aria", { n: MAX_MB })}
+          aria-label={x("ra.drop")}
           aria-describedby="upload-hint"
           className="v2-dropzone"
           data-drag={dragOver}
@@ -163,18 +168,19 @@ export default function ResearchAssistantPage() {
           }}
           onClick={() => inputRef.current?.click()}
         >
+          {/* QA-020: input keluar dari div role=button (nested-interactive). */}
           <p className="text-[16px] text-[var(--ink-2)]">{x("ra.drop")}</p>
           <p id="upload-hint" className="v2-meta">{x("pdf.hint", { n: MAX_MB })}</p>
-          <input
-            ref={inputRef}
-            id="research-file-input"
-            type="file"
-            accept={ACCEPTED_EXTS.map((e) => `.${e}`).join(",")}
-            className="sr-only"
-            tabIndex={-1}
-            onChange={(e) => onPick(e.target.files?.[0] ?? null)}
-          />
         </div>
+        <input
+          ref={inputRef}
+          id="research-file-input"
+          type="file"
+          aria-label={x("ra.drop")}
+          accept={acceptAttr(askExts.length ? askExts : ACCEPTED_EXTS)}
+          className="sr-only"
+          onChange={(e) => onPick(e.target.files?.[0] ?? null)}
+        />
         {file && (
           <p className="v2-meta" role="status">
             {file.name} ({(file.size / (1024 * 1024)).toFixed(1)} MB)

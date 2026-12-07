@@ -64,6 +64,7 @@ export function AvatarField({ idPrefix, onChanged }: { idPrefix: string; onChang
               accept="image/jpeg,image/png,image/webp"
               className="sr-only"
               tabIndex={-1}
+              aria-label={t("av.label")}
               aria-labelledby={`${idPrefix}-av-label`}
               aria-describedby={`${idPrefix}-av-hint`}
               onChange={(e) => pick(e.target.files?.[0])}

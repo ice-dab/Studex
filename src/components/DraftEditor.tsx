@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useLang } from "@/i18n";
 import { ApiError, patchDraft } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
+import { useAutoDismiss } from "@/lib/notice";
 import type { Draft, DraftSectionName, TopicJournal } from "@/lib/types";
 
 const SECTIONS: DraftSectionName[] = [
@@ -33,7 +34,8 @@ export function DraftEditor({ draft, journals }: { draft: Draft; journals: Topic
   const [editing, setEditing] = useState<DraftSectionName | null>(null);
   const [buffer, setBuffer] = useState("");
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
+  // S1 B3-UI: "Saved" tidak lagi persist — auto-dismiss 4 dtk.
+  const saved = useAutoDismiss(4000);
   const [error, setError] = useState<string | null>(null);
 
   const citations = draft.citations;
@@ -74,12 +76,12 @@ export function DraftEditor({ draft, journals }: { draft: Draft; journals: Topic
   const save = async (name: DraftSectionName) => {
     setBusy(true);
     setError(null);
-    setSaved(false);
+    saved.hide();
     try {
       const updated = await patchDraft(draft.id, { sections: { [name]: buffer } });
       setSections(updated.sections);
       setEditing(null);
-      setSaved(true);
+      saved.show(t("draft.saved"));
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         clearSession();
@@ -130,9 +132,9 @@ export function DraftEditor({ draft, journals }: { draft: Draft; journals: Topic
         </label>
       </div>
 
-      {saved && (
+      {saved.notice && (
         <p role="status" className="v2-ok px-4 py-3 text-[14px]">
-          {t("draft.saved")}
+          {saved.notice}
         </p>
       )}
       {error && (

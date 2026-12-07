@@ -7,7 +7,7 @@ Secret: `NEON_SRC_URL` (Singapore) dan `NEON_DST_URL` (Sydney) hanya lewat env; 
 1. Siapkan secret: sir isi `~/studex-secrets/backend.env` (DATABASE_URL=Sydney, OLD_DATABASE_URL=Singapore), lalu `INSTANCE_ID=<id> deploy/push-secrets.sh`.
 2. Di EC2 (root): `set -a; . /etc/studex/backend.env; set +a; export NEON_SRC_URL=$OLD_DATABASE_URL NEON_DST_URL=$DATABASE_URL`
 3. DRY_RUN: `DRY_RUN=1 PATH=/usr/lib/postgresql/18/bin:$PATH /opt/studex/deploy/neon-migrate.sh`
-4. Bekukan tulis (stop Render/Vercel write atau jendela sepi), lalu nyata: `PATH=/usr/lib/postgresql/18/bin:$PATH DUMP_FILE=/root/n.dump /opt/studex/deploy/neon-migrate.sh`
+4. Bekukan tulis (stop write backend lama atau jendela sepi), lalu nyata: `PATH=/usr/lib/postgresql/18/bin:$PATH DUMP_FILE=/root/n.dump /opt/studex/deploy/neon-migrate.sh`
    (cek baris src vs dst per tabel, lalu `alembic stamp head` pada Sydney otomatis; hapus `/root/n.dump` bila gagal di tengah)
 5. `systemctl restart studex-backend; curl -fsS https://api.situdex.space/health`
 6. Satu query nyata: `psql "$DATABASE_URL" -Atc "select count(*) from users"` (atau tabel utama), bandingkan dengan lama.

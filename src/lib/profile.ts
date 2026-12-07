@@ -4,14 +4,15 @@
 
 import { useEffect, useState } from "react";
 import { ApiError } from "@/lib/api";
-
-const BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+import { API_BASE as BASE } from "@/lib/api";
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 export const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export interface MyProfile {
   email: string;
   display_name: string | null;
+  nickname: string | null;
+  use_nickname: boolean;
   birth_date: string | null;
   age: number | null;
   education_level: string | null;
@@ -21,8 +22,8 @@ export interface MyProfile {
   personalize_ai: boolean;
   onboarding_done: boolean;
 }
-export type ProfilePatch = Partial<Pick<MyProfile, "display_name" | "birth_date" | "education_level" | "field_of_study" | "personalize_ai">>;
-export const QUIZ_KEYS = ["display_name", "avatar", "birth_date", "education_level", "field_of_study"] as const;
+export type ProfilePatch = Partial<Pick<MyProfile, "display_name" | "nickname" | "use_nickname" | "birth_date" | "education_level" | "field_of_study" | "personalize_ai">>;
+export const QUIZ_KEYS = ["display_name", "nickname", "avatar", "birth_date", "education_level", "field_of_study"] as const;
 export interface OnboardingState { done: boolean; blocking: boolean; personalize_ai: boolean }
 
 function token(): string | null {

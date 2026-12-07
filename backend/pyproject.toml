@@ -12,6 +12,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "pytest>=8.0",
+  "pytest-xdist>=3.6",
   "httpx>=0.27",
   "python-dotenv>=1.0",
 ]
@@ -25,3 +26,6 @@ packages = ["app"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+  "slow: tes berat (STT/model, PDF besar, ukur RSS OOM) — dilewati gerbang deploy via -m 'not slow'",
+]

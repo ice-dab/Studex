@@ -40,10 +40,31 @@ def client(tmp_path, monkeypatch):
     importlib.reload(media_mod)
     import app.matrix as matrix_mod
     importlib.reload(matrix_mod)
+    # K1/QA-022 -n auto flaky: modul route ber-ORM (projects, research,
+    # sources, advisor, paper_ai, synthesis, discovery) TIDAK di-reload —
+    # mereka memegang kelas dari registry app.db LAMA; registry lama adalah
+    # weak-registry, setelah GC kelas hilang -> mapper configure KeyError
+    # 'Profile' (sqlalchemy). Samakan dengan RELOAD_MODULES test_w19.
+    for m in ("projects", "research", "sources", "advisor", "paper_ai",
+              "synthesis", "discovery", "account", "me"):
+        importlib.reload(importlib.import_module(f"app.{m}"))
+    # QA-021: research_assistant holds a SessionLocal ref; without a reload a
+    # second test in the same process gets the stale DB -> 404 File not found
+    import app.research_assistant as ra_mod
+    importlib.reload(ra_mod)
+    # K1/QA-022: autopilot worker loop thread juga memegang SessionLocal ref
+    # (stale DB saat fixture reload) — samakan pola J1: stop + join sebelum
+    # reload, main startup restart via TestClient lifespan.
+    import app.autopilot_worker as aw_mod
+    aw_mod.stop_worker()
+    import app.media_worker as mw_mod
+    importlib.reload(mw_mod)
+    monkeypatch.setenv("STUDEX_TEST_WORKER_FAST", "1")
     import app.main as main_mod
     importlib.reload(main_mod)
     with TestClient(main_mod.app) as c:  # startup runs init_db
         yield c
+    mw_mod.stop_worker()
 
 
 MOCK_EMAIL = "wave4@example.com"
@@ -389,19 +410,35 @@ def _mock_whisper(monkeypatch, segments=FIXTURE_SEGMENTS):
     monkeypatch.setattr(media_mod, "transcribe_audio", fake)
 
 
+import time
+
+
+def _wait_job(client, h, job_id, timeout=15.0):
+    """Poll job status until done/failed (background queue contract)."""
+    deadline = time.monotonic() + timeout
+    last = None
+    while time.monotonic() < deadline:
+        last = client.get(f"/api/media/jobs/{job_id}", headers=h).json()
+        if last.get("status") in ("done", "failed"):
+            return last
+        time.sleep(0.05)
+    return last
+
+
 def test_transcribe_creates_transcript(client, monkeypatch):
     h = signup(client)
     _mock_whisper(monkeypatch)
     r = client.post("/api/media/transcribe", files={"file": ("interview.mp3", b"FAKEAUDIO" * 100, "audio/mpeg")}, headers=h)
-    assert r.status_code == 201, r.text
-    body = r.json()
-    assert body["transcript_id"]
-    assert len(body["segments"]) == 4
-    for s in body["segments"]:
+    assert r.status_code == 202, r.text
+    job = _wait_job(client, h, r.json()["job_id"])
+    assert job["status"] == "done", job
+    assert job["transcript_id"]
+    assert len(job["segments"]) == 4
+    for s in job["segments"]:
         assert set(s) >= {"start", "end", "text", "speaker"}
         assert s["speaker"] in ("Interviewer", "Respondent", "Unknown")
     # diarization: short question-like turns -> Interviewer at least once
-    speakers = {s["speaker"] for s in body["segments"]}
+    speakers = {s["speaker"] for s in job["segments"]}
     assert "Interviewer" in speakers and "Respondent" in speakers
 
 
@@ -419,15 +456,18 @@ def test_transcribe_via_file_id(client, monkeypatch):
     assert r.status_code == 201
     fid = r.json()["file_id"]
     r = client.post(f"/api/media/transcribe?file_id={fid}", headers=h)
-    assert r.status_code == 201, r.text
-    assert r.json()["transcript_id"]
+    assert r.status_code == 202, r.text
+    job = _wait_job(client, h, r.json()["job_id"])
+    assert job["status"] == "done", job
+    assert job["transcript_id"]
 
 
 def test_summarize_stores_and_formats(client, monkeypatch):
     h = signup(client)
     _mock_whisper(monkeypatch)
     r = client.post("/api/media/transcribe", files={"file": ("iv.mp3", b"FAKE", "audio/mpeg")}, headers=h)
-    tid = r.json()["transcript_id"]
+    job = _wait_job(client, h, r.json()["job_id"])
+    tid = job["transcript_id"]
 
     _mock_ilmu(monkeypatch, lambda m: (
         "EXECUTIVE SUMMARY: The interview covers ML in education research.\n\n"
@@ -455,7 +495,8 @@ def test_media_export_txt(client, monkeypatch):
     h = signup(client)
     _mock_whisper(monkeypatch)
     r = client.post("/api/media/transcribe", files={"file": ("iv.wav", b"FAKE", "audio/wav")}, headers=h)
-    tid = r.json()["transcript_id"]
+    job = _wait_job(client, h, r.json()["job_id"])
+    tid = job["transcript_id"]
     r = client.post(f"/api/media/{tid}/export", json={"format": "txt"}, headers=h)
     assert r.status_code == 200
     out = client.get(r.json()["download_url"], headers=h)
@@ -482,7 +523,7 @@ def _make_topic_with_journals(client, h, monkeypatch, included=2):
     assert r.status_code == 200, r.text
 
     papers = [
-        src.Paper(id=f"p{i}", title=f"Paper {i} on machine learning education",
+        src.Paper(id=f"p{i}", title=f"Paper {i} on machine learning education computer science",
                   authors=[f"Author {i}"], year=2022, citation_count=100,
                   doi=f"10.1/p{i}", source_url=f"https://example.org/paper{i}.pdf",
                   journal="Journal of Testing", publisher="TestPub")
@@ -492,11 +533,23 @@ def _make_topic_with_journals(client, h, monkeypatch, included=2):
     async def fake_ss(query, limit):
         return papers
 
-    async def fake_oa(query, limit):
+    async def fake_oa(query, limit, language=None):
+        return []
+
+    async def fake_cr(query, limit):
+        # RUN_ID f589d790: crossref select fix membuat fetcher ini benar-benar
+        # jalan (dulu 400 diam-diam) — mock supaya test tetap offline.
+        return []
+
+    async def fake_core(query, limit):
+        # srcfix-20261206-owl: fix language dict membuat _fetch_core hidup —
+        # tanpa mock ini test melakukan network call live.
         return []
 
     monkeypatch.setattr(src, "_fetch_semantic_scholar", fake_ss)
     monkeypatch.setattr(src, "_fetch_openalex", fake_oa)
+    monkeypatch.setattr(src, "_fetch_crossref", fake_cr)
+    monkeypatch.setattr(src, "_fetch_core", fake_core)
     monkeypatch.setattr(src, "_get_cache", lambda key: None)
 
     r = client.post("/api/research/start", json={"purpose": "literature_review"}, headers=h)
@@ -612,8 +665,10 @@ def test_save_paper_pdf_direct(client, monkeypatch):
         def __exit__(self, *a):
             return False
 
-        def stream(self, method, url):
-            assert url == paper["source_url"]
+        def stream(self, method, url, **kw):
+            # M8b-3 S1 fix (RUN_ID 0d48c6a2): produksi kirim headers/ekstensi
+            # (Host + SNI pin F1) dan URL host = IP pin, bukan hostname.
+            assert url == f"https://93.184.216.34/{paper['source_url'].rsplit('/', 1)[1]}"
             return FakeResp()
 
     monkeypatch.setattr(pdf_mod.httpx, "Client", FakeClient)
@@ -656,6 +711,40 @@ def test_save_paper_unknown_404(client):
     h = signup(client)
     r = client.post("/api/files/save-paper", json={"paper_id": "zzz"}, headers=h)
     assert r.status_code == 404
+
+
+def test_save_paper_qa001_unexpected_error_not_swallowed(client, monkeypatch, caplog):
+    """QA-001 (RUN_ID b581e5da): bug kontrak (mis. TypeError dari kwargs)
+    HARUS 500, bukan stub .txt senyap. Catch hanya httpx.HTTPError/ValueError.
+    """
+    h = signup(client)
+    tid, journals = _make_topic_with_journals(client, h, monkeypatch, included=2)
+    paper = [j for j in journals if j["prisma_stage"] == "included"][0]
+
+    import logging
+
+    import app.pdfstudio as pdf_mod
+
+    def boom(url):
+        raise TypeError("request_kwargs() got an unexpected keyword argument")
+
+    monkeypatch.setattr(pdf_mod, "_fetch_paper_pdf", boom)
+    # TestClient me-raise exception tak tertangani; di prod = 500. Yang diuji
+    # di sini: TypeError TIDAK ditelan (tidak jadi stub .txt senyap).
+    with pytest.raises(TypeError):
+        client.post("/api/files/save-paper", json={"paper_id": paper["id"]}, headers=h)
+    assert not any("save-paper PDF fetch" in m for m in caplog.messages)
+
+    # path happy: error HTTP/ValueError -> tetap stub best-effort + log alasan
+    def net_err(url):
+        raise pdf_mod.httpx.ConnectError("boom")
+
+    monkeypatch.setattr(pdf_mod, "_fetch_paper_pdf", net_err)
+    with caplog.at_level(logging.WARNING, logger="studex.pdfstudio"):
+        r2 = client.post("/api/files/save-paper", json={"paper_id": paper["id"]}, headers=h)
+    assert r2.status_code == 201, r2.text
+    assert r2.json()["kind"] == "txt"
+    assert any("ConnectError" in m for m in caplog.messages), caplog.messages
 
 
 # ---- unauth ----

@@ -7,10 +7,11 @@
    login/signup, onboarding, /search/[id]) tetap <main> lama tanpa shell. */
 
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useLang } from "@/i18n";
 import { useAuth, clearSession } from "@/lib/auth";
+import { readSidebarOpen, writeSidebarOpen } from "@/lib/sidebarState";
 import { MobileDrawer, Sidebar } from "@/components/dashboard-v2/Sidebar";
 import type { SidebarView } from "@/components/dashboard-v2/Sidebar";
 import { TopBar } from "@/components/dashboard-v2/TopBar";
@@ -18,6 +19,9 @@ import { QuizModal } from "@/components/profile/QuizModal";
 import { NewWorkspaceModal } from "@/components/dashboard-v2/NewWorkspaceModal";
 import { NewProjectModal } from "@/components/dashboard-v2/NewProjectModal";
 import { useDashboard } from "@/components/dashboard-v2/shared";
+import { ProjectShell } from "@/components/project/ProjectShell";
+import { ProjectSources } from "@/components/project/ProjectSources";
+import { parseProjectPath } from "@/components/project/logic";
 import { getWorkspaces, type WsWorkspace } from "@/lib/workspace";
 import type { DashData } from "@/components/dashboard-v2/shared";
 import type { Lang as V2Lang } from "@/components/dashboard-v2/i18n";
@@ -61,11 +65,37 @@ export function RootFrame({ children }: { children: ReactNode }) {
 }
 
 function AppChrome({ children }: { children: ReactNode }) {
-  const { lang, setLang } = useLang();
+  const { lang } = useLang();
   const { token, ready } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  // M8b poin 18: collapse sidebar aplikasi (nav) — state localStorage per sidebar.
+  const [appSidebarCollapsed, setAppSidebarCollapsed] = useState(false);
+  const [appSidebarIsMobile, setAppSidebarIsMobile] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 900px)");
+    const apply = () => {
+      const isMobile = !mq.matches;
+      setAppSidebarIsMobile(isMobile);
+      // Mobile: selalu mode drawer (collapsed=false, menu lewat MobileDrawer),
+      // bukan aside collapsed yang display:none (bug: collapsed=true di <900px
+      // merender aside tersembunyi + tombol expand tidak bisa diakses).
+      setAppSidebarCollapsed(isMobile ? false : readSidebarOpen("app", false) === false);
+      if (isMobile) setMenuOpen(false);
+    };
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, []);
+  const toggleAppSidebar = useCallback(() => {
+    setAppSidebarCollapsed((cur) => {
+      const next = !cur;
+      if (!appSidebarIsMobile) writeSidebarOpen("app", !next);
+      else setMenuOpen(!next);
+      return appSidebarIsMobile ? false : next;
+    });
+  }, [appSidebarIsMobile]);
   const [modalOpen, setModalOpen] = useState(false);
   const [projModalOpen, setProjModalOpen] = useState(false);
   const [wsList, setWsList] = useState<WsWorkspace[] | null>(null);
@@ -73,6 +103,18 @@ function AppChrome({ children }: { children: ReactNode }) {
   const { state, data, unauthorized, refetch } = useDashboard();
   const v2Lang: V2Lang = lang === "ms" ? "bm" : "en";
   const isDash = pathname === "/dashboard";
+  // M7: halaman proyek memakai shell 3 kolom sendiri (tanpa Sidebar/TopBar global).
+  const proj = parseProjectPath(pathname);
+  // M8b poin 16: /workspace/{wid} = chat General lebar penuh, shell sama (ProjectShell
+  // scope=workspace). /workspace (daftar) tetap memakai Sidebar+TopBar.
+  const wsChat = (() => { let m = /^\/workspace\/([^/]+)\/?$/.exec(pathname ?? ""); return m ? { wid: m[1] } : null; })();
+
+  // RUN_ID=s2ui-20261207-owl: SourcesDialog ditarikan ke AppChrome — sumber
+  // tunggal (tombol header ChatPane + nav Sources di sidebar, termasuk saat
+  // user berada di halaman Research). onQuick diarahkan ke route chat.
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const openSourcesDialog = useCallback(() => setSourcesOpen(true), []);
+  const projWs = proj ?? wsChat;
 
   // W20: daftar workspace nyata untuk picker New Project global (refresh saat
   // modal dibuka supaya workspace baru langsung muncul).
@@ -124,16 +166,58 @@ function AppChrome({ children }: { children: ReactNode }) {
     <div className="v2-shell flex h-dvh overflow-hidden bg-[#F6F5F0] text-[#1A1A18]">
       <a
         href={`#${mainId}`}
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-[6px] focus:border focus:border-[#0E6F59] focus:bg-[#FFFFFF] focus:px-4 focus:py-2 focus:text-[14px] focus:font-medium focus:text-[#1A1A18] focus-visible:w9-focus"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-[8px] focus:border focus:border-[#0E6F59] focus:bg-[#FFFFFF] focus:px-4 focus:py-2 focus:text-[14px] focus:font-medium focus:text-[#1A1A18] focus-visible:w9-focus"
       >
         {lang === "en" ? "Skip to main content" : "Langkau ke kandungan utama"}
       </a>
-      <MobileDrawer open={menuOpen} onClose={() => setMenuOpen(false)} {...common} />
+      {!proj && !wsChat && <MobileDrawer open={menuOpen} onClose={() => setMenuOpen(false)} {...common} />}
       <div className="flex min-h-0 min-w-0 flex-1">
-        <Sidebar {...common} />
+        {proj || wsChat ? (
+          ready && token ? (
+            <Ctx.Provider value={ctx}>
+              <ProjectShell
+                key={proj ? proj.wid : wsChat!.wid}
+                wid={proj ? proj.wid : wsChat!.wid}
+                pid={proj ? proj.pid : "general"}
+                scope={proj ? "project" : "workspace"}
+                user={user} userReady={state === "ok"} onNewProject={openNewProject}
+                onOpenSources={openSourcesDialog}
+              >
+                {children}
+                {/* RUN_ID=s2ui-20261207-owl FIX QA: ProjectSources harus hidup
+                    DI DALAM ProjectShell — useProject() butuh Ctx.Provider.
+                    Sebelumnya di-render sebagai sibling shell → crash
+                    "useProject di luar ProjectShell" (global-error) di semua
+                    route /workspace/{wid}. SourcesDialog render null saat
+                    open=false sehingga tidak menambah node di konten halaman. */}
+                <ProjectSources
+                  wid={projWs!.wid}
+                  pid={proj ? proj.pid : undefined}
+                  open={sourcesOpen}
+                  onClose={() => setSourcesOpen(false)}
+                  onQuick={(p) => {
+                    setSourcesOpen(false);
+                    // quick-preset (Ask dokumen/template) → isi composer halaman chat.
+                    const target = proj ? `/workspace/${projWs!.wid}/project/${proj.pid}` : `/workspace/${projWs!.wid}`;
+                    router.push(target);
+                    window.setTimeout(() => window.dispatchEvent(new CustomEvent("studex:quick-preset", { detail: p })), 120);
+                  }}
+                />
+              </ProjectShell>
+            </Ctx.Provider>
+          ) : (
+            <div role="status" aria-busy="true" className="flex w-full flex-col gap-3 p-8">
+              <span className="v2-skeleton block h-[40px] w-[360px] max-w-full" />
+              <span className="v2-skeleton block h-[160px] w-full" />
+              <span className="sr-only">{lang === "en" ? "Loading..." : "Memuatkan..."}</span>
+            </div>
+          )
+        ) : (
+        <>
+        <Sidebar {...common} collapsed={appSidebarCollapsed} onToggleCollapse={toggleAppSidebar} />
         <div className="flex min-h-0 min-w-0 flex-[999_1_560px] flex-col">
-          <TopBar lang={v2Lang} onLang={(l) => setLang(l === "bm" ? "ms" : "en")} onMenu={() => setMenuOpen(true)} onAdd={openModal} />
-          <main id={mainId} className="min-h-0 flex-1 overflow-y-auto">
+          <TopBar lang={v2Lang} onMenu={() => setMenuOpen(true)} onAdd={openModal} />
+          <main id={mainId} className="relative min-h-0 flex-1 overflow-y-auto">
             <div className="mx-auto flex max-w-[1080px] flex-col gap-10 px-5 py-10 min-[600px]:px-8 min-[900px]:px-10">
               {ready && token ? (
                 <Ctx.Provider value={ctx}>{children}</Ctx.Provider>
@@ -149,6 +233,8 @@ function AppChrome({ children }: { children: ReactNode }) {
             </div>
           </main>
         </div>
+        </>
+        )}
       </div>
       {ready && token && <QuizModal />}
       <NewWorkspaceModal

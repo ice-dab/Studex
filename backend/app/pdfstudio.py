@@ -7,13 +7,12 @@ workspace file (source=generated) plus a PdfToolJob audit row.
 from __future__ import annotations
 
 import html
-import ipaddress
+import logging
 import os
 import re
-import socket
 from datetime import datetime, timedelta, timezone
 from typing import Any
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin
 
 import fitz
 import httpx
@@ -49,35 +48,53 @@ MAX_PAPER_BYTES = 15 * 1024 * 1024
 PAPER_TIMEOUT = httpx.Timeout(20.0, connect=5.0)
 MAX_REDIRECTS = 3
 
+# OOM fix (RUN_ID=0a262d8c): raster endpoints (convert images, compress
+# standard/strong) render every page to a pixmap. A scanned 100+ page PDF
+# held ~1.5GB of raster buffers in the API process (OOM-kill on t4g.small).
+# Cap the page count so RSS stays bounded regardless of content.
+PDF_MAX_PAGES = 120
+
+
+def _render_page_shrink(doc: "fitz.Document") -> None:
+    """Drop MuPDF's per-document cache of decompressed images after each page
+    render — without this, every rendered page's bitmap stays in RSS for the
+    life of the document (measured: +150MB per 10 scan pages)."""
+    try:
+        fitz.TOOLS.store_shrink(100)
+    except Exception:
+        pass
+
 
 def _check_public_https(url: str) -> str:
-    """SA-04: allow only https to hosts whose every resolved IP is public. Returns host."""
-    u = urlparse(url)
-    host = (u.hostname or "").lower()
-    if u.scheme != "https" or not host or u.username or u.password:
-        raise HTTPException(status_code=400, detail="Paper URL must be a public https URL")
+    """SA-04 + M8b-3 F3: https, semua IP publik, port 443. Returns host."""
+    from .ssrf_pin import check_public_https
+
     try:
-        infos = socket.getaddrinfo(host, u.port or 443, proto=socket.IPPROTO_TCP)
-    except (socket.gaierror, UnicodeError):
-        raise HTTPException(status_code=400, detail="Paper URL host does not resolve")
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0].split("%")[0])
-        ip = getattr(ip, "ipv4_mapped", None) or ip
-        if not ip.is_global or ip.is_multicast:  # private/loopback/link-local(169.254 metadata)/reserved
-            raise HTTPException(status_code=400, detail="Paper URL host is not allowed")
-    return host
+        return check_public_https(url)
+    except ValueError as e:
+        msg = str(e)
+        if "resolve" in msg:
+            raise HTTPException(status_code=400, detail="Paper URL host does not resolve") from None
+        if "port" in msg:
+            raise HTTPException(status_code=400, detail="Paper URL port must be 443") from None
+        raise HTTPException(status_code=400, detail="Paper URL must be a public https URL") from None
 
 
 def _fetch_paper_pdf(url: str) -> bytes:
     """Fetch with SSRF guard: https+public IP, same-host redirects only, size cap, timeout.
 
-    ponytail: DNS is re-resolved by httpx after our check (rebinding TOCTOU window);
-    upgrade to an IP-pinned transport or egress proxy if this endpoint becomes a target.
+    M8b-3 F1: DNS rebinding TOCTOU ditutup — IP hasil resolve guard DIPIN
+    di URL request (Host header + SNI asli via request_kwargs), httpx tidak
+    resolve ulang hostname.
     """
+    from .ssrf_pin import pin_url, request_kwargs, resolve_pinned_ip
+
     host = _check_public_https(url)
     with httpx.Client(timeout=PAPER_TIMEOUT, follow_redirects=False) as client:
         for _ in range(MAX_REDIRECTS + 1):
-            with client.stream("GET", url) as r:
+            ip = resolve_pinned_ip(url)
+            with client.stream("GET", pin_url(url, ip),
+                               **request_kwargs(host)) as r:
                 if r.is_redirect:
                     nxt = urljoin(url, r.headers.get("location", ""))
                     if _check_public_https(nxt) != host:
@@ -113,6 +130,9 @@ def _save(user: User, data: bytes, ext: str, name: str, kind: str | None = None,
         db.close()
 
 
+log = logging.getLogger("studex.pdfstudio")
+
+
 def _job(user: User, operation: str, input_ids: list[str], output_id: str | None,
          params: dict | None) -> None:
     db = _db()
@@ -129,11 +149,16 @@ def _open_pdf_safe(path: str) -> "fitz.Document":
 
     appsec F1 T-1: every fitz.open on user-supplied PDF bytes must go through
     this guard so a corrupt file fails as 400, never as an unhandled 500.
+    QA-021: encrypted/password-protected PDF -> 400 juga (sebelumnya 500).
     """
     try:
-        return fitz.open(path)
+        doc = fitz.open(path)
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid or corrupted PDF")
+    if doc.needs_pass:  # QA-021: password-protected
+        doc.close()
+        raise HTTPException(status_code=400, detail="PDF is password protected")
+    return doc
 
 
 def _open_owned_pdf(user: User, file_id: str) -> tuple[WorkspaceFile, "fitz.Document"]:
@@ -211,16 +236,38 @@ def save_paper(req: SavePaperRequest, user: User = Depends(current_user)) -> Sav
             raise HTTPException(status_code=404, detail="Paper not found")
         url = paper.source_url or ""
         if url.lower().endswith(".pdf") or "://arxiv.org/pdf/" in url:
+            data = None
+            fetch_failed: Exception | None = None
             try:
                 data = _fetch_paper_pdf(url)
-            except HTTPException:
-                raise
-            except Exception:
-                data = None
+            except (httpx.HTTPError, ValueError) as e:
+                # QA-001: catch HTTP/network/content error only, log the real
+                # reason; a TypeError (kwargs/contract bug) must propagate.
+                fetch_failed = e
+                log.warning("save-paper PDF fetch gagal paper_id=%s url=%r: %s: %s",
+                            req.paper_id, url[:120], type(e).__name__, e)
             if data:
                 row = ws.save_bytes(user.id, data, "pdf", name=f"{paper.title[:80]}.pdf",
                                     source="search_saved", paper_id=paper.id, db=db)
                 return SavePaperResponse(file_id=row.id, kind="pdf", note=None)
+            if fetch_failed is not None:
+                # QA-013: paper PUNYA direct PDF link, tapi fetch-nya gagal —
+                # note jujur sesuai alasan (bukan 'no direct PDF link').
+                reason = (f"HTTP {fetch_failed.response.status_code}"
+                          if isinstance(fetch_failed, httpx.HTTPStatusError)
+                          else type(fetch_failed).__name__)
+                stub_note = (
+                    f"PDF download failed ({reason}) — the direct PDF link "
+                    "exists but could not be fetched. "
+                    "Saved metadata stub as .txt (best-effort)."
+                )
+            else:
+                stub_note = None
+        else:
+            stub_note = None
+        if stub_note is None:
+            stub_note = ("No direct PDF link available — "
+                         "saved metadata stub as .txt (best-effort).")
         # no usable direct PDF link -> metadata stub (PRD: best-effort)
         stub = (
             f"Title: {paper.title}\n"
@@ -234,7 +281,7 @@ def save_paper(req: SavePaperRequest, user: User = Depends(current_user)) -> Sav
                             source="search_saved", paper_id=paper.id, db=db)
         return SavePaperResponse(
             file_id=row.id, kind="txt",
-            note="No direct PDF link available — saved metadata stub as .txt (best-effort).",
+            note=stub_note,
         )
     finally:
         db.close()
@@ -309,6 +356,13 @@ def pdf_split(req: SplitRequest, user: User = Depends(current_user)) -> ToolFile
 def pdf_compress(req: CompressRequest, user: User = Depends(current_user)) -> CompressResponse:
     row, doc = _open_owned_pdf(user, req.file_id)
     before = row.size_bytes
+    if doc.page_count > PDF_MAX_PAGES:
+        n = doc.page_count
+        doc.close()
+        raise HTTPException(
+            status_code=413,
+            detail=f"PDF has too many pages ({n}); limit is {PDF_MAX_PAGES}",
+        )
     try:
         if req.level == "light":
             # no image downsample — structural rewrite/cleanup only
@@ -328,16 +382,40 @@ def pdf_compress(req: CompressRequest, user: User = Depends(current_user)) -> Co
                 )
                 p = out.new_page(width=page.rect.width, height=page.rect.height)
                 p.insert_image(page.rect, stream=pix.tobytes("png"))
+                del pix, p
+                _render_page_shrink(doc)
             data = out.tobytes(deflate=True, garbage=3)
             out.close()
     finally:
         doc.close()
+    # QA-044: kompresi tidak boleh memperbesar file (standard raster
+    # menghasilkan 22x lebih besar untuk PDF teks kecil). Bila output >=
+    # input, kembalikan bytes asli — 'compress' tidak pernah regresif.
+    if len(data) >= before:
+        with open(row.storage_path, "rb") as f:
+            data = f.read()
     out_row = _save(user, data, "pdf", f"compressed-{req.level}.pdf")
     _job(user, "compress", [req.file_id], out_row.id, {"level": req.level})
     return CompressResponse(
         file_id=out_row.id, download_url=ws.download_url(out_row.id),
         before_bytes=before, after_bytes=out_row.size_bytes,
     )
+
+
+def _output_name(src: WorkspaceFile, suffix: str, ext: str) -> str:
+    """M8b B5: nama file output = nama asli + sufiks, file asli tak tersentuh.
+    mis. 'report.pdf' -> 'report-converted.txt' (bukan 'converted.txt')."""
+    stem = (src.name or "file").rsplit(".", 1)[0] or "file"
+    return f"{stem}-{suffix}.{ext}"
+
+
+def _save_new(user: User, src: WorkspaceFile, data: bytes, ext: str,
+              suffix: str, kind: str | None = None,
+              name_ext: str | None = None) -> WorkspaceFile:
+    """Simpan output konversi sebagai file BARU (B5): nama ber-sufiks dari
+    nama asli; file asli tidak pernah ditimpa. name_ext = ekstensi pada nama
+    (md/html) bila beda dari ekstensi storage."""
+    return _save(user, data, ext, _output_name(src, suffix, name_ext or ext), kind=kind)
 
 
 @router.post("/pdf/convert", response_model=ConvertResponse)
@@ -370,7 +448,7 @@ def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> Conv
                 status_code=400,
                 detail="pdf target requires an image or txt/docx (markdown) input file",
             )
-        out_row = _save(user, data, "pdf", "converted.pdf")
+        out_row = _save_new(user, src, data, "pdf", "converted")  # B5: file baru
         _job(user, "convert", [req.file_id], out_row.id, {"target": "pdf"})
         return ConvertResponse(target="pdf", file_id=out_row.id,
                                download_url=ws.download_url(out_row.id))
@@ -379,9 +457,20 @@ def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> Conv
         raise HTTPException(status_code=400, detail="Source must be a PDF")
     doc = _open_pdf_safe(src.storage_path)
     try:
+        # QA-042: PDF hasil scan (image-only) tidak punya text layer.
+        # Konversi txt/md lama menghasilkan file kosong + 200 OK tanpa OCR.
+        # Deteksi: tidak ada page dengan karakter yang bisa diekstrak ->
+        # 422 dengan pesan jelas (jalur OCR eksplisit belum tersedia).
+        if req.target in ("txt", "md", "html", "docx"):
+            if not any(page.get_text().strip() for page in doc):
+                raise HTTPException(
+                    status_code=422,
+                    detail=("This PDF has no extractable text (likely a scanned "
+                            "document). OCR is not supported yet — upload a "
+                            "text-based PDF or paste the text manually."))
         if req.target == "txt":
             text = "\n\n".join(page.get_text() for page in doc)
-            out_row = _save(user, text.encode(), "txt", "converted.txt")
+            out_row = _save_new(user, src, text.encode(), "txt", "converted")  # B5
             _job(user, "convert", [req.file_id], out_row.id, {"target": "txt"})
             return ConvertResponse(target="txt", file_id=out_row.id,
                                    download_url=ws.download_url(out_row.id))
@@ -392,7 +481,8 @@ def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> Conv
                 parts.append(f"## Page {i}\n")
                 parts.append(page.get_text())
             text = "\n\n---\n\n".join(parts)
-            out_row = _save(user, text.encode(), "txt", "converted.md", kind="txt")
+            out_row = _save_new(user, src, text.encode(), "txt", "converted",
+                                kind="txt", name_ext="md")  # B5
             _job(user, "convert", [req.file_id], out_row.id, {"target": "md"})
             return ConvertResponse(target="md", file_id=out_row.id,
                                    download_url=ws.download_url(out_row.id))
@@ -412,7 +502,8 @@ def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> Conv
                 + "\n".join(sections) +
                 "\n</body>\n</html>\n"
             )
-            out_row = _save(user, page_html.encode(), "txt", "converted.html", kind="txt")
+            out_row = _save_new(user, src, page_html.encode(), "txt", "converted",
+                                kind="txt", name_ext="html")  # B5
             _job(user, "convert", [req.file_id], out_row.id, {"target": "html"})
             return ConvertResponse(target="html", file_id=out_row.id,
                                    download_url=ws.download_url(out_row.id))
@@ -428,16 +519,22 @@ def pdf_convert(req: ConvertRequest, user: User = Depends(current_user)) -> Conv
 
             buf = io.BytesIO()
             d.save(buf)
-            out_row = _save(user, buf.getvalue(), "docx", "converted.docx")
+            out_row = _save_new(user, src, buf.getvalue(), "docx", "converted")  # B5
             _job(user, "convert", [req.file_id], out_row.id, {"target": "docx"})
             return ConvertResponse(target="docx", file_id=out_row.id,
                                    download_url=ws.download_url(out_row.id))
 
         if req.target == "images":
+            if doc.page_count > PDF_MAX_PAGES:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"PDF has too many pages ({doc.page_count}); limit is {PDF_MAX_PAGES}",
+                )
             ids: list[str] = []
             for i, page in enumerate(doc, 1):
                 png = page.get_pixmap(dpi=100).tobytes("png")
-                r = _save(user, png, "png", f"page-{i}.png")
+                _render_page_shrink(doc)
+                r = _save_new(user, src, png, "png", f"page-{i}")  # B5: nama-1.png
                 ids.append(r.id)
             _job(user, "convert", [req.file_id], ids[0] if ids else None, {"target": "images"})
             return ConvertResponse(target="images", file_ids=ids)

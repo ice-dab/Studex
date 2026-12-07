@@ -21,3 +21,7 @@ backend/workspace/
 .next-w10*
 .next-w11*
 .next-w13*
+.next-s2ui*
+.venv/
+
+certificates

@@ -323,16 +323,18 @@ def test_ask_workspace_mode_cross_project(client):
     assert len(rs.json()["sessions"]) == 1
 
 
-def test_ask_no_documents_400(client):
+def test_ask_no_documents_200_general(client):
+    """BUG 2 (TASK-2026-12-03-BUGSITUDEX): 0 dokumen -> 200 mode general."""
     h = signup(client)
     wid = make_ws(client, h)
     pid = make_proj(client, h, wid)
     r = client.post(f"/api/workspaces/{wid}/projects/{pid}/ask",
                     json={"question": "anything"}, headers=h)
-    assert r.status_code == 400
-    assert r.json()["detail"] == "No documents in scope"
+    assert r.status_code == 200, r.text
+    assert r.json()["mode"] == "general"
     r2 = client.post(f"/api/workspaces/{wid}/ask", json={"question": "anything"}, headers=h)
-    assert r2.status_code == 400
+    assert r2.status_code == 200, r2.text
+    assert r2.json()["mode"] == "general"
 
 
 def test_ask_session_scope_mismatch_404(client):
@@ -371,7 +373,8 @@ def test_ask_unsupported_kind_skipped(client):
     h = signup(client)
     wid = make_ws(client, h)
     pid = make_proj(client, h, wid)
-    # png is an allowed upload but not retrievable -> skipped
+    # png is an allowed upload but not retrievable -> skipped -> 0 chunks
+    # BUG 2: 0 chunks -> jawaban umum (200 mode general), bukan 400
     png = bytes.fromhex(
         "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4"
         "890000000a49444154789c6300010000050001"
@@ -380,7 +383,8 @@ def test_ask_unsupported_kind_skipped(client):
     client.post(f"/api/workspaces/{wid}/projects/{pid}/documents", json={"file_id": fid}, headers=h)
     r = client.post(f"/api/workspaces/{wid}/projects/{pid}/ask",
                     json={"question": "anything"}, headers=h)
-    assert r.status_code == 400
+    assert r.status_code == 200, r.text
+    assert r.json()["mode"] == "general"
 
 
 # ---- W7-7: F-1 whitespace-only name -> 422 ----

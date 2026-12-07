@@ -1,7 +1,9 @@
 import { postSearch } from "@/lib/api";
-import { cachedSearch } from "@/lib/redis";
 import type { SearchResponse } from "@/lib/types";
 
-export function searchPapers(query: string): Promise<SearchResponse> {
-  return cachedSearch(query, () => postSearch(query)).then((r) => r.data);
+// M8-B1: cache Redis dihapus dari jalur klien. Modul redis server-only tanpa env
+// env Redis REST di browser -> melempar -> errorKind "server" ("Something went
+// wrong") walau POST /api/search 200. Backend sudah punya cache sendiri.
+export function searchPapers(query: string, limit = 25): Promise<SearchResponse> {
+  return postSearch(query, limit);
 }

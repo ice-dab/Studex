@@ -12,6 +12,7 @@ import {
 import type { Filters, Tier } from "@/lib/results";
 import { ApiError, getProjects, getWorkspaces, savePaperToProject } from "@/lib/workspace";
 import type { WsProject } from "@/lib/workspace";
+import { useAutoDismiss } from "@/lib/notice";
 
 const TIER_STYLE: Record<Tier, string> = {
   High: "v2-badge-ok",
@@ -76,7 +77,9 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null); // "Why this score?" panel
-  const [notice, setNotice] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  // S1 B3-UI: notice auto-dismiss 4 dtk (tidak persist).
+  const notice = useAutoDismiss(4000);
+  const [noticeTone, setNoticeTone] = useState<"ok" | "bad">("ok");
 
   // Add to Library picker. target = ids to save once a project is chosen.
   const [pickTarget, setPickTarget] = useState<string[] | null>(null);
@@ -113,7 +116,8 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
       })
       .catch((e) => {
         setProjects([]);
-        setNotice({ tone: "bad", text: e instanceof ApiError ? e.message : t("res.loadProjectsFail") });
+        setNoticeTone("bad");
+        notice.show(e instanceof ApiError ? e.message : t("res.loadProjectsFail"));
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pickTarget]);
@@ -142,17 +146,16 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
     }
     setSaving(false);
     setPickTarget(null);
-    setNotice({
-      tone: fail ? "bad" : "ok",
-      text: fmt(t(fail ? "res.savedPartial" : "res.saved"), { ok, fail, project: p.name }),
-    });
+    setNoticeTone(fail ? "bad" : "ok");
+    notice.show(fmt(t(fail ? "res.savedPartial" : "res.saved"), { ok, fail, project: p.name }));
     if (!fail) setSelected(new Set());
   };
 
   const copy = async (text: string, msg: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setNotice({ tone: "ok", text: msg });
+      setNoticeTone("ok");
+      notice.show(msg);
     } catch {
       // fallback for insecure context / unfocused document
       const ta = document.createElement("textarea");
@@ -164,7 +167,8 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
       ta.select();
       const ok = document.execCommand("copy");
       document.body.removeChild(ta);
-      setNotice({ tone: ok ? "ok" : "bad", text: ok ? msg : t("res.copyFail") });
+      setNoticeTone(ok ? "ok" : "bad");
+      notice.show(ok ? msg : t("res.copyFail"));
     }
   };
 
@@ -265,7 +269,7 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
         </label>
         <span className="v2-meta">{fmt(t("res.selected"), { n: selIds.length })}</span>
         <button type="button" className="v2-btn-secondary" disabled={selIds.length === 0}
-          onClick={() => { setNotice(null); setPickTarget(selIds); }}>
+          onClick={() => { notice.hide(); setPickTarget(selIds); }}>
           {t("res.bulkAdd")}
         </button>
         <button type="button" className="v2-btn-secondary" disabled={selIds.length === 0}
@@ -278,12 +282,12 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
         </button>
       </div>
 
-      {notice && (
+      {notice.notice && (
         <p
-          role={notice.tone === "bad" ? "alert" : "status"}
-          className={`px-4 py-3 text-[14px] ${notice.tone === "bad" ? "v2-error" : "v2-ok"}`}
+          role={noticeTone === "bad" ? "alert" : "status"}
+          className={`px-4 py-3 text-[14px] ${noticeTone === "bad" ? "v2-error" : "v2-ok"}`}
         >
-          {notice.text}
+          {notice.notice}
         </p>
       )}
 
@@ -305,7 +309,7 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
               {projects.map((p) => (
                 <li key={p.id}>
                   <button type="button" disabled={saving} onClick={() => void saveTo(p)}
-                    className="min-h-[44px] w-full rounded-[6px] px-2 py-1.5 text-left transition-colors hover:bg-[var(--hover)] disabled:opacity-50">
+                    className="min-h-[44px] w-full rounded-[8px] px-2 py-1.5 text-left transition-colors hover:bg-[var(--hover)] disabled:opacity-50">
                     {p.name} <span className="v2-meta">({p.wname})</span>
                   </button>
                 </li>
@@ -362,7 +366,7 @@ export function ResultsList({ journals }: { journals: TopicJournal[] }) {
                       <span className="v2-meta">{t("res.noOa")}</span>
                     )}
                     <button type="button" className="v2-btn-secondary"
-                      onClick={() => { setNotice(null); setPickTarget([j.id]); }}>
+                      onClick={() => { notice.hide(); setPickTarget([j.id]); }}>
                       {t("res.addLibrary")}
                     </button>
                     <button type="button" className="v2-btn-secondary"

@@ -16,21 +16,44 @@ import type {
   TopicDetail,
 } from "./types";
 
-// ponytail: base URL via env only; no retry logic until a real backend requires it.
-const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+// M1: single source of truth untuk base URL API. Default produksi https://api.situdex.space;
+// override dev lewat NEXT_PUBLIC_API_BASE_URL (lihat .env.example).
+export const API_BASE =
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://api.situdex.space";
+const BASE_URL = API_BASE;
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** S2-UI 7a: body error (parsed) — detail.message dipakai failMsg ChatPane/AskPanel. */
+  detail?: unknown;
+  constructor(status: number, message: string, detail?: unknown) {
     super(message);
     this.status = status;
+    this.detail = detail;
     this.name = "ApiError";
+  }
+  /** S2-UI 7a: detail.message bila detail objek (mis. 400 no readable input). */
+  detailMessage(): string | null {
+    const d = this.detail;
+    return typeof d === "object" && d !== null && typeof (d as { message?: unknown }).message === "string"
+      ? (d as { message: string }).message
+      : null;
   }
 }
 
-function authHeaders(): Record<string, string> {
-  const token = typeof window !== "undefined" ? window.localStorage.getItem("studex-token") : null;
+const USE_NEON_AUTH = process.env.NEXT_PUBLIC_AUTH_PROVIDER === "neon";
+
+async function authHeaders(): Promise<Record<string, string>> {
   const h: Record<string, string> = { "Content-Type": "application/json" };
+  let token: string | null = null;
+  if (USE_NEON_AUTH && typeof window !== "undefined") {
+    // dynamic import: api.ts dipakai banyak halaman; jangan sertakan bundel auth di alur lama.
+    const { authClient } = await import("@/lib/auth/client");
+    const { data } = await authClient.token();
+    token = data?.token ?? null;
+  } else {
+    token = typeof window !== "undefined" ? window.localStorage.getItem("studex-token") : null;
+  }
   if (token) h.Authorization = `Bearer ${token}`;
   return h;
 }
@@ -38,7 +61,7 @@ function authHeaders(): Record<string, string> {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {
     ...init,
-    headers: { ...authHeaders(), ...(init?.headers as Record<string, string> | undefined) },
+    headers: { ...(await authHeaders()), ...(init?.headers as Record<string, string> | undefined) },
   });
   if (!res.ok) {
     throw new ApiError(res.status, `API error ${res.status}: ${await res.text()}`);
@@ -50,10 +73,11 @@ export function getHealth(): Promise<HealthResponse> {
   return request<HealthResponse>("/api/health");
 }
 
-export function postSearch(query: string): Promise<SearchResponse> {
+/** S1: body {query, limit} — kontrak terkunci (BE gelombang paralel mengikuti). */
+export function postSearch(query: string, limit = 25): Promise<SearchResponse> {
   return request<SearchResponse>("/api/search", {
     method: "POST",
-    body: JSON.stringify({ query }),
+    body: JSON.stringify({ query, limit }),
   });
 }
 
@@ -66,6 +90,27 @@ export function postCredibility(paper: Omit<Paper, "credibility">): Promise<Cred
 
 export function getExport(format: "md" | "pdf"): Promise<ExportResponse> {
   return request<ExportResponse>(`/api/export?format=${format}`);
+}
+
+/** S1 W4 FIX-3: params paper-spesifik untuk /api/export (kontrak BE wave ini:
+ *  title/authors/year/doi/url). BE lama mengabaikan query tak dikenal —
+ *  fallback ke laporan topik tetap bekerja sampai BE beralih. */
+export interface ExportPaperParams {
+  title?: string;
+  authors?: string[];
+  year?: number;
+  doi?: string | null;
+  url?: string | null;
+}
+
+export function getExportPaper(format: "md" | "pdf", paper: ExportPaperParams): Promise<ExportResponse> {
+  const q = new URLSearchParams({ format });
+  if (paper.title) q.set("title", paper.title);
+  if (paper.authors?.length) q.set("authors", paper.authors.join(", "));
+  if (paper.year) q.set("year", String(paper.year));
+  if (paper.doi) q.set("doi", paper.doi);
+  if (paper.url) q.set("url", paper.url);
+  return request<ExportResponse>(`/api/export?${q.toString()}`);
 }
 
 // Auth
@@ -215,7 +260,7 @@ async function upload(path: string, file: File, query = ""): Promise<{ file_id: 
   fd.append("file", file);
   const res = await fetch(`${BASE_URL}${path}${query}`, {
     method: "POST",
-    headers: { Authorization: authHeaders().Authorization ?? "" },
+    headers: { Authorization: (await authHeaders()).Authorization ?? "" },
     body: fd,
   });
   if (!res.ok) {
@@ -298,10 +343,20 @@ export function translatePdf(
   });
 }
 
+export interface SttJobResponse {
+  job_id: string;
+  status: "queued" | "processing" | "done" | "failed";
+  progress: number;
+  eta_seconds: number | null;
+  transcript_id: string | null;
+  segments: { start: number; end: number; text: string; speaker: string }[] | null;
+  error: string | null;
+}
+
 export function transcribeMedia(
   file?: File,
   fileId?: string,
-): Promise<{ transcript_id: string; segments: { start: number; end: number; text: string; speaker: string }[] }> {
+): Promise<{ job_id: string }> {
   const query = fileId ? `?file_id=${encodeURIComponent(fileId)}` : "";
   if (file) {
     if (file.size > MAX_UPLOAD) {
@@ -312,25 +367,26 @@ export function transcribeMedia(
     return (async () => {
       const res = await fetch(`${BASE_URL}/api/media/transcribe${query}`, {
         method: "POST",
-        headers: { Authorization: authHeaders().Authorization ?? "" },
+        headers: { Authorization: (await authHeaders()).Authorization ?? "" },
         body: fd,
       });
       if (!res.ok) {
         throw new ApiError(res.status, `API error ${res.status}: ${await res.text()}`);
       }
-      return res.json() as Promise<{
-        transcript_id: string;
-        segments: { start: number; end: number; text: string; speaker: string }[];
-      }>;
+      return res.json() as Promise<{ job_id: string }>;
     })();
   }
   if (!fileId) {
     throw new ApiError(400, "Provide a file or a workspace file_id");
   }
-  return request<{ transcript_id: string; segments: { start: number; end: number; text: string; speaker: string }[] }>(
-    `/api/media/transcribe${query}`,
-    { method: "POST", body: "{}" },
-  );
+  return request<{ job_id: string }>(`/api/media/transcribe${query}`, {
+    method: "POST",
+    body: "{}",
+  });
+}
+
+export function getSttJob(jobId: string): Promise<SttJobResponse> {
+  return request<SttJobResponse>(`/api/media/jobs/${jobId}`);
 }
 
 export function summarizeTranscript(

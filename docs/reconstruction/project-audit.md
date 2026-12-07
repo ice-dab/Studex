@@ -12,7 +12,7 @@ RUN_ID=274a6336-7503-428d-888c-d123909a1c0d
 - `src/i18n/index.tsx` — dictionary flat key `landing.*`, dll. Tidak ada library i18n.
 
 ## Teknologi terpasang
-- Deps: next, react, react-dom, @neon/config, @neon/env, @upstash/redis, shadcn-ui (unused di landing).
+- Deps: next, react, react-dom, @neon/config, @neon/env, shadcn-ui (unused di landing).
 - DevDeps: typescript, tailwind, postcss, autoprefixer. Tanpa framer-motion, tanpa testing framework.
 - `tailwind.config.ts` — tokens lama: paper/ink/teal/badge-*; fontFamily sans=Inter, serif=Source Serif 4.
 - `globals.css` — base + components (field/btn) + blok `.auth-*` untuk sliding login/signup (DILINDUNGI — jangan dibongkar).

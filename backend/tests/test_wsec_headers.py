@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 EXPECTED = {
-    "strict-transport-security": "max-age=63072000; includeSubDomains",
+    # QA-003 (RUN_ID 3b3f2c18): HSTS 1y tanpa includeSubDomains — zona
+    # situdex.space punya host lain; sinkron dengan kontrak main.py.
+    "strict-transport-security": "max-age=31536000",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY",
     "referrer-policy": "no-referrer",

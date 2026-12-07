@@ -95,7 +95,10 @@ def _fake_client(responses, seen):
         def __exit__(self, *a):
             return False
 
-        def stream(self, method, url):
+        def stream(self, method, url, **kw):
+            # M8b-3 S1 fix (RUN_ID 0d48c6a2): F1 pin — produksi kirim
+            # headers/ekstensi + URL host = IP pin (93.184.216.34 dari
+            # _public_dns), path/host asli tetap terlihat di Host header.
             seen.append(url)
             return responses.pop(0)
 
@@ -113,7 +116,8 @@ def test_redirect_to_other_host_rejected(make_client, monkeypatch):
     h, pid = _setup(c, "https://papers.example.org/a.pdf")
     r = c.post("/api/files/save-paper", json={"paper_id": pid}, headers=h)
     assert r.status_code == 400, r.text
-    assert seen == ["https://papers.example.org/a.pdf"]
+    # F1 pin: host URL request = IP pin, bukan hostname
+    assert seen == ["https://93.184.216.34/a.pdf"], seen
 
 
 def test_same_host_redirect_ok_and_size_cap(make_client, monkeypatch):
@@ -127,7 +131,8 @@ def test_same_host_redirect_ok_and_size_cap(make_client, monkeypatch):
     h, pid = _setup(c, "https://papers.example.org/a.pdf")
     r = c.post("/api/files/save-paper", json={"paper_id": pid}, headers=h)
     assert r.status_code == 201 and r.json()["kind"] == "pdf", r.text
-    assert seen == ["https://papers.example.org/a.pdf", "https://papers.example.org/b.pdf"]
+    # F1 pin: host URL request = IP pin, path tetap
+    assert seen == ["https://93.184.216.34/a.pdf", "https://93.184.216.34/b.pdf"], seen
 
     monkeypatch.setattr(pdf_mod, "MAX_PAPER_BYTES", 10)
     monkeypatch.setattr(pdf_mod.httpx, "Client", _fake_client(

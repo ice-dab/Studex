@@ -87,6 +87,10 @@ def score_paper(paper: Paper) -> CredibilityResult:
     score = 100
     reasons: list[str] = [cite_reason]
 
+    # M8b B4: tier mengikuti skor (High>=75, Medium 50-74, Low<50) via
+    # scoring.tier_of — SATU sumber kebenaran, dites di test_m8b_*.
+    from .scoring import tier_of  # local import: scoring imports credibility
+
     # Retraction: hard warning (PRD: retracted paper gets a clear warning).
     if paper.is_retracted:
         score -= 50
@@ -134,4 +138,5 @@ def score_paper(paper: Paper) -> CredibilityResult:
         metadata_complete=complete,
         reasons=reasons,
         narrative=narrative,
+        tier=tier_of(score),
     )

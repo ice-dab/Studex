@@ -204,6 +204,9 @@
   --hairline: #D4D1C3;
   --field-border: #8F8C7E;
   --error: #B3261E;
+  /* Situdex brand (concept-2): teal + aksen merah tua; wordmark serif Newsreader/Lora. */
+  --brand-teal: #0E6F59;
+  --brand-accent: #A3291F;
   --disabled-bg: #EDEBE1;
   --disabled-text: #9A978A;
   /* Fill the viewport: root layout's <main> padding is negated on all sides. */
@@ -285,9 +288,24 @@
 .ax-wordmark {
   font-family: var(--font-newsreader), Georgia, serif;
   font-size: 26px;
-  color: var(--ink);
+  color: var(--brand-teal);
   text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
+/* Situdex concept-2: simbol buku+lensa sebelum wordmark; "ex" merah tua. */
+.ax-wordmark::before {
+  content: "";
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  background: currentColor;
+  -webkit-mask: url("/logo-symbol.svg") no-repeat center / contain;
+  mask: url("/logo-symbol.svg") no-repeat center / contain;
+}
+.ax-wordmark-ex { color: var(--brand-accent); }
 .ax-dot { color: var(--green); }
 .ax-brand-eyebrow {
   font-family: var(--font-jetbrains), ui-monospace, monospace;
@@ -606,6 +624,37 @@
   margin: 0;
 }
 
+/* Social sign-in (Neon Auth): Google + Microsoft, gaya mengikuti §9 (52px, paper, ink). */
+.ax-social {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ax-social-btn {
+  height: 52px;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--paper);
+  border: 1px solid var(--field-border);
+  border-radius: 0;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.ax-social-btn:hover { border-color: var(--ink-2); }
+.ax-social-btn:disabled { cursor: not-allowed; opacity: 0.7; }
+.ax-social-btn:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.ax-social-btn svg { flex: none; }
+
 /* Transitions are driven by AuthShell (WAAPI). First load / refresh: NO animation. */
 /* §10 reduced motion: no slide, no rise, no rotation. */
 @media (prefers-reduced-motion: reduce) {
@@ -630,6 +679,14 @@
   margin: calc(-1 * (1.5rem + 0.5rem)) calc(50% - 50vw) -1.5rem;
   width: 100vw;
   padding: 0;
+}
+
+/* BUG1: 100vw includes the vertical scrollbar width, so a long landing page
+   overflowed ~15px -> horizontal scrollbar. Clip it at the root: the shell
+   stays full-bleed, the sub-scrollbar-width overshoot is trimmed, and
+   scrollWidth never exceeds the viewport. */
+html:has(.l2-shell) {
+  overflow-x: clip;
 }
 
 @media (max-width: 767px) {
@@ -679,6 +736,22 @@
     scroll-behavior: auto;
   }
   .marquee-track {
+    animation: none;
+  }
+}
+
+/* RUN_ID=s2ui-20261207-owl: transisi masuk konten route project (chat +
+   research) — fade + rise 8px, 200ms fast-out. Compositing-friendly
+   (opacity + transform saja). Reduced-motion: OFF. */
+@keyframes fade-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+.fade-rise {
+  animation: fade-rise 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fade-rise {
     animation: none;
   }
 }

@@ -4,8 +4,8 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import { ACCEPTED_EXTS } from "../../../lib/accepted.ts";
 
-const ACCEPTED_EXTS = ["pdf", "md", "txt", "docx"];
 const MAX_MB = 25;
 
 function fileExt(name) {
@@ -33,7 +33,7 @@ function validateQuestion(q) {
 }
 
 function modeLabel(mode) {
-  if (mode === "ilmu") return "ILMU (internal, free)";
+  if (mode === "ilmu") return "ILMU (internal)";
   return "extractive mode (no AI)";
 }
 
@@ -53,6 +53,7 @@ test("fileExt lowercases and handles no-ext", () => {
 test("validateFile accepts supported types and rejects others", () => {
   assert.equal(validateFile("a.pdf", 10), null);
   assert.equal(validateFile("a.docx", 0), null);
+  assert.equal(validateFile("deck.pptx", 10), null); // BUG5: pptx now accepted (BE /ask supports it)
   assert.match(validateFile("a.png", 10)?.message ?? "", /Unsupported/);
 });
 
@@ -68,7 +69,7 @@ test("validateQuestion: empty, whitespace, too long, ok", () => {
 });
 
 test("modeLabel is honest per contract", () => {
-  assert.equal(modeLabel("ilmu"), "ILMU (internal, free)");
+  assert.equal(modeLabel("ilmu"), "ILMU (internal)");
   assert.equal(modeLabel("extractive"), "extractive mode (no AI)");
   assert.equal(modeLabel("anything-else"), "extractive mode (no AI)");
 });

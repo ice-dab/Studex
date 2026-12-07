@@ -18,15 +18,31 @@ export interface CredibilityResult {
   metadata_complete: boolean;
   reasons: string[];
   narrative: string;
+  /** M8b B4: tier server-side (High>=75, Medium 50-74, Low<50) — satu sumber
+   *  kebenaran; FE tidak boleh menderivasi tier dari citation_band. */
+  tier?: "High" | "Medium" | "Low";
+  /** S1 W4 FIX-3: breakdown v2 dari BE (score_paper_v2) — JANGAN baca
+   *  `c.breakdown` polos; BE menaruh komponen di score_v2.breakdown. */
+  score_v2?: ScoreV2;
 }
 
 export interface SearchRequest {
   query: string;
+  /** S1: limit BE default 25, maks 100 (validasi BE). */
+  limit?: number;
 }
 
 export interface SearchResponse {
   query: string;
+  /** S1 (kontrak terkunci): query hasil terjemahan BE, null bila tidak diterjemahkan. */
+  translated_query?: string | null;
+  /** S1 (kontrak terkunci): kode bahasa terdeteksi BE, null bila tidak diketahui. */
+  detected_language?: string | null;
   results: Paper[];
+  /** M8b B4f: sumber gagal/terdegradasi ({source, reason}) — FE menampilkan
+   *  "sumber X tidak tersedia", bukan fallback sampah. */
+  source_errors?: { source: string; reason: string }[];
+  queries?: string[];
 }
 
 export interface HealthResponse {

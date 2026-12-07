@@ -1,0 +1,53 @@
+// RUN_ID=9589b4c6-60c1-40c2-864c-ef520504cf37
+// M8b: teks pop-up Sources (tab Sources + tombol header). Pasangan [EN, MS].
+import type { Pair } from "./copy";
+
+export const S = {
+  sourcesBtn: ["Sources", "Sumber"],
+  sourcesBtnA11y: ["Sources and resources", "Sumber dan bahan"],
+  openSources: ["Open sources", "Buka sumber"],
+  dialogTitle: ["Sources", "Sumber"],
+  tabDocs: ["Resources", "Bahan"],
+  tabSources: ["Sources", "Sumber"],
+  relevance: ["Relevance", "Relevansi"],
+  credibility: ["Credibility", "Kredibilitas"],
+  citations: ["Citations", "Sitasi"],
+  summarize: ["Summarize", "Ringkaskan"],
+  summarizing: ["Summarizing…", "Meringkaskan…"],
+  retry: ["Try again", "Coba lagi"],
+  citeBtn: ["Cite", "Kutip"],
+  citeHeading: ["Copy citation", "Salin sitasi"],
+  citeStyle: ["Style", "Gaya"],
+  copy: ["Copy", "Salin"],
+  copied: ["Copied", "Tersalin"],
+  copyFail: ["Could not copy. Select the text and copy manually.", "Tidak dapat menyalin. Pilih teks lalu salin manual."],
+  prisma: ["PRISMA flow", "Aliran PRISMA"],
+  sourcesEmpty: ["No sources yet. Run a Literature Search in chat, then save papers here.", "Belum ada sumber. Jalankan Literature Search di sembang, lalu simpan kertas di sini."],
+  sourcesLoading: ["Loading sources", "Memuatkan sumber"],
+  sourcesErr: ["Could not load sources.", "Sumber tidak dapat dimuatkan."],
+  sourceUnavailable: ["is not available right now.", "tidak tersedia sekarang."],
+  // S1 UX-copy: jangan tampilkan reason mentah (429/rate limited) — pesan ramah.
+  sourceFallback: ["Source unavailable — showing results from other sources.", "Sumber tidak tersedia — menampilkan hasil dari sumber lain."],
+  searchedAs: ["Searched as", "Dicari sebagai"],
+  degraded: ["Shown without relevance ranking.", "Ditampilkan tanpa pemeringkatan relevansi."],
+  openInSources: ["Open in Sources", "Buka di Sources"],
+  litFound: ["papers found", "kertas ditemui"],
+  sourceErrRetry: ["Some sources failed. Results may be incomplete.", "Sebahagian sumber gagal. Hasil mungkin tidak lengkap."],
+  // M8b R3 poin 21: Tanya relevansi
+  askRelevance: ["Ask relevance", "Tanya relevansi"],
+  askingRelevance: ["Checking relevance…", "Menyemak relevansi…"],
+  relevanceAnswer: ["Relevance check", "Semakan relevansi"],
+  coveredConcepts: ["Concepts covered", "Konsep tercakup"],
+  missingConcepts: ["Concepts missing", "Konsep hilang"],
+  recInclude: ["Recommendation: include this in your project", "Pendirian: masukkan ke projek anda"],
+  recSkip: ["Recommendation: look for another paper", "Pendirian: cari kertas lain"],
+  mockNote: ["Offline estimate — the server relevance check is not live yet.", "Anggaran luar talian — semakan relevansi pelayan belum aktif."],
+  relErr: ["Could not check relevance. Try again.", "Relevansi tidak dapat disemak. Cuba lagi."],
+  origLang: ["Original language", "Bahasa asal"],
+  showTranslation: ["Show translated title & abstract", "Tunjuk terjemahan judul & abstrak"],
+  hideTranslation: ["Hide translation", "Sembunyi terjemahan"],
+  // M8b R3 B8: ingest URL di chat
+  readingPage: ["Reading the page…", "Membaca halaman…"],
+  sourceQuote: ["Ingested from the page you shared", "Terambil daripada halaman yang anda kongsi"],
+  noIngest: ["The page could not be read, so the answer below is general.", "Halaman tidak dapat dibaca, jadi jawapan di bawah adalah umum."],
+} satisfies Record<string, Pair>;

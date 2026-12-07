@@ -8,6 +8,7 @@ import { clearSession } from "@/lib/auth";
 import { ErrorBlock, PageHead, PageShell } from "@/components/v2/PageShell";
 import type { ProfileInput } from "@/lib/types";
 import { ProfileSection } from "@/components/profile/ProfileSection";
+import { AccountSection } from "@/components/m8/AccountSection";
 
 export default function SettingsPage() {
   const { lang, setLang, t } = useLang();
@@ -153,7 +154,7 @@ export default function SettingsPage() {
         <h2 id="set-lang-h" className="v2-h3">
           {t("set.language")}
         </h2>
-        <div role="group" aria-label={t("set.language")} className="flex overflow-hidden rounded-[6px] border border-[#8F8C7E]">
+        <div role="group" aria-label={t("set.language")} className="flex overflow-hidden rounded-[8px] border border-[#8F8C7E]">
           {(["en", "ms"] as const).map((l) => (
             <button
               key={l}
@@ -169,6 +170,7 @@ export default function SettingsPage() {
           ))}
         </div>
       </section>
+      <AccountSection />
     </PageShell>
   );
 }

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- lens of research -->
+  <circle cx="64" cy="42" r="26" fill="none" stroke="#0E6F59" stroke-width="7"/>
+  <line x1="64" y1="68" x2="64" y2="80" stroke="#0E6F59" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="55" cy="35" r="5.5" fill="#A3291F"/>
+  <!-- open book -->
+  <path d="M62 74 C48 66 32 66 20 72 L20 108 C32 102 48 102 62 110 Z" fill="#0E6F59"/>
+  <path d="M66 74 C80 66 96 66 108 72 L108 108 C96 102 80 102 66 110 Z" fill="#0E6F59"/>
+</svg>

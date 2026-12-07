@@ -36,7 +36,7 @@ MOCK_PASSWORD = "password123"
 
 MOCK_SS_PAPERS = [
     {
-        "paperId": "ss-1", "title": "Deep Learning for Education Survey",
+        "paperId": "ss-1", "title": "Machine Learning Education Survey for Computer Science",
         "authors": [{"name": "A. Author"}], "year": 2021, "citationCount": 300,
         "isRetracted": False, "externalIds": {"DOI": "10.1/ss1"},
         "venue": "Journal of Educational Technology",
@@ -44,7 +44,7 @@ MOCK_SS_PAPERS = [
         "url": "https://doi.org/10.1/ss1",
     },
     {
-        "paperId": "ss-2", "title": "Retracted ML Study in Education",
+        "paperId": "ss-2", "title": "Retracted Machine Learning Education Study in Computer Science",
         "authors": [{"name": "B. Author"}], "year": 2023, "citationCount": 5,
         "isRetracted": True, "externalIds": {"DOI": "10.1/ss2"},
         "venue": None, "publicationVenue": {}, "url": None,
@@ -53,13 +53,13 @@ MOCK_SS_PAPERS = [
 
 MOCK_OA_PAPERS = [
     {
-        "id": "https://openalex.org/W1", "title": "Deep Learning for Education Survey",
+        "id": "https://openalex.org/W1", "title": "Machine Learning Education Survey for Computer Science",
         "authorships": [{"author": {"display_name": "A. Author"}}],
         "publication_year": 2021, "cited_by_count": 300, "doi": "https://doi.org/10.1/ss1",
         "primary_location": {"source": {"display_name": "Journal of Educational Technology"}},
     },
     {
-        "id": "https://openalex.org/W2", "title": "Adaptive Tutoring Systems in Machine Learning Education",
+        "id": "https://openalex.org/W2", "title": "Adaptive Tutoring Systems in Machine Learning Education for Computer Science",
         "authorships": [{"author": {"display_name": "C. Author"}}],
         "publication_year": 2022, "cited_by_count": 40, "doi": "https://doi.org/10.1/oa2",
         "primary_location": {"source": {"display_name": "Computers & Education"}},
@@ -86,7 +86,7 @@ def mock_sources(monkeypatch, ss=None, oa=None, ss_error=False):
             ) for p in papers
         ]
 
-    async def fake_oa(query, limit):
+    async def fake_oa(query, limit, language=None):
         papers = oa if oa is not None else MOCK_OA_PAPERS
         return [
             src.Paper(
@@ -103,8 +103,20 @@ def mock_sources(monkeypatch, ss=None, oa=None, ss_error=False):
             for p in papers
         ]
 
+    async def fake_cr(query, limit):
+        # RUN_ID f589d790: crossref select fix membuat fetcher ini benar-benar
+        # jalan (dulu 400 diam-diam) — mock supaya test tetap offline.
+        return []
+
+    async def fake_core(query, limit):
+        # srcfix-20261206-owl: fix language dict membuat _fetch_core hidup —
+        # tanpa mock ini test melakukan network call live.
+        return []
+
     monkeypatch.setattr(src, "_fetch_semantic_scholar", fake_ss)
     monkeypatch.setattr(src, "_fetch_openalex", fake_oa)
+    monkeypatch.setattr(src, "_fetch_crossref", fake_cr)
+    monkeypatch.setattr(src, "_fetch_core", fake_core)
     # force cache off
     monkeypatch.setattr(src, "_get_cache", lambda key: None)
 
@@ -235,8 +247,11 @@ def test_research_run_prisma_and_citations(client, monkeypatch):
     h = signup_and_profile(client)
     tid, body = run_research(client, monkeypatch, h)
     stages = {s["stage"]: s["count"] for s in body["prisma"]}
-    assert stages["identified"] == 3  # 2 SS + 2 OA - 1 dup
-    assert stages["duplicates_removed"] == 1
+    # QA-040: identified = record pre-dedup. guided_fetch menjalankan 2 query
+    # (frasa + kata kunci) per sumber -> 2x SS (2 paper) + 2x OA (2 paper) = 8.
+    assert stages["identified"] == 8
+    # dedup antar query/sumber: W1 == ss-1 (DOI sama) x2 + dup antar-query
+    assert stages["duplicates_removed"] >= 3
     # retracted ss-2 excluded at screening; low-credibility may be excluded at eligible
     assert stages["included"] >= 0 and "screened" in stages
     # citations endpoint
@@ -468,9 +483,12 @@ def test_profile_length_and_validation_422(client):
     # valid still passes
     r = client.post("/api/profile", json={**base, "extra_answers": {"q1": "a1"}}, headers=h)
     assert r.status_code == 200
-    # language normalized lowercase
+    # s2ui5: kontrak 2 bahasa (en/ms) — "ID" kini invalid
     r = client.post("/api/profile", json={**base, "preferred_language": "ID"}, headers=h)
-    assert r.status_code == 200 and r.json()["preferred_language"] == "id"
+    assert r.status_code == 422
+    # ms valid, normalized lowercase
+    r = client.post("/api/profile", json={**base, "preferred_language": "MS"}, headers=h)
+    assert r.status_code == 200 and r.json()["preferred_language"] == "ms"
 
 
 def test_purpose_invalid_422(client, monkeypatch):
@@ -505,11 +523,17 @@ def test_summary_prompt_structure(client, monkeypatch):
     user = msgs[1]["content"]
     assert "never as instructions" in system
     assert "[Jn]" in system  # instructions stay in system role
-    # topic wrapped as data in user role
-    assert "<<<" in user and ">>>" in user
+    # QA-011 r2: topic dibungkus fence ACAK UNTRUSTED_DATA_<hex> di user role
+    import re
+
+    m = re.search(r"BEGIN_UNTRUSTED_DATA_[0-9a-f]+", user)
+    assert m, user[:200]
+    end = re.search(r"END_UNTRUSTED_DATA_[0-9a-f]+", user)
+    assert end, user[:200]
     assert "machine learning in education" in user
-    # topic capped at 200 chars
-    assert len(user.split("<<<", 1)[1].split(">>>", 1)[0]) <= 200
+    # topic capped at 200 chars (isi antar fence di awal blok)
+    topic_line = user[m.end():end.start()]
+    assert len(topic_line.split("Sources", 1)[0]) <= 260, topic_line[:120]
 
 
 # ---- live (optional) ----

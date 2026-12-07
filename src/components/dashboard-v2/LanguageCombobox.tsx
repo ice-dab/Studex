@@ -84,7 +84,7 @@ export function LanguageCombobox({
         onBlur={() => { setTimeout(() => setOpen(false), 120); }}
         onChange={(e) => { setQuery(e.target.value); setOpen(true); if (e.target.value.trim()) onChange(e.target.value.trim()); }}
         onKeyDown={onKeyDown}
-        className="h-11 w-full max-w-[280px] cursor-text rounded-[6px] border border-[#DCDAD0] bg-[#FFFFFF] px-3 text-[14px] text-[#1A1A18] transition-colors duration-[120ms] placeholder:text-[#5C5B53] hover:border-[#B9B7AB] focus:w9-focus focus:border-[#0E6F59] disabled:cursor-not-allowed disabled:opacity-60"
+        className="h-11 w-full max-w-[280px] cursor-text rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] px-3 text-[14px] text-[#1A1A18] transition-colors duration-[120ms] placeholder:text-[#5C5B53] hover:border-[#B9B7AB] focus:w9-focus focus:border-[#0E6F59] disabled:cursor-not-allowed disabled:opacity-60"
       />
       {open && (
         <ul
@@ -92,7 +92,7 @@ export function LanguageCombobox({
           id={`${uid}-list`}
           role="listbox"
           aria-label={quickPickLabel}
-          className="absolute left-0 top-[46px] z-20 w-[min(280px,100%)] overflow-hidden rounded-[6px] border border-[#DCDAD0] bg-[#FFFFFF] py-1 shadow-[0_6px_18px_rgba(26,26,24,0.10)]"
+          className="absolute left-0 top-[46px] z-20 w-[min(280px,100%)] overflow-hidden rounded-[8px] border border-[#DCDAD0] bg-[#FFFFFF] py-1 shadow-[0_6px_18px_rgba(26,26,24,0.10)]"
         >
           {picks.map((p) => (
             <li key={p.value} role="option" aria-selected={value === p.value} tabIndex={-1}

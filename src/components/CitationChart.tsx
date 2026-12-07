@@ -8,19 +8,28 @@ export function CitationChart({ stats }: { stats: Record<string, number> }) {
   const entries = Object.entries(stats)
     .map(([year, count]) => ({ year: Number(year), count }))
     .filter((e) => Number.isFinite(e.year) && Number.isFinite(e.count))
+    .filter((e) => e.count > 0)
     .sort((a, b) => a.year - b.year);
   if (entries.length === 0) return null;
 
-  const max = Math.max(...entries.map((e) => e.count), 1);
+  // s2uifinalfe2: rentang penuh min..max tahun BER-DATA — tahun absen dalam
+  // rentang dirender 0 (bukan chart 1993-2026 padahal data 2022-2026).
+  const first = entries[0].year;
+  const last = entries[entries.length - 1].year;
+  const byYear = new Map(entries.map((e) => [e.year, e.count]));
+  const bars: { year: number; count: number }[] = [];
+  for (let y = first; y <= last; y++) bars.push({ year: y, count: byYear.get(y) ?? 0 });
+
+  const max = Math.max(...bars.map((e) => e.count), 1);
   const pct = (n: number) => `${Math.max((n / max) * 100, 2)}%`;
 
   return (
     <figure className="v2-card p-5">
       <figcaption className="v2-eyebrow mb-4">{t("topic.chartTitle")}</figcaption>
-      <div className="overflow-x-auto" role="img" aria-label={`${t("topic.chartTitle")}: ${entries.map((e) => `${e.year} ${e.count}`).join(", ")}`}>
+      <div className="overflow-x-auto" role="img" aria-label={`${t("topic.chartTitle")}: ${bars.map((e) => `${e.year} ${e.count}`).join(", ")}`}>
         <ul className="flex min-w-max items-end gap-2" style={{ height: "160px" }}>
-          {entries.map((e) => (
-            <li key={e.year} className="flex h-full min-w-[28px] flex-1 flex-col justify-end">
+          {bars.map((e) => (
+            <li key={e.year} className="flex h-full w-[36px] flex-col justify-end">
               <div
                 className="v2-bar"
                 style={{ height: pct(e.count) }}
@@ -30,8 +39,8 @@ export function CitationChart({ stats }: { stats: Record<string, number> }) {
           ))}
         </ul>
         <ul className="mt-2 flex min-w-max gap-2">
-          {entries.map((e) => (
-            <li key={e.year} className="v2-meta min-w-[36px] flex-1 text-center">
+          {bars.map((e) => (
+            <li key={e.year} className="v2-meta w-[36px] text-center">
               {e.year}
             </li>
           ))}
@@ -50,7 +59,7 @@ export function CitationChart({ stats }: { stats: Record<string, number> }) {
             </tr>
           </thead>
           <tbody>
-            {entries.map((e) => (
+            {bars.map((e) => (
               <tr key={e.year}>
                 <td>{e.year}</td>
                 <td>{e.count}</td>
@@ -59,7 +68,7 @@ export function CitationChart({ stats }: { stats: Record<string, number> }) {
           </tbody>
         </table>
       </details>
-      <p className="sr-only">{fmt(t("topic.papersListed"), { n: entries.reduce((s, e) => s + e.count, 0) })}</p>
+      <p className="sr-only">{fmt(t("topic.papersListed"), { n: bars.reduce((s, e) => s + e.count, 0) })}</p>
     </figure>
   );
 }

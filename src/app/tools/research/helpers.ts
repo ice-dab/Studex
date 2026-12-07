@@ -2,9 +2,8 @@
 // Pure helpers for the Research Assistant page (/app/tools/research).
 // Kept UI-free so they can be unit-tested with node --test.
 
-export const ACCEPTED_EXTS = ["pdf", "md", "txt", "docx"] as const;
-export const MAX_MB = 25;
-
+import { ACCEPTED_EXTS, MAX_MB } from "@/lib/accepted";
+export { ACCEPTED_EXTS, MAX_MB };
 export interface PickError {
   message: string;
 }
@@ -35,7 +34,7 @@ export function validateQuestion(q: string): PickError | null {
 
 // Honest mode label — locked contract: mode is "ilmu" | "extractive".
 export function modeLabel(mode: string): string {
-  if (mode === "ilmu") return "ILMU (internal, free)";
+  if (mode === "ilmu") return "ILMU (internal)";
   return "extractive mode (no AI)";
 }
 

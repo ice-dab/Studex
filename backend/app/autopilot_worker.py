@@ -47,15 +47,31 @@ _runs: set[str] = set()  # run ids claimed by THIS process (in-memory only)
 def _emit(db, run: AutopilotRun, type: str, stage: str | None = None,
           activity_id: str | None = None, payload: dict | list | None = None) -> RunEvent:
     """Append one event; seq = max(seq)+1 per run. Transactional with the
-    caller's commit. Immutable: never updated or deleted."""
-    last = db.query(RunEvent.seq).filter(RunEvent.run_id == run.id) \
-        .order_by(RunEvent.seq.desc()).first()
-    ev = RunEvent(run_id=run.id, seq=(last[0] + 1) if last else 1,
-                  type=type, stage=stage, activity_id=activity_id,
-                  payload=payload or {})
-    db.add(ev)
-    db.flush()  # multiple _emit per transaction must see each other's seq
-    return ev
+    caller's commit. Immutable: never updated or deleted.
+
+    QA-026 race: two writers (route vs worker) both SELECT max(seq)+1 then
+    INSERT -> UNIQUE(run_id,seq). Retry a few times inside THIS transaction:
+    after db.rollback() the flush'd (conflicting) event is gone, run needs
+    refresh only if already-mutated; safe because callers re-emit from a
+    clean state (stage_started path rolls back before retry)."""
+    from sqlalchemy.exc import IntegrityError
+
+    for _ in range(5):
+        last = db.query(RunEvent.seq).filter(RunEvent.run_id == run.id) \
+            .order_by(RunEvent.seq.desc()).first()
+        ev = RunEvent(run_id=run.id, seq=(last[0] + 1) if last else 1,
+                      type=type, stage=stage, activity_id=activity_id,
+                      payload=payload or {})
+        db.add(ev)
+        try:
+            db.flush()  # multiple _emit per transaction must see each other's seq
+            return ev
+        except IntegrityError:
+            # another writer committed a higher seq between our SELECT and
+            # INSERT — rollback our flush and retry with the fresh max(seq).
+            db.rollback()
+            db.refresh(run)
+    raise RuntimeError("run_events seq race: retried too many times")
 
 
 def _heartbeat(run_id: str) -> None:
@@ -99,7 +115,14 @@ def start_worker() -> None:
 
 
 def stop_worker() -> None:
+    # H1 final: fixture reload swaps SessionLocal to a new DB; the old loop
+    # thread keeps running against the stale engine. Join it and clear _thread
+    # so the next start_worker() binds the reloaded DB (QA-026 flaky root cause).
+    global _thread
     _stop_event.set()
+    if _thread is not None:
+        _thread.join(timeout=5)
+        _thread = None
 
 
 def _worker_loop() -> None:
@@ -133,6 +156,7 @@ def _run_one_safe(run_id: str) -> None:
     try:
         _run_one(run_id)
     except Exception as e:  # noqa: BLE001 — any worker crash = failed run, no stacktrace to client
+        log.exception("autopilot run crashed: %s", run_id)
         db = SessionLocal()
         try:
             run = db.get(AutopilotRun, run_id)
@@ -175,8 +199,10 @@ def _run_one(run_id: str) -> None:
         while True:
             db.refresh(run)
             if run.status == "paused":
-                _emit(db, run, "run_paused", payload={"actor": "user"})
-                db.commit()
+                # K1/W19 event-gap: run_paused/run_resumed di-emit oleh ROUTE
+                # pause/resume saat transisi terjadi. Pause yang land di tengah
+                # satu stage (worker fast-mode) tidak pernah terlihat di loop
+                # boundary ini — worker emit di sini = event hilang dari stream.
                 _wait_while_paused(run_id)
                 continue
             if run.status == "stopped":
@@ -191,7 +217,9 @@ def _run_one(run_id: str) -> None:
             completed = state.get("completed_stages", [])
             pending = [s for s in STAGES if s not in completed]
             if not pending:
-                _finalize_completed(db, run)
+                if not _finalize_completed(db, run):
+                    db.rollback()
+                    return
                 db.commit()
                 return
             stage = pending[0]
@@ -295,7 +323,13 @@ def _wait_while_paused(run_id: str) -> None:
             db.close()
 
 
-def _finalize_completed(db, run: AutopilotRun) -> None:
+def _finalize_completed(db, run: AutopilotRun) -> bool:
+    # K1 last-write-wins race: route /stop bisa COMMIT 'stopped' di antara
+    # pembacaan run (stale 'running') dan finalize ini. Refresh dulu; bila
+    # status sudah bukan 'running', finalize batal (tidak menimpa stopped).
+    db.refresh(run)
+    if run.status != "running":
+        return False
     state = run.state or {}
     ver = state.get("stage_results", {})
     _emit(db, run, "run_completed", payload={
@@ -303,3 +337,4 @@ def _finalize_completed(db, run: AutopilotRun) -> None:
         "stages_completed": len(STAGES)})
     run.status = "completed"
     run.finished_at = _utcnow()
+    return True

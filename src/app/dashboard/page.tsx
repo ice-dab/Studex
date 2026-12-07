@@ -1,7 +1,7 @@
 import { DashboardApp } from "@/components/dashboard-v2/DashboardApp";
 // RUN_ID=b06d9d00-43c0-4ff9-bf1b-a803488b8f26
 
-export const metadata = { title: "Studex — Dashboard" };
+export const metadata = { title: "Dashboard" };
 
 export default function DashboardPage() {
   return <DashboardApp />;
