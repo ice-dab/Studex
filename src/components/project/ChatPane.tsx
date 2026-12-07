@@ -263,7 +263,13 @@ export function ChatPane({
     setMenuOpen(next);
     if (next) {
       setSessions(null);
-      getSessionSummaries(wid, pid).then((r) => setSessions(r.sessions)).catch((e) => { if (!onAuthError(e)) setSessions([]); });
+      // RUN_ID=s2uifix-general2-20261207-owl FIX 404 dropdown history chat
+      // General: scope workspace (pid='general' dari AppChrome) -> endpoint
+      // lama /projects/general/ask/sessions tidak ada (404). Tanpa pid ->
+      // GET /api/workspaces/{wid}/ask/sessions (BE 200). Jalur project
+      // tetap pakai pid (JANGAN diubah).
+      const pidForSessions = scope === "workspace" ? undefined : pid;
+      getSessionSummaries(wid, pidForSessions).then((r) => setSessions(r.sessions)).catch((e) => { if (!onAuthError(e)) setSessions([]); });
     }
   };
   const openSession = async (sid: string) => {
