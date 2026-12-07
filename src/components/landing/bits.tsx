@@ -1,7 +1,10 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+import { motion, useInView, useReducedMotion, useAnimationControls } from "framer-motion";
 import { useLang } from "@/i18n";
 import { TIER_LABEL, type Tier } from "./data";
+import { SIGNAL_FILL } from "./motion";
 
 /* ---------- Icons (inline stroke, 24 viewBox, lucide-style) ---------- */
 const PATHS: Record<string, React.ReactNode> = {
@@ -51,14 +54,45 @@ export function TierBadge({ tier, score, solid = false, icon = true, lang, flagL
 }
 
 /* ---------- Score donut ---------- */
+// RUN_ID=hero-20261207-owl spec §4: when the panel scrolls into view
+// (useInView once), the score ring animates strokeDashoffset from full
+// circumference to the score fraction. Reduced motion: final state as-is.
+// Re-run from full circumference whenever the paper changes: the ring is
+// NOT remounted via key (round-2 fix — a mid-reveal remount permanently
+// dropped it at initial state); controls.set + controls.start replay the
+// fill declaratively on score change.
 export function ScoreDonut({ score, color, size = 96, stroke = 7, sub }: { score: number; color: string; size?: number; stroke?: number; sub?: string }) {
+  const wrapRef = useRef<SVGSVGElement>(null);
+  const inView = useInView(wrapRef, { amount: 0.4, once: true });
+  const reduced = useReducedMotion();
+  const controls = useAnimationControls();
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const filled = (score / 100) * c;
+
+  useEffect(() => {
+    if (reduced) { controls.set({ strokeDashoffset: 0 }); return; }
+    if (!inView) { controls.set({ strokeDashoffset: c }); return; }
+    controls.set({ strokeDashoffset: c });
+    controls.start({ strokeDashoffset: 0, transition: { duration: SIGNAL_FILL.ringDuration / 1000, ease: "easeOut" } });
+  }, [inView, reduced, score, c, controls]);
+
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`Score ${score} of 100`} className="shrink-0">
+    <svg ref={wrapRef} width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`Score ${score} of 100`} className="shrink-0">
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#E5E3DC" strokeWidth={stroke} />
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${filled} ${c - filled}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+      <motion.circle
+        cx={size / 2}
+        cy={size / 2}
+        r={r}
+        fill="none"
+        stroke={color}
+        strokeWidth={stroke}
+        strokeLinecap="round"
+        transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        strokeDasharray={`${filled} ${c - filled}`}
+        initial={{ strokeDashoffset: c }}
+        animate={controls}
+      />
       <text x="50%" y="47%" dominantBaseline="middle" textAnchor="middle" className="fill-ink2 font-serif" style={{ fontSize: size * 0.3, fontWeight: 500 }}>{score}</text>
       {sub && <text x="50%" y="63%" dominantBaseline="middle" textAnchor="middle" className="fill-inksoft" style={{ fontSize: size * 0.1, fontFamily: "var(--font-jetbrains), monospace" }}>{sub}</text>}
     </svg>
@@ -66,10 +100,34 @@ export function ScoreDonut({ score, color, size = 96, stroke = 7, sub }: { score
 }
 
 /* ---------- Signal bar ---------- */
-export function Bar({ pct, color }: { pct: number; color: string }) {
+// RUN_ID=hero-20261207-owl spec §4: bar fills via scaleX (origin left) with
+// ~120ms stagger per index when scrolled into view; re-runs from 0 whenever
+// the paper changes. Reduced motion: instantly full.
+// Round-2 fix: re-run via AnimationControls.set/start instead of key
+// remount — remounting while Reveal's transition still ran left the fill
+// stuck at scaleX:0 (inView is once:true, so nothing re-triggered it).
+export function Bar({ pct, color, index = 0 }: { pct: number; color: string; index?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref, { amount: 0.4, once: true });
+  const reduced = useReducedMotion();
+  const controls = useAnimationControls();
+
+  useEffect(() => {
+    if (reduced) { controls.set({ scaleX: 1 }); return; }
+    if (!inView) { controls.set({ scaleX: 0 }); return; }
+    controls.set({ scaleX: 0 });
+    controls.start({ scaleX: 1, transition: { duration: SIGNAL_FILL.barDuration / 1000, ease: "easeOut", delay: (index * SIGNAL_FILL.barStagger) / 1000 } });
+  }, [inView, reduced, pct, index, controls]);
+
+  // Static width keeps the fill's target size; scaleX animates it (transform-only).
   return (
-    <div className="h-1 w-full rounded-full bg-line/70" role="presentation">
-      <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: color }} />
+    <div ref={ref} className="h-1 w-full overflow-hidden rounded-full bg-line/70" role="presentation">
+      <motion.div
+        className="h-full origin-left rounded-full"
+        style={{ backgroundColor: color, width: `${pct}%` }}
+        initial={{ scaleX: 0 }}
+        animate={controls}
+      />
     </div>
   );
 }

@@ -7,9 +7,12 @@ import { AvatarField } from "./AvatarField";
 import { getMyProfile, patchMyProfile, setSharedProfile, useSharedProfile, type MyProfile, type ProfilePatch } from "@/lib/profile";
 import { openQuiz } from "./quiz-bus";
 
-interface Form { display_name: string; birth_date: string; education_level: string; field_of_study: string; personalize_ai: boolean }
+interface Form { display_name: string; nickname: string; use_nickname: boolean; birth_date: string; education_level: string; field_of_study: string; personalize_ai: boolean }
 const toForm = (p: MyProfile): Form => ({
   display_name: p.display_name ?? "",
+  nickname: p.nickname ?? "",
+  // BE: use_nickname None -> True (default tercentang).
+  use_nickname: p.use_nickname !== false,
   birth_date: p.birth_date ?? "",
   education_level: p.education_level ?? "",
   field_of_study: p.field_of_study ?? "",
@@ -49,7 +52,7 @@ export function ProfileSection() {
       <div className="v2-card flex max-w-xl flex-col gap-4 p-5 min-[600px]:p-6" aria-hidden="true" data-testid="profile-skeleton">
         <h2 className="v2-h3">{t("p.title")}</h2>
         <span className="v2-skeleton block h-[64px] w-[64px] rounded-full" />
-        {Array.from({ length: 4 }, (_, i) => (
+        {Array.from({ length: 5 }, (_, i) => (
           <span key={i} className="flex flex-col gap-2">
             <span className="v2-skeleton block h-[11px] w-[120px]" />
             <span className="v2-skeleton block h-[44px] w-full" />
@@ -75,6 +78,9 @@ export function ProfileSection() {
     const b = toForm(base);
     const patch: ProfilePatch = {};
     if (form.display_name !== b.display_name) patch.display_name = form.display_name.trim() || null;
+    // S1b #6: nickname maks 60, kosong -> null (validator BE strip -> None).
+    if (form.nickname.trim() !== b.nickname) patch.nickname = form.nickname.trim() || null;
+    if (form.use_nickname !== b.use_nickname) patch.use_nickname = form.use_nickname;
     if (form.birth_date !== b.birth_date) patch.birth_date = form.birth_date || null;
     if (form.education_level !== b.education_level) patch.education_level = form.education_level || null;
     if (form.field_of_study !== b.field_of_study) patch.field_of_study = form.field_of_study.trim() || null;
@@ -104,6 +110,28 @@ export function ProfileSection() {
           {t("p.name")}
           <input className="v2-input" data-testid="p-name" maxLength={60} autoComplete="nickname" value={form.display_name} onChange={(e) => set("display_name", e.target.value)} />
         </label>
+        {/* S1b #6: nickname (maks 60) + kotak centang default tercentang
+            (BE None -> True). Label PERSIS kontrak. */}
+        <label className="v2-label">
+          {t("p.nickname")}
+          <input
+            className="v2-input" data-testid="p-nickname" maxLength={60}
+            autoComplete="nickname" value={form.nickname}
+            aria-describedby="p-nickname-help p-use-nickname"
+            onChange={(e) => set("nickname", e.target.value)}
+          />
+        </label>
+        <p id="p-nickname-help" className="-mt-2 text-[14px] text-[#5C5B53]">{t("p.nicknameHelp")}</p>
+        <div className="flex items-start gap-3">
+          <input
+            id="p-use-nickname" data-testid="p-use-nickname" type="checkbox" role="switch"
+            className="mt-[12px] h-5 w-5 shrink-0 cursor-pointer accent-[#0E6F59]"
+            checked={form.use_nickname} onChange={(e) => set("use_nickname", e.target.checked)}
+          />
+          <label htmlFor="p-use-nickname" className="flex min-h-[44px] cursor-pointer items-center">
+            <span id="p-use-nickname" className="text-[16px] font-medium text-[#1A1A18]">{t("p.useNickname")}</span>
+          </label>
+        </div>
         <label className="v2-label">
           {t("p.birth")}
           <input

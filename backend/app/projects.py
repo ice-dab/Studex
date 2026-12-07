@@ -691,6 +691,11 @@ class PaperDocumentRequest(NoNulModel):
     year: int | None = Field(default=None, ge=1500, le=2100)
     venue: str | None = Field(default=None, max_length=500)
     url: str | None = Field(default=None, max_length=2000)
+    # s2ui7 (RUN_ID=s2ui7-20261207-owl): indikator indexing venue dari hasil
+    # literature search FE (optional, backward compatible; tanpa data = None
+    # -> venue dianggap tidak terindeks, konservatif).
+    is_doaj: bool | None = None
+    venue_h_index: int | None = Field(default=None, ge=0)
 
 
 def _paper_out(row: WorkspaceFile, pid: str) -> dict[str, Any]:
@@ -770,6 +775,8 @@ def add_document_from_paper(pid: str, req: PaperDocumentRequest,
             abstract=((req.abstract or "").strip() or None) or text,
             language=detect_language(req.title or ""),
             credibility=_paper_credibility(req),
+            is_doaj=bool(req.is_doaj or False),  # s2ui7: venue indexing dari request
+            venue_h_index=req.venue_h_index,
             score_explain={"signals": [],
                            "explanation": "Saved from literature search"}))
         db.commit()
@@ -1055,6 +1062,8 @@ def _search_paper_out(p) -> dict:
         "url": getattr(p, "url", None),
         "abstract": getattr(p, "abstract", None),
         "citation_count": getattr(p, "citation_count", None),
+        "is_doaj": bool(getattr(p, "is_doaj", False) or False),  # s2ui7 venue indexing
+        "venue_h_index": getattr(p, "venue_h_index", None),
         "source": getattr(p, "source", None),
         "credibility": getattr(p, "credibility", None),
         # eksplisit: bukan dokumen milik user/project
@@ -1064,12 +1073,25 @@ def _search_paper_out(p) -> dict:
 
 
 async def _literature_search_async(question: str, limit: int = 5,
-                                   context: str = "") -> list[dict]:
+                                   context: str = "",
+                                   year_min: int | None = None) -> list[dict]:
     from .credibility import score_paper  # dipanggil, tidak diubah
     from .relevance import expand_query  # B4: dua query + konteks project
+    from .sources import parse_year_range, recent_years_cutoff
 
     profile = {"research_topic": question, "field": "", "level": "",
                "context": context[:500]}
+    # s2ui8 (RUN_ID=s2uifinal-20261207-owl): default = 5 tahun terakhir;
+    # override tahun/rentang eksplisit user (mis. "papers from 2015") tetap
+    # dipatuhi. profile.year_min = None -> sumber TIDAK memfilter tahun
+    # (override seluruh rentang), tahun tua lewat seperti permintaan user.
+    o_min, _o_max = parse_year_range(question)
+    if year_min is not None:
+        profile["year_min"] = year_min
+    elif o_min is not None:
+        profile["year_min"] = None  # override eksplisit: tanpa default
+    else:
+        profile["year_min"] = recent_years_cutoff()
     fetched = await asyncio.wait_for(guided_fetch(profile, limit=limit),
                                      timeout=SEARCH_TIMEOUT_S)
     out = []
@@ -1087,14 +1109,31 @@ async def _literature_search_async(question: str, limit: int = 5,
     return out
 
 
-def literature_search(question: str, limit: int = 5, context: str = "") -> list[dict]:
+def literature_search(question: str, limit: int = 5, context: str = "",
+                      year_min: int | None = None) -> list[dict]:
     """Jalankan literature search existing; gagal/timeout -> [] (degradasi,
-    respons tetap 200 dengan search_results kosong)."""
+    respons tetap 200 dengan search_results kosong). s2ui8: default 5 tahun
+    terakhir; override eksplisit di question tetap dipatuhi."""
     try:
-        return asyncio.run(_literature_search_async(question, limit, context))
+        return asyncio.run(_literature_search_async(question, limit, context,
+                                                    year_min))
     except Exception as ex:  # noqa: BLE001 — degrade, never 500
         log.warning("ask literature_search degraded (%s: %s)",
                     type(ex).__name__, ex)
+        return []
+
+
+def _papers_json(papers: list) -> list:
+    """s2ui12: papers utk kolom JSON (AskResult.search_results). Field
+    'credibility' bisa berupa objek CredibilityResult (pydantic) — aman untuk
+    respons FastAPI tapi std json.dumps di kolom JSON SQLAlchemy gagal.
+    jsonable_encoder menormalkan; gagal total -> [] (data teks jawaban tetap
+    tersimpan, jangan 500)."""
+    from fastapi.encoders import jsonable_encoder
+    try:
+        return jsonable_encoder(papers)
+    except Exception as ex:  # noqa: BLE001 — degrade, never 500
+        log.warning("ask papers persist degraded (%s: %s)", type(ex).__name__, ex)
         return []
 
 
@@ -1126,6 +1165,36 @@ _ROUTER_DOC = (
     "summarize the document", "summarize this document", "the document",
     "dokumen aktif", "lampiran ini",
 )
+# s2ui13 (RUN_ID=s2uifinal-20261207-owl): intent summarize atas paper
+# TERSIMPAN (ProjectSource scope). Kunci: verb summarize/ringkas +
+# sebutan paper/sumber tersimpan — dicek SEBELUM rule literature supaya
+# "summarize the saved paper(s)" tidak salah jatuh ke intent literature
+# (bug prod). Has_saved_papers dicek pemanggil; tanpa paper tersimpan
+# di scope -> bukan intent ini (jawaban clarify + CTA di jalur ask).
+_ROUTER_SUM_RE = re.compile(
+    r"\b(summari[sz]e|summari[sz]ed|ringkas|ikhtisar|resam)\b", re.IGNORECASE)
+_ROUTER_SAVED_RE = re.compile(
+    r"\b(saved|simpan(?:an)?|disimpan|tersimpan|stored|the papers?|"
+    r"paper(?:s)?\s+(?:itu|tersebut|ini))\b", re.IGNORECASE)
+# s2ui13b: sebutan "saved paper(s)" TANPA verb summarize, scope punya
+# paper tersimpan -> tetap summarize (user implicitly minta itu).
+_ROUTER_SAVED_ONLY_RE = re.compile(
+    r"\b(saved|simpanan|tersimpan|disimpan)\b[^.?!]*\b(paper|papers|"
+    r"jurnal|journal|artikel|literatur|literature)\b", re.IGNORECASE)
+
+
+def _router_wants_saved_summarize(q: str, has_saved_papers: bool) -> bool:
+    """s2ui13: pertanyaan minta ringkasan paper tersimpan (bukan dokumen,
+    bukan literature-cari)? Dipakai KEDUA jalur ask (projects._do_ask +
+    autopilot_sources._do_ask_project)."""
+    if not has_saved_papers:
+        return False
+    if _ROUTER_SUM_RE.search(q) and _ROUTER_SAVED_RE.search(q):
+        return True
+    return bool(_ROUTER_SAVED_ONLY_RE.search(q))
+
+
+
 # kata tanya/petunjuk umum EN+ID — pertanyaan jelas -> chat (rule).
 _ROUTER_CHAT_RE = re.compile(
     r"\b(apa|siapa|bagaimana|kenapa|mengapa|kapan|berapa|which|what|why|how|"
@@ -1286,6 +1355,69 @@ def _clarify_response(db: OrmSession, sess, question: str,
             "missing": [m["key"] for m in (missing or [])]}
 
 
+def _summarize_saved_response(db: OrmSession, sess, question: str,
+                              scope_type: str, scope_id: str,
+                              saved_srcs: list) -> dict:
+    """s2ui13 (RUN_ID=s2uifinal-20261207-owl): respons intent summarize atas
+    paper tersimpan scope. Reuse layanan ringkasan existing
+    (paper_ai.extractive_summary / llm_paper_analysis — SAMA dengan endpoint
+    /sources/{sid}/summarize), digabung per-paper jadi jawaban chat.
+    Tanpa paper tersimpan -> clarify + CTA cari paper (bukan 400, bukan
+    literature). shape respons = kontrak _do_ask (session_id/answer/mode/
+    citations/search_results/papers/sources_link/clarify_options)."""
+    import asyncio as _aio
+
+    from .paper_ai import (LLM_SUMMARY_TIMEOUT_S, extractive_summary,
+                           llm_available, llm_paper_analysis)
+
+    def _blank(**extra) -> dict:
+        return {"session_id": sess.id, "citations": [],
+                "skipped_files": None, "grounded": False,
+                "degraded_reason": None, "search_results": [],
+                "sources_link": _sources_link(scope_type, scope_id),
+                "sources_count": len(saved_srcs), **extra}
+
+    if not saved_srcs:
+        answer = ("Belum ada paper tersimpan di scope ini, jadi belum ada "
+                  "yang bisa diringkas. Cari paper dulu lewat chat "
+                  "(mis. \"cari paper tentang <topikmu>\") atau Research, "
+                  "lalu minta ringkasan lagi.")
+        db.add(AskResult(session_id=sess.id, question=question, answer=answer,
+                         mode="clarify", citations=[]))
+        db.commit()
+        return _blank(answer=answer, mode="clarify", papers=[],
+                      clarify_options=["literature", "chat"])
+
+    per_paper: list[dict] = []
+    for s in saved_srcs[:10]:
+        title, abstract = s.title or "", s.abstract or ""
+        analysis = None
+        if llm_available():
+            try:
+                analysis = _aio.run(_aio.wait_for(
+                    llm_paper_analysis(title, abstract, ""),
+                    timeout=LLM_SUMMARY_TIMEOUT_S))
+            except Exception:  # noqa: BLE001 — degrade extractive
+                analysis = None
+        if analysis is None:
+            analysis = extractive_summary(title, abstract)
+        per_paper.append({"source_id": s.id, "title": title,
+                          "year": s.year, "doi": s.doi,
+                          "summary": analysis.get("summary")
+                          or analysis})
+    n = len(per_paper)
+    answer = (f"Ringkasan {n} paper tersimpan:\n" +
+              "\n\n".join(
+                  f"- {p['title']}"
+                  f"{' (' + str(p['year']) + ')' if p['year'] else ''}: "
+                  f"{(p['summary'] if isinstance(p['summary'], str) else p['summary'].get('objective', ''))[:400]}"
+                  for p in per_paper))
+    db.add(AskResult(session_id=sess.id, question=question, answer=answer,
+                     mode="summarize", citations=[]))
+    db.commit()
+    return _blank(answer=answer, mode="summarize", papers=per_paper)
+
+
 def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
             req: AskScopedRequest) -> dict:
     if req.session_id:
@@ -1318,6 +1450,27 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
     if wid is None:
         raise HTTPException(status_code=404, detail="Session not found")
     docs = _scope_docs(db, wid, pid)
+
+    # s2ui13 (RUN_ID=s2uifinal-20261207-owl): summarize paper TERSIMPAN.
+    # Dicek SEBELUM router intent supaya "summarize the saved paper(s)"
+    # tidak salah jatuh ke intent literature (bug prod). Scope project =
+    # source project itu; scope workspace = gabungan source project-nya.
+    _sum_q = re.sub(r"https?://\S+\.\S*|www\S+", " ",
+                    (req.question or "").lower())
+    saved_srcs = _scope_sources(db, wid, pid)
+    if _router_wants_saved_summarize(_sum_q, bool(saved_srcs)):
+        out = _summarize_saved_response(db, sess, req.question, scope_type,
+                                        scope_id, saved_srcs)
+        out["intent"] = "summarize"
+        out["router"] = {"method": "rule", "confidence": 0.95}
+        return out
+    if (_ROUTER_SUM_RE.search(_sum_q) and _ROUTER_SAVED_RE.search(_sum_q)
+            and not saved_srcs):
+        out = _summarize_saved_response(db, sess, req.question, scope_type,
+                                        scope_id, saved_srcs)  # clarify+CTA
+        out["intent"] = "summarize"
+        out["router"] = {"method": "rule", "confidence": 0.9}
+        return out
 
     # S1 F1: router intent — chat tunggal (dropdown FE dihapus). Rule dulu,
     # ambigu -> ILMU (timeout 3s), gagal -> clarify (bertanya balik).
@@ -1383,7 +1536,8 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
         answer = (f"Ditemukan {n} paper tentang "
                   f"\"{(req.question or '')[:120]}\".")
         db.add(AskResult(session_id=sess.id, question=req.question,
-                         answer=answer, mode="literature", citations=[]))
+                         answer=answer, mode="literature", citations=[],
+                         search_results=_papers_json(papers)))  # s2ui12: persist papers
         db.commit()
         return {"session_id": sess.id, "answer": answer, "mode": "literature",
                 "citations": [], "skipped_files": skipped_files or None,
@@ -1444,7 +1598,8 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
         search_results = literature_search(req.question, context=_scope_context(db, wid, pid))
         citations: list = []
         db.add(AskResult(session_id=sess.id, question=req.question, answer=result["answer"],
-                         mode=result["mode"], citations=citations))
+                         mode=result["mode"], citations=citations,
+                         search_results=_papers_json(search_results)))  # s2ui12
         db.commit()
         return {"session_id": sess.id, "answer": result["answer"], "mode": result["mode"],
                 "citations": citations, "skipped_files": skipped_files or None,
@@ -1497,7 +1652,10 @@ def _source_out(s: ProjectSource) -> dict:
     """Serialisasi ProjectSource — SATU bentuk untuk list sources existing
     (sources_list) dan research/run (S1b #2). Terjemahan on-read sama pola
     sources_list (fallback jujur, tanpa panggilan jaringan baru di luar
-    translate_text existing)."""
+    translate_text existing).
+    s2ui7 (RUN_ID=s2ui7-20261207-owl): KONTRAK API TERKUNCI — field
+    is_doaj (bool) + venue_h_index (int|None) WAJIB ada; FE menghitung tier
+    venue sendiri, BE kirim angka mentah."""
     from .citations import format_all as _fa
     from .langdetect import translate_text
 
@@ -1517,13 +1675,37 @@ def _source_out(s: ProjectSource) -> dict:
             "tier": tier_of(s.credibility or 0),
             "citation_count": s.citation_count or 0,
             "relevance": s.relevance,
+            "is_doaj": bool(s.is_doaj or False),  # s2ui7 venue indexing (kontrak terkunci)
+            "venue_h_index": s.venue_h_index,
             "citations": _fa(s),
             "score_explain": s.score_explain}
 
 
-def _prisma_summary(srcs: list[ProjectSource]) -> dict:
-    """Hitung ulang seperti sources_prisma untuk scope project pid:
-    stages/counts + citation_stats (#1)."""
+def _venue_not_indexed(s: ProjectSource) -> bool:
+    """s2ui7 (RUN_ID=s2ui7-20261207-owl): venue tidak terindeks = NOT is_doaj
+    DAN (venue_h_index None/0). Baris lama tanpa data dianggap tidak terindeks
+    (jujur + konservatif, PRISMA-friendly). Dipakai BOTH sites PRISMA stage
+    (sources_prisma + _prisma_summary) — fix class, bukan satu site."""
+    return not (s.is_doaj or False) and not (s.venue_h_index or 0)
+
+
+_VENUE_NOT_INDEXED_REASON = (
+    "venue not indexed in major index (DOAJ/OA h-index)")
+
+
+def _prisma_excluded_reason(s: ProjectSource) -> str:
+    """Reason excluded — venue reason DIDAHULUKAN (paper venue-tak-terindeks
+    tetap excluded walau credibility >= 75)."""
+    if _venue_not_indexed(s):
+        return _VENUE_NOT_INDEXED_REASON
+    return (f"credibility {s.credibility or 0} < 75 "
+            f"(tier {tier_of(s.credibility or 0)})")
+
+
+def _prisma_stages(srcs: list[ProjectSource]) -> dict[str, list]:
+    """Stage PRISMA (gabungan 2 site lama + rule venue s2ui7):
+    identified = semua; screened = cred >= 50; included = venue terindeks
+    DAN cred >= 75; excluded = sisanya (venue reason didahulukan)."""
     by_stage: dict[str, list] = {"identified": [], "screened": [],
                                  "included": [], "excluded": []}
     for s in srcs:
@@ -1531,21 +1713,41 @@ def _prisma_summary(srcs: list[ProjectSource]) -> dict:
         by_stage["identified"].append(s)
         if cred >= 50:
             by_stage["screened"].append(s)
-        if cred >= 75:
+        if cred >= 75 and not _venue_not_indexed(s):
             by_stage["included"].append(s)
         else:
             by_stage["excluded"].append(s)
+    return by_stage
+
+
+def _citation_stats_hist(srcs: list) -> dict[str, int]:
+    """s2ui6-BE (RUN_ID=s2uifinal-20261207-owl): histogram citation per tahun
+    dari source included — RENTANG PENUH hasil aktual data (min..max tahun
+    hasil), bukan hardcode 1993..current. Semua tahun dalam rentang yang ada
+    di data muncul (tahun tanpa paper = 0) supaya FE chart tidak melompat.
+    Tahun di luar data aktual tidak pernah dikirim."""
+    years = [s.year for s in srcs if s.year is not None]
+    if not years:
+        return {}
+    hist: dict[int, int] = {}
+    for y in years:
+        hist[y] = hist.get(y, 0) + 1
+    lo, hi = min(years), max(years)
+    return {str(y): hist.get(y, 0) for y in range(lo, hi + 1)}
+
+
+def _prisma_summary(srcs: list[ProjectSource]) -> dict:
+    """Hitung ulang seperti sources_prisma untuk scope project pid:
+    stages/counts + citation_stats (#1)."""
+    by_stage = _prisma_stages(srcs)
     stages = []
     for name in ("identified", "screened", "included", "excluded"):
         stages.append({
             "stage": name, "count": len(by_stage[name]),
             "exclude_reasons": (
-                [f"credibility {s.credibility or 0} < 75 (tier {tier_of(s.credibility or 0)})"
+                [_prisma_excluded_reason(s)
                  for s in by_stage["excluded"]] if name == "excluded" else [])})
-    citation_stats: dict[str, int] = {}
-    for s in sorted(by_stage["included"], key=lambda x: (x.year or 0)):
-        if s.year is not None:
-            citation_stats[str(s.year)] = citation_stats.get(str(s.year), 0) + 1
+    citation_stats = _citation_stats_hist(by_stage["included"])
     return {"stages": stages, "citation_stats": citation_stats,
             "counts": {"total": len(srcs)}}
 
@@ -1607,6 +1809,10 @@ def research_run(wid: str, pid: str, req: ResearchRunRequest, user: User = Depen
                     abstract=paper.get("abstract"),
                     language=detect_language(title),
                     credibility=_paper_dict_credibility(paper),
+                    is_doaj=bool(paper.get("is_doaj") or False),  # s2ui7 venue indexing
+                    venue_h_index=(int(paper["venue_h_index"])
+                                   if isinstance(paper.get("venue_h_index"), (int, float))
+                                   else None),
                     citation_count=paper.get("citation_count"),
                     relevance=(int(paper["relevance"])
                                if isinstance(paper.get("relevance"), (int, float)) else None),
@@ -1689,6 +1895,11 @@ def session_detail(sid: str, user: User = Depends(current_user)) -> dict:
             "results": [
                 {"question": r.question, "answer": r.answer, "mode": r.mode,
                  "citations": r.citations or [],
+                 # s2ui12 (RUN_ID=s2ui12-20261207-owl): papers dipersist —
+                 # papers = alias kontrak FE baru, search_results = kontrak
+                 # lama. Row lama (NULL) -> list kosong, bukan error.
+                 "search_results": r.search_results or [],
+                 "papers": r.search_results or [],
                  "created_at": r.created_at.isoformat() if r.created_at else None}
                 for r in results
             ],
@@ -1781,33 +1992,24 @@ def sources_prisma(wid: str, pid: str | None = None,
     db = _db()
     try:
         srcs = _m8b(db, user, wid, pid).sources()
-        by_stage: dict[str, list] = {"identified": [], "screened": [],
-                                     "included": [], "excluded": []}
-        for s in srcs:
-            cred = s.credibility or 0
-            by_stage["identified"].append(s)
-            if cred >= 50:
-                by_stage["screened"].append(s)
-            if cred >= 75:
-                by_stage["included"].append(s)
-            else:
-                by_stage["excluded"].append(s)
+        # s2ui7: stage logic shared dengan _prisma_summary (fix class) —
+        # paper venue-tak-terindeks excluded walau cred >= 75.
+        by_stage = _prisma_stages(srcs)
         stages = []
         for name in ("identified", "screened", "included", "excluded"):
             stages.append({
                 "stage": name, "count": len(by_stage[name]),
                 "exclude_reasons": (
-                    [f"credibility {s.credibility or 0} < 75 (tier {tier_of(s.credibility or 0)})"
+                    [_prisma_excluded_reason(s)
                      for s in by_stage["excluded"]] if name == "excluded" else [])})
         per_source: dict[str, int] = {}
         for s in srcs:
             per_source[s.origin or "manual"] = per_source.get(s.origin or "manual", 0) + 1
         # S1b #1: citation_stats per tahun dari source included (cred>=75,
         # definisi sama seperti stages di atas), urut tahun.
-        citation_stats: dict[str, int] = {}
-        for s in sorted(by_stage["included"], key=lambda x: (x.year or 0)):
-            if s.year is not None:
-                citation_stats[str(s.year)] = citation_stats.get(str(s.year), 0) + 1
+        # s2ui6-BE: rentang penuh dari data aktual (min..max), shared
+        # helper dengan _prisma_summary — fix class, bukan satu site.
+        citation_stats = _citation_stats_hist(by_stage["included"])
         return {"scope": {"workspace_id": wid, "project_id": pid},
                 "stages": stages,
                 "per_source": per_source,

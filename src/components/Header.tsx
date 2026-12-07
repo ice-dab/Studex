@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useLang } from "@/i18n";
 import { isAppPath } from "@/components/v2/AppChrome";
 import { clearSession } from "@/lib/auth";
+import { BrandLogo } from "@/components/brand";
 
 export function Header() {
   const { t } = useLang();
@@ -28,8 +29,8 @@ export function Header() {
 
   return (
     <header className="flex min-h-[56px] items-center justify-between border-b border-ink/10 bg-white px-4 py-2 sm:px-6">
-      <Link href="/" className="flex min-h-[44px] items-center font-serif text-lg font-bold text-ink">
-        Situdex
+      <Link href="/" className="flex min-h-[44px] items-center" aria-label="Situdex — home">
+        <BrandLogo height={26} />
       </Link>
       <nav className="flex items-center gap-2 sm:gap-4" aria-label="Main">
         {!authed ? (

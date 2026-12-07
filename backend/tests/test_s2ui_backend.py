@@ -58,7 +58,9 @@ def _seed_source(pid, title, year, credibility):
     db = SessionLocal()
     try:
         s = ProjectSource(project_id=pid, origin="manual", title=title,
-                          authors=["A"], year=year, credibility=credibility)
+                          authors=["A"], year=year, credibility=credibility,
+                          # s2ui7: venue terindeks supaya aturan cred yang diuji
+                          is_doaj=True, venue_h_index=1)
         db.add(s)
         db.commit()
         return s.id

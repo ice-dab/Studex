@@ -232,7 +232,7 @@ def ask_project_only(pid: str, req: ProjectAskRequest, user=Depends(current_user
 def _do_ask_project(db, user, p: Project, req: ProjectAskRequest) -> dict:
     from .db import AskResult, AskSession, Document, DraftVersion, WorkspaceFile
     from .research_assistant import ask_question, doc_chunks, Chunk
-    from .projects import _route_intent_llm, literature_search, _sources_link
+    from .projects import _route_intent_llm, literature_search, _sources_link, _papers_json
 
     # session: reuse or create, scoped to this project only
     if req.session_id:
@@ -281,6 +281,28 @@ def _do_ask_project(db, user, p: Project, req: ProjectAskRequest) -> dict:
                 provenance[offset] = (p, None)
                 offset += 1
 
+    # s2ui13 (RUN_ID=s2uifinal-20261207-owl): summarize paper TERSIMPAN —
+    # konsisten dengan _do_ask (projects.py). Dicek sebelum jalur existing
+    # supaya "summarize the saved paper(s)" tidak salah ke literature.
+    from .projects import _ROUTER_SAVED_RE, _ROUTER_SUM_RE
+    from .projects import _router_wants_saved_summarize
+    from .projects import _summarize_saved_response
+
+    _sum_q = re.sub(r"https?://\S+\.\S*|www\S+", " ",
+                    (req.question or "").lower())
+    saved_srcs = db.query(ProjectSource).filter(
+        ProjectSource.project_id == p.id).all()
+    wants_sum = _router_wants_saved_summarize(_sum_q, bool(saved_srcs))
+    mentions_saved = bool(_ROUTER_SUM_RE.search(_sum_q)
+                          and _ROUTER_SAVED_RE.search(_sum_q))
+    if wants_sum or (mentions_saved and not saved_srcs):
+        out = _summarize_saved_response(db, sess, req.question, "project",
+                                        p.id, saved_srcs)
+        out["intent"] = "summarize"
+        out["router"] = {"method": "rule",
+                         "confidence": 0.95 if wants_sum else 0.9}
+        return out
+
     # S2UI3 item 1a: 400 "no readable input" HANYA untuk intent tanya-dokumen
     # (document QA/grounded: sebutan dokumen — "ringkas dokumen saya" dsb.).
     # Project kosong x intent lain (cari-paper, chat umum) diarahkan router
@@ -309,7 +331,8 @@ def _do_ask_project(db, user, p: Project, req: ProjectAskRequest) -> dict:
                           f"\"{(req.question or '')[:120]}\".")
                 db.add(AskResult(session_id=sess.id, question=req.question,
                                  answer=answer, mode="literature",
-                                 citations=[]))
+                                 citations=[],
+                                 search_results=_papers_json(papers)))  # s2ui12
                 db.commit()
                 return {"session_id": sess.id, "answer": answer,
                         "mode": "literature", "citations": [],

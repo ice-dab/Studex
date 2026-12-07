@@ -367,6 +367,11 @@ class AskResult(Base):
     answer: Mapped[str] = mapped_column(Text, default="")
     mode: Mapped[str] = mapped_column(String(16), default="extractive")
     citations: Mapped[list] = mapped_column(JSON, default=list)
+    # s2ui12 (RUN_ID=s2ui12-20261207-owl): papers dari jalur literature/
+    # general-no-chunks dipersist — dulu hilang setelah POST (BUG 1: GET
+    # session detail hanya teks "Ditemukan N paper..."). JSON nullable di DB
+    # lama; default list di sisi app.
+    search_results: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
@@ -527,6 +532,10 @@ class ProjectSource(Base):
     # server-side, relevance terpisah, ringkasan on-demand (cache).
     citation_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     relevance: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # s2ui7 (RUN_ID=s2ui7-20261207-owl): indikator indexing venue — copy dari
+    # Paper saat save. Nullable; baris lama tanpa data = venue tidak terindeks.
+    is_doaj: Mapped[bool] = mapped_column(Boolean, nullable=True, default=False)
+    venue_h_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
@@ -595,6 +604,10 @@ _COLUMN_ADDITIONS = [
     # M8b (RUN_ID=6f9b461d): Sources panel — citation_count + relevance
     ("project_sources", "citation_count", "INTEGER"),
     ("project_sources", "relevance", "INTEGER"),
+    # s2ui7 (RUN_ID=s2ui7-20261207-owl): indikator indexing venue — nullable
+    # tanpa default (SQLite ADD COLUMN constraint; NULL = venue tidak terindeks)
+    ("project_sources", "is_doaj", "BOOLEAN"),
+    ("project_sources", "venue_h_index", "INTEGER"),
     # M8b B7: bahasa asli + terjemahan (nullable)
     ("project_sources", "language", "VARCHAR(16)"),
     ("project_sources", "translated_title", "JSON"),
@@ -616,6 +629,9 @@ _COLUMN_ADDITIONS = [
     ("ask_sessions", "position", "INTEGER"),
     # W1 Neon Auth: kolom identitas Neon (nullable, unik)
     ("users", "neon_user_id", "VARCHAR(64)"),
+    # s2ui12 (RUN_ID=s2ui12-20261207-owl): papers ask_results dipersist
+    # (nullable, no default — SQLite ADD COLUMN constraint; NULL = row lama).
+    ("ask_results", "search_results", "JSON"),
 ]
 
 

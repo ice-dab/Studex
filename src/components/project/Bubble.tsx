@@ -16,6 +16,9 @@ import { RelevanceResult } from "./RelevanceResult";
 import type { AskRelevanceResponse } from "@/lib/relevanceAdapter";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 import { splitAnswer, type ParsedCitation } from "@/lib/citationParse";
+import type { Tier } from "@/lib/results";
+import { t as ti18n } from "@/i18n";
+import { paperScoreTier } from "./paperScore";
 import type { PaperLite, RouterPaper } from "./logic";
 import { qFromLitEmpty } from "./logic";
 import { MODE_LABEL } from "./modeLabelShim";
@@ -37,7 +40,7 @@ export type Msg =
   | { id: number; kind: "lit"; query: string; papers: PaperLite[]; source_errors?: { source: string; reason: string }[]; sourcesLink?: { href: string; label: string } | null }
   | { id: number; kind: "clarify"; res: WsAskResponse; clarifyOptions: string[] }
   | { id: number; kind: "adv"; res: AdvisorResponse; doc: string }
-  | { id: number; kind: "history"; q: string; a: string }
+  | { id: number; kind: "history"; q: string; a: string; papers?: PaperLite[] }
   | { id: number; kind: "error"; text: string };
 
 const CARD = "flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] p-4";
@@ -45,7 +48,63 @@ const CITE = "flex min-h-[44px] w-full flex-col items-start rounded-[var(--radiu
 const USER = "max-w-[85%] whitespace-pre-line rounded-[var(--radius-md)] bg-[var(--accent)] px-4 py-3 text-[16px] text-white [overflow-wrap:anywhere]";
 const CHOOSE = "v2-btn-secondary";
 
+// s2uifinal-FE run-2: TIER_STYLE badge = punya ResultsList (ok/warn/bad) —
+// satu arah visual tier di seluruh app (reuse i18n res.tier.* en/ms).
+const TIER_STYLE: Record<Tier, string> = {
+  High: "v2-badge-ok",
+  Medium: "v2-badge-warn",
+  Low: "v2-badge-bad",
+};
+
 export type SaveState = "saving" | "saved" | "error";
+
+/**
+ * s2uifinal-FE run-2: PaperList kecil — kartu paper dipakai bubble lit (live)
+ * dan bubble history (session detail), satu tampilan: judul link /search/{id},
+ * meta, badge skor+tier (reuse scoreOf/tierOf via RouterPaper paperScoreTier),
+ * tombol simpan (opsional, hanya bubble live).
+ */
+function PaperList({
+  papers, lang, t, saved, onSave,
+}: {
+  papers: PaperLite[]; lang: L; t: (p: Pair) => string;
+  saved?: Record<string, SaveState>; onSave?: (p: PaperLite) => void;
+}) {
+  const st = saved ?? {};
+  return (
+    <ul data-testid="lit-papers" className="flex max-h-[420px] flex-col gap-2 overflow-y-auto pr-1">
+      {papers.map((p) => {
+        const s = paperScoreTier(p as unknown as RouterPaper);
+        return (
+          <li key={p.id} data-testid={`lit-paper-${p.id}`} className="flex flex-col gap-2 rounded-[var(--radius-sm)] border border-[var(--line-soft)] bg-[var(--bg)] p-3">
+            {/* S1 F2: judul → /search/[id] (paper sudah di localStorage). */}
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <a href={`/search/${encodeURIComponent(p.id)}`} className="min-w-0 flex-1 font-[family-name:var(--font-serif-v2)] text-[17px] font-normal leading-snug text-[var(--ink)] hover:underline [overflow-wrap:anywhere]">{p.title}</a>
+              {s && (
+                <span className={`v2-badge ${TIER_STYLE[s.tier]}`} data-testid="paper-tier-badge">
+                  {ti18n(lang, `res.tier.${s.tier}`)} · {s.score}
+                </span>
+              )}
+            </div>
+            <p className="text-[14px] text-[var(--muted)]">
+              {p.authors.length > 0 ? `${p.authors.slice(0, 4).join(", ")}${p.authors.length > 4 ? " et al." : ""} · ` : ""}
+              {p.year || "—"} · {p.citation_count} {t(C.citations)}
+            </p>
+            {p.doi && (
+              <a href={`https://doi.org/${p.doi}`} target="_blank" rel="noreferrer" className="v2-link w-fit text-[14px] [overflow-wrap:anywhere]">{p.doi}</a>
+            )}
+            {/* S1 B2: tombol Simpan per paper (live ask saja; history read-only). */}
+            {onSave && (
+              <button type="button" className="v2-btn-secondary w-fit" disabled={st[p.id] === "saving" || st[p.id] === "saved"} onClick={() => onSave(p)}>
+                {st[p.id] === "saving" ? t(C.saving) : st[p.id] === "saved" ? t(C.saved) : t(C.savePaper)}
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 /** M8b-4: panel kartu citation hasil splitAnswer (judul/page/snippet).
  *  data-testid=citation-panel untuk e2e m8b4. */
@@ -114,12 +173,18 @@ export function Bubble({
 
   if (m.kind === "history") {
     // M8b-4: jawaban history (session detail) juga dibersihkan.
+    // s2uifinal-FE run-2: paper session (s2ui12 papers/search_results)
+    // dirender via PaperList — hasil literature TIDAK hilang lagi setelah
+    // navigasi/reload (root bug prod).
     const parsed = splitAnswer(m.a);
     return (
       <div className="flex flex-col items-end gap-3">
         <p className={USER}>{m.q}</p>
         <div className={`${CARD} w-full items-start`}>
-          <p className="whitespace-pre-line text-[16px] text-[var(--ink)]"><TypewriterText key={m.id} text={parsed.text} /></p>
+          {m.papers && m.papers.length > 0 && (
+            <PaperList papers={m.papers} lang={lang} t={t} />
+          )}
+          <p className="whitespace-pre-line text-[16px] text-[var(--ink)]"><TypewriterText key={`a-${m.id}`} text={parsed.text} /></p>
           <ParsedCitations cites={parsed.citations} lang={lang} t={t} />
         </div>
       </div>
@@ -258,27 +323,9 @@ export function Bubble({
             <p className="text-[16px] text-[var(--ink)]">
               {m.papers.length} {t(S.litFound)}
             </p>
-            {/* S1 B2: render SEMUA paper (tanpa slice) sebagai kartu ringkas dalam
-                scroll-area vertikal — max-height + overflow-y-auto, tanpa horizontal scroll. */}
-            <ul data-testid="lit-papers" className="flex max-h-[420px] flex-col gap-2 overflow-y-auto pr-1">
-              {m.papers.map((p) => (
-                <li key={p.id} data-testid={`lit-paper-${p.id}`} className="flex flex-col gap-2 rounded-[var(--radius-sm)] border border-[var(--line-soft)] bg-[var(--bg)] p-3">
-                  {/* S1 F2: judul → /search/[id] (paper sudah di localStorage). */}
-                  <a href={`/search/${encodeURIComponent(p.id)}`} className="font-[family-name:var(--font-serif-v2)] text-[17px] font-normal leading-snug text-[var(--ink)] hover:underline [overflow-wrap:anywhere]">{p.title}</a>
-                  <p className="text-[14px] text-[var(--muted)]">
-                    {p.authors.length > 0 ? `${p.authors.slice(0, 4).join(", ")}${p.authors.length > 4 ? " et al." : ""} · ` : ""}
-                    {p.year || "—"} · {p.citation_count} {t(C.citations)}
-                  </p>
-                  {p.doi && (
-                    <a href={`https://doi.org/${p.doi}`} target="_blank" rel="noreferrer" className="v2-link w-fit text-[14px] [overflow-wrap:anywhere]">{p.doi}</a>
-                  )}
-                  {/* S1 B2: tombol Simpan per paper (bukan cuma paper pertama). */}
-                  <button type="button" className="v2-btn-secondary w-fit" disabled={saved[p.id] === "saving" || saved[p.id] === "saved"} onClick={() => onSave(p)}>
-                    {saved[p.id] === "saving" ? t(C.saving) : saved[p.id] === "saved" ? t(C.saved) : t(C.savePaper)}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            {/* S1 B2: render SEMUA paper (tanpa slice) — PaperList (kartu
+                + badge skor/tier + save per paper + link /search/{id}). */}
+            <PaperList papers={m.papers} lang={lang} t={t} saved={saved} onSave={onSave} />
             {(onOpenSources || m.sourcesLink) && (
               <button
                 type="button" onClick={onOpenSources} data-testid="lit-open-sources"

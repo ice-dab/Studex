@@ -13,6 +13,7 @@ import html
 import os
 import re
 import time
+from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -22,6 +23,45 @@ from .models import Paper
 SEMANTIC_SCHOLAR_URL = "https://api.semanticscholar.org/graph/v1/paper/search"
 OPENALEX_URL = "https://api.openalex.org/works"
 CROSSREF_URL = "https://api.crossref.org/works"
+
+# ---- s2ui8 (RUN_ID=s2uifinal-20261207-owl): default 5 tahun terakhir ----
+# Helper tahun dipakai guided_fetch + jalur ask (projects.literature_search).
+# Override eksplisit user ("papers from 2015", dsb.) diparse dari pertanyaan;
+# tanpa itu default = tahun berjalan - 4.
+_RE_YEAR_RANGE = re.compile(
+    r"\b(1[89]\d\d|20\d\d)\s*(?:-|–|—|to|hingga|sampai|s\/d)\s*"
+    r"(1[89]\d\d|20\d\d)\b")
+_RE_YEAR_FROM = re.compile(
+    r"\b(?:from|since|sejak|dari|tahun)\s+(1[89]\d\d|20\d\d)\b")
+_RE_YEAR_BARE = re.compile(r"\b(1[89]\d\d|20\d\d)\b")
+DEFAULT_YEARS = 5
+
+
+def _current_year() -> int:
+    return datetime.now(timezone.utc).year
+
+
+def recent_years_cutoff() -> int:
+    """Batas bawah tahun default (5 tahun terakhir, inklusif tahun berjalan)."""
+    return _current_year() - DEFAULT_YEARS + 1
+
+
+def parse_year_range(text: str) -> tuple[int | None, int | None]:
+    """(min, max) tahun eksplisit di teks user; (None, None) bila tidak ada.
+    Pola: "2015-2020", "from 2015", "since 2015", "sejak 2015", "dari 2015",
+    atau tahun telanjang. Rentang terbalik dinormalkan (min<=max)."""
+    t = (text or "").lower()
+    m = _RE_YEAR_RANGE.search(t)
+    if m:
+        y1, y2 = int(m.group(1)), int(m.group(2))
+        return min(y1, y2), max(y1, y2)
+    m = _RE_YEAR_FROM.search(t)
+    if m:
+        return int(m.group(1)), None
+    m = _RE_YEAR_BARE.search(t)
+    if m:
+        return int(m.group(1)), None
+    return None, None
 CORE_API_URL = "https://api.core.ac.uk/v3/search/works/"  # trailing slash: CORE 301-redirect tanpa ini, httpx default tidak follow
 UNPAYWALL_URL = "https://api.unpaywall.org/v2"
 
@@ -122,12 +162,20 @@ def _is_429(exc: Exception) -> bool:
     return getattr(resp, "status_code", None) == 429
 
 
-async def _fetch_semantic_scholar(query: str, limit: int) -> list[Paper]:
+async def _fetch_semantic_scholar(query: str, limit: int,
+                                  year_min: int | None = None,
+                                  year_max: int | None = None) -> list[Paper]:
     params = {
         "query": query,
         "limit": min(limit, 100),
         "fields": "title,authors,year,citationCount,externalIds,venue,url,publicationVenue,publicationTypes,abstract,openAccessPdf",
     }
+    if year_min is not None or year_max is not None:
+        # s2ui8: rentang tahun S2 (min bila ada; max di-clamp ke min utk
+        # sintaks rentang tunggal pubYearRange S2).
+        lo = year_min if year_min is not None else recent_years_cutoff()
+        hi = year_max if year_max is not None else max(lo, _current_year())
+        params["year"] = f"{min(lo, hi)}-{max(lo, hi)}"
     async with httpx.AsyncClient(timeout=FETCH_TIMEOUT) as client:
         r = await client.get(SEMANTIC_SCHOLAR_URL, params=params, headers=_ss_headers())
         r.raise_for_status()
@@ -239,9 +287,12 @@ def _oa_doc_type(t: str | None) -> str | None:
     return _OA_TYPE_MAP.get((t or "").lower())
 
 
-async def _fetch_openalex(query: str, limit: int, language: str | None = None) -> list[Paper]:
+async def _fetch_openalex(query: str, limit: int, language: str | None = None,
+                          year_min: int | None = None,
+                          year_max: int | None = None) -> list[Paper]:
     """OpenAlex search. Cursor pagination when limit > 100 (mailto pool helps).
-    M8b B7: param language (default EN) — filter hasil non-EN sejak sumber."""
+    M8b B7: param language (default EN) — filter hasil non-EN sejak sumber.
+    s2ui8: year_min/year_max -> filter from_publication_date."""
     collected: list[Paper] = []
     cursor: str | None = "*"
     remaining = limit
@@ -254,10 +305,18 @@ async def _fetch_openalex(query: str, limit: int, language: str | None = None) -
                 "select": OA_SELECT,
                 "cursor": cursor,
             }
-            if language:
+            if language or year_min is not None or year_max is not None:
                 # srcfix-20261206-owl: param 'language' tidak valid lagi (400);
                 # filter language:en terbukti 200 via curl.
-                params["filter"] = f"language:{language}"
+                # s2ui8: year filter digabung di filter yang sama.
+                parts: list[str] = []
+                if language:
+                    parts.append(f"language:{language}")
+                if year_min is not None:
+                    parts.append(f"from_publication_date:{year_min}-01-01")
+                if year_max is not None:
+                    parts.append(f"to_publication_date:{year_max}-12-31")
+                params["filter"] = ",".join(parts)
             key = os.environ.get("OPENALEX_API_KEY")
             headers = {"api_key": key} if key else {}  # keyless works; mailto improves pool
             email = os.environ.get("OPENALEX_EMAIL", "team@studex.app")  # polite placeholder
@@ -301,7 +360,9 @@ async def _fetch_openalex(query: str, limit: int, language: str | None = None) -
     return collected
 
 
-async def _fetch_crossref(query: str, limit: int) -> list[Paper]:
+async def _fetch_crossref(query: str, limit: int,
+                          year_min: int | None = None,
+                          year_max: int | None = None) -> list[Paper]:
     params = {
         "query.bibliographic": query,
         "rows": min(limit, 100),
@@ -311,6 +372,15 @@ async def _fetch_crossref(query: str, limit: int) -> list[Paper]:
         # menyediakannya kembali.
         "select": "DOI,title,author,issued,container-title,publisher,is-referenced-by-count,type,abstract,update-to",
     }
+    if year_min is not None or year_max is not None:
+        # s2ui8: filter tahun eksplisit (bukan select) — support API Crossref.
+        ff = params.get("filter") or ""
+        if year_min is not None:
+            ff = f"from-pub-date:{year_min}-01-01"
+        if year_max is not None:
+            ff = f"{ff}," if ff else ""
+            ff += f"until-pub-date:{year_max}-12-31"
+        params["filter"] = ff
     async with httpx.AsyncClient(timeout=FETCH_TIMEOUT) as client:
         r = await client.get(CROSSREF_URL, params=params)
         r.raise_for_status()
@@ -361,11 +431,19 @@ async def _fetch_crossref(query: str, limit: int) -> list[Paper]:
     return out
 
 
-async def _fetch_core(query: str, limit: int) -> list[Paper]:
+async def _fetch_core(query: str, limit: int,
+                      year_min: int | None = None,
+                      year_max: int | None = None) -> list[Paper]:
     key = os.environ.get("CORE_API_KEY")
     if not key:
         return []  # optional source: skip silently without key
     params = {"q": query, "limit": min(limit, 100)}
+    if year_min is not None or year_max is not None:
+        # s2ui8: CORE v3 pakai yearPublished range di q (+ filter lokal).
+        lo = year_min if year_min is not None else recent_years_cutoff()
+        hi = year_max if year_max is not None else _current_year()
+        lo, hi = min(lo, hi), max(lo, hi)
+        params["q"] = f"{query} yearPublished:[{lo} TO {hi}]"
     headers = {"Authorization": f"Bearer {key}"}
     async with httpx.AsyncClient(timeout=FETCH_TIMEOUT) as client:
         r = await client.get(CORE_API_URL, params=params, headers=headers)
@@ -376,6 +454,10 @@ async def _fetch_core(query: str, limit: int) -> list[Paper]:
         results = results.get("results")
     out: list[Paper] = []
     for it in (results or []):
+        y = it.get("yearPublished") or it.get("publicationYear")
+        if (year_min is not None and isinstance(y, int) and y < year_min) \
+                or (year_max is not None and isinstance(y, int) and y > year_max):
+            continue  # s2ui8: filter tahun lokal (q-range CORE best-effort)
         out.append(Paper(
             id=str(it.get("id") or ""),
             title=_clean_text(it.get("title")),
@@ -629,6 +711,17 @@ async def guided_fetch(profile: dict[str, Any], limit: int = 20) -> dict[str, An
     # S1 B1: filter bahasa TIDAK lagi default 'en' (bug recall query non-EN);
     # hanya dipakai bila profile.language eksplisit di-set user.
     target_lang = (profile.get("language") or "").strip().lower() or None
+    # s2ui8 (RUN_ID=s2uifinal-20261207-owl): default 5 tahun terakhir untuk
+    # semua search; override eksplisit user (parse dari query/teks) dipatuhi.
+    # Konvensi kunci: 'year_min'/'year_max' ADA di profile = eksplisit;
+    # tidak ada -> default cutoff; None eksplisit = tanpa filter.
+    if "year_min" in profile or "year_max" in profile:
+        q_min = profile.get("year_min")
+        q_max = profile.get("year_max")
+    else:
+        q_min, q_max = parse_year_range(f"{query} {context}")
+        if q_min is None and q_max is None:
+            q_min = recent_years_cutoff()  # default 5 tahun
     for name, attr in _SOURCE_FETCHERS.items():
         if name == "core" and not os.environ.get("CORE_API_KEY"):
             progress.append("source_skipped:core:no_key")
@@ -645,8 +738,12 @@ async def guided_fetch(profile: dict[str, Any], limit: int = 20) -> dict[str, An
             fq = name + ":" + q
             # S1 B1: kw language hanya bila target_lang eksplisit (profile
             # user memilih bahasa); tanpa itu -> tanpa filter bahasa.
-            kw = ({"language": target_lang} if name == "openalex"
-                  and target_lang else {})
+            # s2ui8: kw year_min/year_max utk sumber yang mendukung.
+            kw = ({k: v for k, v in {
+                "language": target_lang if name == "openalex" else None,
+                "year_min": q_min,
+                "year_max": q_max,
+            }.items() if v is not None})
             tasks[fq] = asyncio.ensure_future(
                 _fetch_with_retry(fetcher, q, limit, **kw))
     done, pending = await asyncio.wait(

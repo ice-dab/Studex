@@ -170,7 +170,7 @@ export function AuthShell({ children }: { children?: React.ReactNode }) {
       <aside className="ax-brand" ref={brandRef} aria-label="Situdex">
         <div className="ax-brand-top">
           <a className="ax-wordmark" href="/">
-            Situdex<span className="ax-dot">.</span>
+            <span className="ax-wordmark-link">Situd</span><span className="ax-wordmark-ex">ex</span>
           </a>
           <p className="ax-brand-eyebrow">{t("auth.brandEyebrow")}</p>
         </div>

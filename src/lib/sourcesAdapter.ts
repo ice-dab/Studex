@@ -30,6 +30,29 @@ export interface SourcesPaper {
   language?: string | null;
   title_translated?: string | null;
   abstract_translated?: string | null;
+  /** s2ui7 (RUN_ID=s2ui7-20261207-owl): kontrak terkunci — venue indexing. */
+  is_doaj?: boolean;
+  venue_h_index?: number | null;
+}
+
+/** s2ui7 (RUN_ID=s2ui7-20261207-owl): tier venue dihitung FE (kontrak):
+ * venue_h_index >= 40 High, >= 10 Moderate, 1-9 Low. */
+export type VenueTier = "High" | "Moderate" | "Low";
+
+export function venueTierOf(h: number | null | undefined): VenueTier | null {
+  if (h == null || h < 1) return null;
+  return h >= 40 ? "High" : h >= 10 ? "Moderate" : "Low";
+}
+
+/** s2ui7: null = field belum ada di response (kontrak optional) -> jangan render. */
+export function venueBadgeOf(
+  p: Pick<SourcesPaper, "is_doaj" | "venue_h_index">,
+): { kind: "doaj" } | { kind: "tier"; tier: VenueTier } | { kind: "notIndexed" } | null {
+  if (p.is_doaj === undefined && p.venue_h_index === undefined) return null;
+  if (p.is_doaj) return { kind: "doaj" };
+  const tier = venueTierOf(p.venue_h_index);
+  if (tier) return { kind: "tier", tier };
+  return { kind: "notIndexed" };
 }
 
 function authHeaders(): Record<string, string> {

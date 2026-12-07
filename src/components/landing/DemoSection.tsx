@@ -90,9 +90,9 @@ function RubricPanel({ p }: { p: Paper }) {
         ))}
       </dl>
       <div className="mt-2 flex flex-col">
-        {(p.signals ?? []).map((s) => (
+        {(p.signals ?? []).map((s, i) => (
           <div key={s.name.en} className="border-b border-line py-4 last:border-b-0">
-            <div className="mt-2.5"><Bar pct={s.score} color={ui.donut} /></div>
+            <div className="mt-2.5"><Bar index={i} pct={s.score} color={ui.donut} /></div>
             <p className="mt-2 text-[13px] leading-relaxed text-inksoft">{s.rationale[l]}</p>
           </div>
         ))}

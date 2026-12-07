@@ -53,13 +53,17 @@ def _import_projects():
 
 
 def _seed_source(client, wid, pid, title, year, credibility, doi=None):
-    """Seed ProjectSource langsung via DB scope test (sama modul ter-reload)."""
+    """Seed ProjectSource langsung via DB scope test (sama modul ter-reload).
+    s2ui7 venue terindeks (pola test_s2ui3_prisma.py): aturan venue s2ui7
+    mengecualikan source tanpa data venue — seed lama (tanpa is_doaj/h_index)
+    gagal masuk included sejak s2ui7."""
     from app.db import ProjectSource, SessionLocal
     db = SessionLocal()
     try:
         s = ProjectSource(project_id=pid, origin="manual", title=title,
                           authors=["A"], year=year, doi=doi,
-                          credibility=credibility)
+                          credibility=credibility,
+                          is_doaj=True, venue_h_index=1)
         db.add(s)
         db.commit()
         db.refresh(s)
@@ -196,7 +200,7 @@ def test_prisma_citation_stats(client):
     _seed_source(client, wid, pid, "Paper lemah", 2022, 30)
     r = client.get(f"/api/workspaces/{wid}/projects/{pid}/sources/prisma", headers=h)
     assert r.status_code == 200, r.text
-    assert r.json()["citation_stats"] == {"2021": 1, "2023": 1}
+    assert r.json()["citation_stats"] == {"2021": 1, "2022": 0, "2023": 1}
 
 
 # ================= #2 research/run =================

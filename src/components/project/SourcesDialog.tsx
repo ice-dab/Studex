@@ -16,6 +16,7 @@ import { C, tr, type L, type Pair } from "./copy";
 import { S } from "./sourcesCopy";
 import { formatCitation, sourceScores, serverTierOf, scoreTiers, CITE_STYLES, type CiteStyle } from "./sourcesLogic";
 import { RelevanceAskButton, RelevanceResult } from "./RelevanceResult";
+import { VenueBadge } from "./VenueBadge";
 import { askRelevance, type AskRelevanceInput, type AskRelevanceResponse } from "@/lib/relevanceAdapter";
 import type { useUploads } from "./useUploads";
 import type { PrismaStage } from "@/lib/types";
@@ -42,6 +43,9 @@ interface SourcePaper {
   language?: string | null;
   title_translated?: string | null;
   abstract_translated?: string | null;
+  /** s2ui7 (RUN_ID=s2ui7-20261207-owl): kontrak terkunci — venue indexing. */
+  is_doaj?: boolean;
+  venue_h_index?: number | null;
 }
 
 export interface SourcesState {
@@ -290,6 +294,8 @@ function SourceCard({ p, onSummarize, onAskRelevance, topic }: {
       <div className="flex flex-wrap gap-2" data-testid="source-scores">
         <TierPill label={t(S.relevance)} value={relevance} tier={tiers.relevance} />
         <TierPill label={t(S.credibility)} value={credibility} tier={credTier} />
+        {/* s2ui7 (RUN_ID=s2ui7-20261207-owl): indikator indexing venue. */}
+        <VenueBadge p={p} />
         <span className="v2-badge v2-badge-idle">{t(S.citations)}: {p.citation_count ?? 0}</span>
       </div>
 

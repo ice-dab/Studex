@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { fmt, useLang } from "@/i18n";
 import { checkCredibility } from "@/services/credibility";
@@ -18,6 +18,7 @@ import { PageShell } from "@/components/v2/PageShell";
 // ponytail: fetch detail by re-searching the last query from localStorage; real GET /paper/{id} comes with backend work.
 export default function PaperDetailPage() {
   const { t } = useLang();
+  const router = useRouter();
   const params = useParams<{ id: string }>();
   const id = decodeURIComponent(Array.isArray(params?.id) ? params.id[0] : (params?.id ?? ""));
 
@@ -179,9 +180,15 @@ export default function PaperDetailPage() {
   return (
     <PageShell>
       <article className="flex flex-col gap-6">
-        <Link href="/search" className="v2-link w-fit">
-          &larr; {t("paper.back")}
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link href="/search" className="v2-link w-fit">
+            &larr; {t("paper.back")}
+          </Link>
+          {/* s2uifinalfe2: kembali ke chat asal (paper dibuka dari bubble). */}
+          <button type="button" onClick={() => router.back()} data-testid="back-to-chat" className="v2-btn-secondary w-fit">
+            &larr; {t("paper.backToChat")}
+          </button>
+        </div>
         <h1 className="font-[family-name:var(--font-serif-v2)] text-[28px] font-normal leading-tight text-[var(--ink)] [overflow-wrap:anywhere]">
           {p?.title}
         </h1>

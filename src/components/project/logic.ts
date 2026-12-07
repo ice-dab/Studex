@@ -1,5 +1,5 @@
 // RUN_ID=0f727129-fcb2-41b4-a869-5e01f3377585
-// M7: logika murni halaman proyek (tanpa import, bisa dites node --test).
+// M7: logika murni halaman proyek (tanpa import runtime, bisa dites node --test).
 // RUN_ID=s1-20261206-owl Wave 3: dropdown mode dihapus; logika mode lama
 // (MODES/needsDoc/needsText/eligibleDocs) dihapus — router BE memutuskan.
 
@@ -163,14 +163,24 @@ export function toRouterPaper(p: RouterPaper): PaperLite {
     is_retracted: false,
     doi: p.doi ?? null,
     source_url: url,
-    credibility: null,
+    // s2uifinalfe2: bawa skor/tier (rubric penuh atau flat) supaya badge
+    // PaperList + localStorage /search/{id} keduanya jalan.
+    credibility: (p.credibility && typeof p.credibility === "object" && !Array.isArray(p.credibility))
+      ? p.credibility as { score?: number | null; tier?: "High" | "Medium" | "Low" | null }
+      : null,
+    credibility_score: p.credibility_score ?? null,
+    tier: p.tier ?? null,
   };
 }
 export function toRouterPapers(ps: RouterPaper[]): PaperLite[] {
   return ps.map(toRouterPaper);
 }
 
-/** Subset Paper yang dipakai lit bubble (credibility opsional — BE router kirim skor terpisah). */
+/**
+ * Subset Paper yang dipakai lit bubble. s2uifinalfe2: credibility optional —
+ * BE router kirim credibility{score,tier,..} atau credibility_score+tier;
+ * PaperList badge skor/tier baca dari sini (paperScore.ts adapter).
+ */
 export interface PaperLite {
   id: string;
   title: string;
@@ -180,7 +190,9 @@ export interface PaperLite {
   is_retracted: boolean;
   doi: string | null;
   source_url: string | null;
-  credibility: null;
+  credibility?: { score?: number | null; tier?: "High" | "Medium" | "Low" | null } | null;
+  credibility_score?: number | null;
+  tier?: "High" | "Medium" | "Low" | null;
 }
 
 // S1 W3 R3: URL deep-link bubble lit kosong -> halaman Search (?q= diprefill + auto-run).

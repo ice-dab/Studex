@@ -21,6 +21,7 @@ import {
 import { Bubble, type Msg, type SaveState } from "./Bubble";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 import { intentLabel, routeAskView, toRouterPapers } from "./logic";
+import type { RouterPaper } from "./logic";
 import { useProject } from "./ProjectShell";
 import { C, tr, type Pair } from "./copy";
 import { S } from "./sourcesCopy";
@@ -264,7 +265,16 @@ export function ChatPane({
     try {
       const d = await getSessionDetail(sid);
       setSessionId(d.id);
-      setMsgs(d.results.map((r): Msg => ({ id: nid(), kind: "history", q: r.question, a: r.answer })));
+      // s2uifinalfe2 FIX root bug "hasil hilang": paper session (s2ui12 BE
+      // kirim papers/search_results per result) dipetakan ke bubble history —
+      // sebelumnya hanya q+a, papers dibuang. Persist localStorage
+      // (pola line 172) supaya judul link /search/{id} jalan dari history.
+      setMsgs(d.results.map((r): Msg => {
+        const raw = (r as { papers?: RouterPaper[]; search_results?: RouterPaper[] });
+        const papers = toRouterPapers(raw.papers ?? raw.search_results ?? []);
+        papers.forEach((p) => window.localStorage.setItem(`studex-paper-${p.id}`, JSON.stringify(p)));
+        return { id: nid(), kind: "history", q: r.question, a: r.answer, ...(papers.length > 0 ? { papers } : {}) };
+      }));
     } catch (e) {
       if (!onAuthError(e)) setMsgs([{ id: nid(), kind: "error", text: t(C.errServer) }]);
     }

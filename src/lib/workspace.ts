@@ -117,6 +117,10 @@ export interface WsSessionDetail {
     mode: string;
     citations: WsCitation[];
     created_at: string;
+    // s2uifinalfe2 (s2ui12 BE): paper per result — papers = alias kontrak FE,
+    // search_results = kolom lama. Row lama null -> [] (aman).
+    papers?: WsSearchResultItem[];
+    search_results?: WsSearchResultItem[];
   }[];
 }
 

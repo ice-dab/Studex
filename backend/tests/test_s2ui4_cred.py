@@ -68,6 +68,8 @@ _PAPER_FULL = {
     "text": "Abstrak tentang media sosial dan prestasi belajar mahasiswa.",
     "authors": "Ali, Budi", "year": 2023, "venue": "Jurnal Pendidikan",
     "url": "https://doi.org/10.1234/s2ui4.test",
+    # s2ui7: venue terindeks — aturan credibility yang diuji, bukan venue
+    "is_doaj": True, "venue_h_index": 25,
 }
 
 

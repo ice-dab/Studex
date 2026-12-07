@@ -9,6 +9,7 @@ import { useLang } from "@/i18n";
 import { PrismaFlow } from "@/components/PrismaFlow";
 import { CitationChart } from "@/components/CitationChart";
 import { CredibilityBadge } from "@/components/SemanticBadge";
+import { VenueBadge } from "./VenueBadge";
 import { V2Icon } from "@/components/dashboard-v2/icons";
 import type { SourcesState } from "@/lib/sourcesAdapter";
 import { C, tr } from "./copy";
@@ -47,6 +48,9 @@ function PaperRow({ p, lang }: { p: NonNullable<SourcesState["papers"]>[number];
         <span className="v2-badge v2-badge-idle">
           {t(C.citations)}: {p.citation_count ?? 0}
         </span>
+        {/* s2ui7 (RUN_ID=s2ui7-20261207-owl): indikator indexing venue,
+            varian netral agar berbeda visual dari tier credibility di atas. */}
+        <VenueBadge p={p} />
       </div>
     </li>
   );

@@ -141,6 +141,8 @@ async def _stage_search(run_id: str) -> dict[str, Any]:
                 origin=_corpus_key(p.source), title=p.title, authors=p.authors,
                 year=p.year, doi=p.doi, source_url=p.source_url, journal=p.journal,
                 abstract=p.abstract, credibility=score_paper(p).score,
+                is_doaj=bool(getattr(p, "is_doaj", False) or False),  # s2ui7 venue indexing
+                venue_h_index=getattr(p, "venue_h_index", None),
                 score_explain=_explain(p, score_paper(p).score)))
         from .autopilot_worker import _emit
 
