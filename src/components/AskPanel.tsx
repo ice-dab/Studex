@@ -10,8 +10,9 @@ import { M } from "@/components/m8/copy";
 import { useT } from "@/i18n/w12b";
 import { splitAnswer } from "@/lib/citationParse";
 import { ParsedCitations } from "@/components/project/Bubble";
-import { tr } from "@/components/project/copy";
+import { C, tr } from "@/components/project/copy";
 import {
+  ApiError,
   askProject,
   askWorkspace,
   deleteSession,
@@ -90,6 +91,12 @@ export function AskPanel({
       } else {
         // M2: kind spesifik -> teks unik per kind (422 validation, 408/504/Abort
         // timeout, fetch gagal offline; selain itu server).
+        // RUN_ID=s2ui2-20261207-owl: 400 "no readable input for this project" —
+        // project kosong → copy errNoInput, bukan errValidation.
+        if (e instanceof ApiError && e.status === 400 && e.detailMessage() === "no readable input for this project") {
+          setError(tr(lang, C.errNoInput));
+          return;
+        }
         const kind = errorKind(e);
         const key =
           kind === "validation" ? "workspace.errValidation"

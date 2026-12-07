@@ -20,6 +20,7 @@ import { NewWorkspaceModal } from "@/components/dashboard-v2/NewWorkspaceModal";
 import { NewProjectModal } from "@/components/dashboard-v2/NewProjectModal";
 import { useDashboard } from "@/components/dashboard-v2/shared";
 import { ProjectShell } from "@/components/project/ProjectShell";
+import { ProjectSources } from "@/components/project/ProjectSources";
 import { parseProjectPath } from "@/components/project/logic";
 import { getWorkspaces, type WsWorkspace } from "@/lib/workspace";
 import type { DashData } from "@/components/dashboard-v2/shared";
@@ -106,7 +107,14 @@ function AppChrome({ children }: { children: ReactNode }) {
   const proj = parseProjectPath(pathname);
   // M8b poin 16: /workspace/{wid} = chat General lebar penuh, shell sama (ProjectShell
   // scope=workspace). /workspace (daftar) tetap memakai Sidebar+TopBar.
-  const wsChat = (() => { const m = /^\/workspace\/([^/]+)\/?$/.exec(pathname ?? ""); return m ? { wid: m[1] } : null; })();
+  const wsChat = (() => { let m = /^\/workspace\/([^/]+)\/?$/.exec(pathname ?? ""); return m ? { wid: m[1] } : null; })();
+
+  // RUN_ID=s2ui-20261207-owl: SourcesDialog ditarikan ke AppChrome — sumber
+  // tunggal (tombol header ChatPane + nav Sources di sidebar, termasuk saat
+  // user berada di halaman Research). onQuick diarahkan ke route chat.
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const openSourcesDialog = useCallback(() => setSourcesOpen(true), []);
+  const projWs = proj ?? wsChat;
 
   // W20: daftar workspace nyata untuk picker New Project global (refresh saat
   // modal dibuka supaya workspace baru langsung muncul).
@@ -173,8 +181,28 @@ function AppChrome({ children }: { children: ReactNode }) {
                 pid={proj ? proj.pid : "general"}
                 scope={proj ? "project" : "workspace"}
                 user={user} userReady={state === "ok"} onNewProject={openNewProject}
+                onOpenSources={openSourcesDialog}
               >
                 {children}
+                {/* RUN_ID=s2ui-20261207-owl FIX QA: ProjectSources harus hidup
+                    DI DALAM ProjectShell — useProject() butuh Ctx.Provider.
+                    Sebelumnya di-render sebagai sibling shell → crash
+                    "useProject di luar ProjectShell" (global-error) di semua
+                    route /workspace/{wid}. SourcesDialog render null saat
+                    open=false sehingga tidak menambah node di konten halaman. */}
+                <ProjectSources
+                  wid={projWs!.wid}
+                  pid={proj ? proj.pid : undefined}
+                  open={sourcesOpen}
+                  onClose={() => setSourcesOpen(false)}
+                  onQuick={(p) => {
+                    setSourcesOpen(false);
+                    // quick-preset (Ask dokumen/template) → isi composer halaman chat.
+                    const target = proj ? `/workspace/${projWs!.wid}/project/${proj.pid}` : `/workspace/${projWs!.wid}`;
+                    router.push(target);
+                    window.setTimeout(() => window.dispatchEvent(new CustomEvent("studex:quick-preset", { detail: p })), 120);
+                  }}
+                />
               </ProjectShell>
             </Ctx.Provider>
           ) : (

@@ -9,7 +9,7 @@ import { formatSize, uploadErrorCode, validateUpload } from "./logic";
 import { C, tr, type L } from "./copy";
 
 export function useUploads(opts: {
-  lang: L; wid: string; pid: string; reload: () => Promise<void>; onAuthError: (e: unknown) => boolean;
+  lang: L; wid: string; pid: string | undefined; reload: () => Promise<void>; onAuthError: (e: unknown) => boolean;
 }) {
   const { lang, wid, pid, reload, onAuthError } = opts;
   const [exts, setExts] = useState<readonly string[]>(ACCEPTED_EXTS);
@@ -44,7 +44,7 @@ export function useUploads(opts: {
     busyRef.current = true;
     setBusy(true);
     try {
-      for (const f of list) await uploadProjectFile(wid, pid, f);
+      for (const f of list) await uploadProjectFile(wid, pid ?? "general", f);
       await reload();
     } catch (e) {
       if (!onAuthError(e)) {
@@ -62,7 +62,7 @@ export function useUploads(opts: {
     if (removingId || !window.confirm(tr(lang, C.confirmRemove))) return;
     setRemovingId(d.id);
     try {
-      await detachProjectFile(wid, pid, d.id);
+      await detachProjectFile(wid, pid ?? "general", d.id);
       await reload();
     } catch (e) {
       if (!onAuthError(e)) setError(tr(lang, C.errServer));

@@ -5,9 +5,12 @@
 
 export type ProjectRoute = { wid: string; pid: string } | null;
 
-/** /workspace/{wid}/project/{pid} -> ids; selain itu null. */
+// RUN_ID=s2ui-20261207-owl: /research = halaman terpisah dalam scope project —
+// segmen 3 opsional (hanya "research"), resolve tetap {wid, pid}.
+
+/** /workspace/{wid}/project/{pid}[/research] -> ids; selain itu null. */
 export function parseProjectPath(pathname: string | null): ProjectRoute {
-  const m = /^\/workspace\/([^/]+)\/project\/([^/]+)\/?$/.exec(pathname ?? "");
+  const m = /^\/workspace\/([^/]+)\/project\/([^/]+)(\/research)?\/?$/.exec(pathname ?? "");
   return m ? { wid: m[1], pid: m[2] } : null;
 }
 

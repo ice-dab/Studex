@@ -507,8 +507,13 @@ def test_project_ask_reads_only_project(make_client, tmp_path):
     c = make_client()
     token = _signup(c, "l@w19.com")
     pid = _make_ws_proj(c, token, "P1")
-    # no input -> specific error, input disabled reason
+    # S2UI3 (RUN_ID s2ui3-20261207-owl): 0 input x chat umum -> general (bukan
+    # 400); 400 "no readable input" hanya untuk intent tanya-dokumen.
     r = c.post(f"/api/projects/{pid}/ask", json={"question": "what?"},
+               headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 200
+    assert r.json()["mode"] == "general"
+    r = c.post(f"/api/projects/{pid}/ask", json={"question": "ringkas dokumen ini"},
                headers={"Authorization": f"Bearer {token}"})
     assert r.status_code == 400
     assert "no documents" in r.json()["detail"]["reason"].lower()

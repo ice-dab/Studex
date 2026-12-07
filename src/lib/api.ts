@@ -24,10 +24,20 @@ const BASE_URL = API_BASE;
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** S2-UI 7a: body error (parsed) — detail.message dipakai failMsg ChatPane/AskPanel. */
+  detail?: unknown;
+  constructor(status: number, message: string, detail?: unknown) {
     super(message);
     this.status = status;
+    this.detail = detail;
     this.name = "ApiError";
+  }
+  /** S2-UI 7a: detail.message bila detail objek (mis. 400 no readable input). */
+  detailMessage(): string | null {
+    const d = this.detail;
+    return typeof d === "object" && d !== null && typeof (d as { message?: unknown }).message === "string"
+      ? (d as { message: string }).message
+      : null;
   }
 }
 

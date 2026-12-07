@@ -6,7 +6,9 @@ GET /api/usage quota.
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
+import re
 from typing import Any
 
 import httpx
@@ -29,8 +31,11 @@ from .db import (
 )
 from .deps import current_user
 from .projects import _owned_project, _owned_workspace
+from .rate_limit import ask_rate_check  # M8b-3 F4
 
 router = APIRouter(prefix="/api", tags=["w19-sources"])
+
+log = logging.getLogger(__name__)
 
 VERIFY_TIMEOUT = 10.0
 CROSSREF_WORKS = "https://api.crossref.org/works"
@@ -218,6 +223,7 @@ def ask_project_only(pid: str, req: ProjectAskRequest, user=Depends(current_user
     db = SessionLocal()
     try:
         p = _owned_project_by_id(db, user, pid)
+        ask_rate_check(user.id)  # s2ui2 TICKET-HIGH: jalur egress (LLM/literature) wajib rate-checked
         return _do_ask_project(db, user, p, req)
     finally:
         db.close()
@@ -226,6 +232,7 @@ def ask_project_only(pid: str, req: ProjectAskRequest, user=Depends(current_user
 def _do_ask_project(db, user, p: Project, req: ProjectAskRequest) -> dict:
     from .db import AskResult, AskSession, Document, DraftVersion, WorkspaceFile
     from .research_assistant import ask_question, doc_chunks, Chunk
+    from .projects import _route_intent_llm, literature_search, _sources_link
 
     # session: reuse or create, scoped to this project only
     if req.session_id:
@@ -273,6 +280,63 @@ def _do_ask_project(db, user, p: Project, req: ProjectAskRequest) -> dict:
                                     segment_index=offset))
                 provenance[offset] = (p, None)
                 offset += 1
+
+    # S2UI3 item 1a: 400 "no readable input" HANYA untuk intent tanya-dokumen
+    # (document QA/grounded: sebutan dokumen — "ringkas dokumen saya" dsb.).
+    # Project kosong x intent lain (cari-paper, chat umum) diarahkan router
+    # intent _do_ask (projects.py), shape respons konsisten kontrak FE
+    # s2ui/s2ui2 — TIDAK 400.
+    if not chunks:
+        from .projects import _ROUTER_DOC
+
+        q_doc = re.sub(r"https?://\S+\.\S*|www\.\S+",
+                       " ", (req.question or "").lower())
+        is_doc_qa = any(k in q_doc for k in _ROUTER_DOC)
+        if not is_doc_qa:
+            from .general_ask import ask_general
+            from .me import build_personal_context
+
+            intent, route_method, route_conf = _route_intent_llm(
+                req.question, has_docs=False)
+            router_meta = {"method": route_method, "confidence": route_conf}
+            log.info("project ask empty router intent=%s method=%s conf=%.2f",
+                     intent, route_method, route_conf)
+            if intent == "literature":
+                papers = literature_search(req.question, limit=25,
+                                           context=f"{p.name}")
+                n = len(papers)
+                answer = (f"Ditemukan {n} paper tentang "
+                          f"\"{(req.question or '')[:120]}\".")
+                db.add(AskResult(session_id=sess.id, question=req.question,
+                                 answer=answer, mode="literature",
+                                 citations=[]))
+                db.commit()
+                return {"session_id": sess.id, "answer": answer,
+                        "mode": "literature", "citations": [],
+                        "skipped_files": None, "grounded": False,
+                        "degraded_reason": None, "search_results": papers,
+                        "sources_link": _sources_link("project", p.id),
+                        "sources_count": n, "papers": papers,
+                        "intent": intent, "router": router_meta}
+            if intent in ("chat", "clarify"):
+                # ask_general: fallback deterministik, never raises.
+                result = ask_general(req.question,
+                                     personal=build_personal_context(user))
+                db.add(AskResult(session_id=sess.id, question=req.question,
+                                 answer=result["answer"], mode=result["mode"],
+                                 citations=[]))
+                db.commit()
+                return {"session_id": sess.id, "answer": result["answer"],
+                        "mode": result["mode"], "citations": [],
+                        "skipped_files": None, "grounded": False,
+                        "degraded_reason": result["degraded_reason"],
+                        "search_results": [], "clarify_options":
+                            ("general", "literature") if intent == "clarify"
+                            else None,
+                        "sources_link": _sources_link("project", p.id),
+                        "sources_count": 0,
+                        "intent": intent, "router": router_meta}
+        # intent tanya-dokumen (sebutan dokumen) -> raise 400 di bawah
 
     if not chunks:
         raise HTTPException(status_code=400, detail={

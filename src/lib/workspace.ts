@@ -145,13 +145,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (!res.ok) {
     let code = "";
+    let detail: unknown;
     try {
       const body = (await res.json()) as { detail?: unknown; code?: string };
       code = body.code ?? (typeof body.detail === "string" ? body.detail : "");
+      detail = body.detail;
     } catch {
       /* body bukan JSON */
     }
-    throw new ApiError(res.status, `API error ${res.status}: ${code}`);
+    throw new ApiError(res.status, `API error ${res.status}: ${code}`, detail);
   }
   return res.json() as Promise<T>;
 }

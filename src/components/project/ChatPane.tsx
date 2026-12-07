@@ -28,8 +28,6 @@ import { SourcesDialog } from "./SourcesDialog";
 import type { SourcesState } from "@/lib/sourcesAdapter";
 import { askRelevance } from "@/lib/relevanceAdapter";
 import type { useUploads } from "./useUploads";
-import { ProjectResearchPanel } from "./ProjectResearchPanel";
-import { RESEARCH_EVENT, researchBus } from "./researchBus";
 
 // M8b R3 poin 21: chat "relevan kah: <judul/link>" -> pertanyaan relevansi.
 // Pola: awalan "relevan kah"/"relevankah"/"is this relevant"/"relevant?" (ci las, ms).
@@ -70,16 +68,15 @@ const EXAMPLE_PROMPTS: { pair: Pair }[] = [
 ];
 
 export function ChatPane({
-  onAttach, attachBusy, preset, onOpenSources, sources, research,
+  onAttach, attachBusy, preset, onResearchSaved,
 }: {
   onAttach: (files: FileList | null) => void; attachBusy: boolean; preset: Preset | null;
-  onOpenSources: () => void;
-  sources: SourcesState;
-  /** S1b #1: state sources scope project — panel riset (hanya scope project). */
-  research?: SourcesState;
+  /** RUN_ID=s2ui-20261207-owl FIX stale-state PRISMA: savePaper wajib juga
+   *  me-notify/reload hook research (halaman Research) — dipanggil tiap save
+   *  sukses, tanpa mengubah endpoint/shape respons BE. */
+  onResearchSaved?: () => void;
 }) {
-  const { lang, wid, pid, scope, workspace, project, documents, error, reload, setProject, onAuthError, reloadProjects, openMenu: openSidebar } = useProject();
-  const openSources = onOpenSources;
+  const { lang, wid, pid, scope, workspace, project, documents, error, reload, setProject, onAuthError, reloadProjects, openMenu: openSidebar, openSources } = useProject();
   const t = (p: Pair) => tr(lang, p);
   const router = useRouter();
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -103,32 +100,6 @@ export function ChatPane({
   const fileRef = useRef<HTMLInputElement>(null);
   const uid = useId();
 
-  // S1b #1/#2: panel riset bawah chat (scope project saja). Sidebar (bus)
-  // dan fokus awal membuka panel; toggle dari panel sendiri.
-  const [researchOpen, setResearchOpen] = useState(true);
-  const [researchFormOpen, setResearchFormOpen] = useState(false);
-  const [runNotice, setRunNotice] = useState<{ count: number } | null>(null);
-  const researchRef = useRef<HTMLDivElement | null>(null);
-  const prevPid = useRef(pid);
-  useEffect(() => {
-    // Reset hanya saat GANTI project — bukan mount awal (panel default terbuka).
-    if (prevPid.current === pid) return;
-    prevPid.current = pid;
-    setResearchOpen(true);
-    setResearchFormOpen(false);
-    setRunNotice(null);
-  }, [pid]);
-  useEffect(() => {
-    if (scope !== "project") return;
-    const open = () => {
-      setResearchOpen(true);
-      // Waktu tunggu kecil supaya panel terpasang dulu (buka awal: closed).
-      window.setTimeout(() => researchRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
-    };
-    window.addEventListener(RESEARCH_EVENT, open);
-    return () => window.removeEventListener(RESEARCH_EVENT, open);
-  }, [scope]);
-
   useEffect(() => { setMsgs([]); setSessionId(null); setText(""); setFieldErr(null); setSaved({}); }, [pid]);
   useEffect(() => {
     if (!preset) return;
@@ -149,6 +120,11 @@ export function ChatPane({
 
   const failMsg = useCallback((e: unknown): string => {
     if (e instanceof ApiError && (e.status === 403 || e.status === 404)) return tr(lang, C.errDoc);
+    // RUN_ID=s2ui2-20261207-owl: 400 "no readable input for this project" —
+    // project kosong (belum ada dokumen/sumber/draft), bukan dokumen rusak → errNoInput.
+    if (e instanceof ApiError && e.status === 400 && e.detailMessage() === "no readable input for this project") {
+      return tr(lang, C.errNoInput);
+    }
     if (e instanceof ApiError && e.status === 400) return tr(lang, C.errInput);
     const k = errorKind(e);
     if (k === "validation") return tr(lang, C.errInput);
@@ -255,6 +231,9 @@ export function ChatPane({
       });
       setSaved((s) => ({ ...s, [p.id]: "saved" }));
       void reload();
+      // RUN_ID=s2ui-20261207-owl: FIX stale-state PRISMA — reload juga hook
+      // research (panel PRISMA + paper list halaman Research langsung update).
+      onResearchSaved?.();
       saveNotice.show(`${t(C.saved)}: ${p.title}`);
     } catch (e) {
       // S1 B3-UI: 409 = sudah tersimpan → jalur sukses (reload + badge saved), BUKAN error.
@@ -262,6 +241,7 @@ export function ChatPane({
       if (out === "saved") {
         setSaved((s) => ({ ...s, [p.id]: "saved" }));
         void reload();
+        onResearchSaved?.();
         saveNotice.show(`${t(C.saved)}: ${p.title}`);
         return;
       }
@@ -476,24 +456,6 @@ export function ChatPane({
           <p className="mt-2 text-center text-[14px] text-[var(--muted)]">{t(C.grounded)}</p>
         </div>
       </div>
-
-      {/* S1b #1: panel riset (PRISMA + sitasi + papers) scope project aktif.
-          Bukan bagian scroll-area chat — section sendiri, tetap tanpa horizontal
-          scroll. Toggle dari tombol di dalam panel; terbuka default di chat. */}
-      {research && researchOpen && scope === "project" && (
-        <div ref={researchRef}>
-          <ProjectResearchPanel
-            sources={research}
-            wid={wid}
-            pid={pid}
-            formOpen={researchFormOpen}
-            onToggleForm={() => setResearchFormOpen((o) => !o)}
-            onCloseForm={() => setResearchFormOpen(false)}
-            onRunDone={(count) => setRunNotice({ count })}
-            runNotice={runNotice}
-          />
-        </div>
-      )}
     </section>
   );
 }

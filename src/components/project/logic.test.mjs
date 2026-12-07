@@ -11,6 +11,10 @@ import {
 test("parseProjectPath", () => {
   assert.deepEqual(parseProjectPath("/workspace/w1/project/p9"), { wid: "w1", pid: "p9" });
   assert.deepEqual(parseProjectPath("/workspace/w1/project/p9/"), { wid: "w1", pid: "p9" });
+  // RUN_ID=s2ui-20261207-owl: halaman research terpisah resolve ke scope project.
+  assert.deepEqual(parseProjectPath("/workspace/w1/project/p9/research"), { wid: "w1", pid: "p9" });
+  assert.deepEqual(parseProjectPath("/workspace/w1/project/p9/research/"), { wid: "w1", pid: "p9" });
+  assert.equal(parseProjectPath("/workspace/w1/project/p9/other"), null);
   assert.equal(parseProjectPath("/workspace/w1"), null);
   assert.equal(parseProjectPath(null), null);
 });

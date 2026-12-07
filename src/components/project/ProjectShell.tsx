@@ -38,6 +38,8 @@ export interface ProjectCtx {
   reloadProjects: () => void;
   setProject: (p: WsProject) => void;
   openMenu: () => void;
+  /** RUN_ID=s2ui-20261207-owl: buka SourcesDialog global (AppChrome ProjectSources). */
+  openSources: () => void;
   onAuthError: (e: unknown) => boolean;
 }
 const Ctx = createContext<ProjectCtx | null>(null);
@@ -48,11 +50,13 @@ export function useProject(): ProjectCtx {
 }
 
 export function ProjectShell({
-  wid, pid, user, userReady, onNewProject, children, scope = "project",
+  wid, pid, user, userReady, onNewProject, children, scope = "project", onOpenSources,
 }: {
   wid: string; pid: string; user: DashUser | null; userReady: boolean; onNewProject: () => void; children: ReactNode;
   /** M8b: "workspace" = route /workspace/[id] (chat General); "project" = route proyek. */
   scope?: "workspace" | "project";
+  /** RUN_ID=s2ui-20261207-owl: buka SourcesDialog dari nav utama sidebar (Sources = dialog, bukan route). */
+  onOpenSources: () => void;
 }) {
   const { lang } = useLang();
   const router = useRouter();
@@ -165,17 +169,19 @@ export function ProjectShell({
   const value = useMemo<ProjectCtx>(() => ({
     lang, wid, pid, scope, workspace, workspaces, projects, projectsError, project, documents, error,
     reload, reloadProjects: () => setNonce((n) => n + 1), setProject,
-    openMenu: openMenu2, onAuthError,
-  }), [lang, wid, pid, scope, workspace, workspaces, projects, projectsError, project, documents, error, reload, onAuthError, openMenu2]);
+    openMenu: openMenu2, openSources: onOpenSources, onAuthError,
+  }), [lang, wid, pid, scope, workspace, workspaces, projects, projectsError, project, documents, error, reload, onAuthError, openMenu2, onOpenSources]);
 
   const t = (p: readonly [string, string]) => tr(lang, p);
 
   return (
     <Ctx.Provider value={value}>
       {/* M8b poin 18: tombol collapse sidebar project (>=768). Sidebar project
-          isi/posisinya TIDAK diubah. Saat tertutup tombol buka tetap di tepi. */}
+          isi/posisinya TIDAK diubah. Saat tertutup tombol buka tetap di tepi.
+          RUN_ID=s2ui-20261207-owl: width 272↔56px transisi 200ms fast-out
+          (width-animate hanya sidebar; konten flex-1 reflow saja). */}
       {sidebarOpen && !sidebarIsMobile ? (
-        <aside className="relative hidden w-[272px] shrink-0 border-r border-[var(--line)] bg-[var(--bg)] md:block">
+        <aside className="relative hidden w-[272px] shrink-0 border-r border-[var(--line)] bg-[var(--bg)] transition-[width] duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none md:block">
           <button
             type="button" onClick={toggleSidebar} aria-expanded={sidebarOpen} aria-controls="pj-sidebar"
             aria-label={t(C.hideSidebar)} data-testid="pj-sidebar-toggle"
@@ -183,7 +189,7 @@ export function ProjectShell({
           >
             <V2Icon name="panelLeft" size={18} strokeWidth={1.7} />
           </button>
-          <div id="pj-sidebar" data-testid="pj-sidebar">
+          <div id="pj-sidebar" data-testid="pj-sidebar" className="flex h-full min-h-0 flex-col">
             <ProjectSidebar user={user} userReady={userReady} onNewProject={onNewProject} />
           </div>
         </aside>

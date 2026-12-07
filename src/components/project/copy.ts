@@ -73,6 +73,8 @@ export const C = {
   errTimeout: ["That took too long. Try a shorter question.", "Terlalu lama. Cuba soalan lebih pendek."],
   errInput: ["That question could not be processed. Rephrase it and try again.", "Soalan tidak dapat diproses. Ubah ayat dan cuba lagi."],
   errDoc: ["This document could not be read. Re-upload it, then ask again.", "Dokumen tidak dapat dibaca. Muat naik semula, kemudian tanya lagi."],
+  // RUN_ID=s2ui2-20261207-owl: 400 no-readable-input — project kosong, bukan dokumen rusak.
+  errNoInput: ["This project has no documents or sources yet — upload a document, run autopilot, or open the Research tab to find papers.", "Project ini belum punya dokumen/sumber — unggah dokumen, jalankan autopilot, atau buka tab Research untuk cari paper."],
   notGrounded: ["Not based on your documents", "Bukan berdasarkan dokumen anda"],
   noDocs: ["No documents in this project yet, so this is a general answer. Upload files to ground it.", "Belum ada dokumen, jadi ini jawapan umum. Muat naik fail untuk berasaskan dokumen."],
   llmDown: ["The AI service is unavailable, so this is a fallback answer.", "Perkhidmatan AI tidak tersedia, jadi ini jawapan sandaran."],
@@ -151,7 +153,8 @@ export const C = {
   // S1b #1/#2: panel riset + form terbimbing
   research: ["Research", "Riset"],
   researchNew: ["New research", "Riset baharu"],
-  researchPanelTitle: ["Project research", "Riset projek"],
+  // RUN_ID=s2ui-20261207-owl: research jadi halaman terpisah — label pendek.
+  researchPanelTitle: ["Research", "Riset"],
   researchPapers: ["Papers", "Kertas"],
   researchEmpty: ["No papers yet. Start a guided research run below.", "Belum ada kertas. Mulai riset terbimbing di bawah."],
   researchLoading: ["Loading research…", "Memuatkan riset…"],
@@ -171,4 +174,8 @@ export const C = {
   researchTitleRequired: ["Title is required.", "Judul diperlukan."],
   researchFail: ["Research could not be run. Try again.", "Riset tidak dapat dijalankan. Cuba lagi."],
   researchSaved: ["papers saved", "kertas disimpan"],
+  // RUN_ID=s2ui-20261207-owl: halaman Research terpisah (nav + header).
+  chat: ["Chat", "Sembang"],
+  backToChat: ["Back to Chat", "Kembali ke Sembang"],
+  researchActive: ["PRISMA active", "PRISMA aktif"],
 } satisfies Record<string, Pair>;
