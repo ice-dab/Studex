@@ -15,7 +15,7 @@ import { ApiError } from "@/lib/api";
 import { classifySaveError, looksLikeSearchQuery } from "@/lib/saveResult";
 import { useAutoDismiss } from "@/lib/notice";
 import {
-  askProject, deleteProject, deleteSession, errorKind, evaluateAdvisor, getSessionDetail, getSessionSummaries, renameProject, savePaperToProject,
+  askProject, askWorkspace, deleteProject, deleteSession, errorKind, evaluateAdvisor, getSessionDetail, getSessionSummaries, renameProject, savePaperToProject,
   type WsSessionSummary,
 } from "@/lib/workspace";
 import { Bubble, type Msg, type SaveState } from "./Bubble";
@@ -163,7 +163,13 @@ export function ChatPane({
       // M8b R3 B8: chat mengandung URL -> indikator "membaca halaman…".
       const url = firstUrl(q);
       if (url) setMsgs((m) => [...m, { id: nid(), kind: "chatreading" }]);
-      const r = await askProject(wid, pid, question, sessionId ?? undefined);
+      // RUN_ID=s2uifix-general-20261207-owl FIX 404 chat General: scope
+      // workspace (pid='general' dari AppChrome) -> endpoint lama
+      // /projects/general/ask tidak ada (404). Panggil askWorkspace ->
+      // POST /api/workspaces/{wid}/ask (BE 200). Shape respons sama.
+      const r = scope === "workspace"
+        ? await askWorkspace(wid, question, sessionId ?? undefined)
+        : await askProject(wid, pid, question, sessionId ?? undefined);
       setSessionId(r.session_id);
       const d = routeAskView(r);
       if (d.intent === "literature") {
