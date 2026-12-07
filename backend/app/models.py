@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from pydantic import BaseModel, Field, field_validator
 
 from .no_nul import NoNulModel  # QA-022: semua request model cek NUL
@@ -153,6 +155,17 @@ class ProfileRequest(NoNulModel):
     study_year: str = Field(default="", max_length=255)
     preferred_language: str = "en"
     extra_answers: dict | None = None
+    # S1b #6: nickname kanonik di users; mirror hanya bila dikirim klien.
+    nickname: str | None = Field(default=None, max_length=60)
+    use_nickname: bool | None = None
+
+    @field_validator("nickname")
+    @classmethod
+    def _nickname_clean(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = re.sub(r"[\x00-\x1f\x7f]", "", v).strip()
+        return v or None
 
     @field_validator("preferred_language")
     @classmethod
@@ -183,6 +196,9 @@ class ProfileResponse(BaseModel):
     study_year: str
     preferred_language: str
     extra_answers: dict | None = None
+    # S1b #6: dari baris User (use_nickname None -> True di main.get_profile)
+    nickname: str | None = None
+    use_nickname: bool = True
 
 
 class TopicOut(BaseModel):

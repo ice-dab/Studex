@@ -55,14 +55,78 @@ export async function getWorkspaceSources(wid: string): Promise<SourcesPaper[]> 
   return body.sources ?? [];
 }
 
-/** PRISMA flow scope workspace (poin 12). */
+/** PRISMA flow + citation_stats (S1b #1: selalu sertakan citation_stats). */
+export interface WorkspacePrisma {
+  stages: { stage: string; count: number; exclude_reasons: string[] }[];
+  citation_stats: Record<string, number>;
+  counts: { total: number };
+  per_source?: Record<string, number>;
+}
+
 export async function getWorkspacePrisma(
   wid: string,
-): Promise<{ stage: string; count: number; exclude_reasons: string[] }[]> {
-  const body = await getJson<{ stages: { stage: string; count: number; exclude_reasons: string[] }[] }>(
-    `/api/workspaces/${wid}/sources/prisma`,
-  );
-  return body.stages ?? [];
+  pid?: string,
+): Promise<WorkspacePrisma> {
+  const path = pid
+    ? `/api/workspaces/${wid}/projects/${pid}/sources/prisma`
+    : `/api/workspaces/${wid}/sources/prisma`;
+  const body = await getJson<{
+    stages?: WorkspacePrisma["stages"];
+    citation_stats?: Record<string, number>;
+    counts?: { total: number };
+    per_source?: Record<string, number>;
+  }>(path);
+  return {
+    stages: body.stages ?? [],
+    citation_stats: body.citation_stats ?? {},
+    counts: body.counts ?? { total: 0 },
+    per_source: body.per_source,
+  };
+}
+
+/** S1b #2: riset terpandu dalam project. */
+export interface ResearchRunInput {
+  title: string;
+  detail_question?: string;
+  method?: string;
+  type: "full_scope_project";
+}
+
+export interface ResearchRunResult {
+  query: string;
+  count: number;
+  papers: SourcesPaper[];
+  prisma: { stages: WorkspacePrisma["stages"]; citation_stats: Record<string, number>; counts: { total: number } };
+}
+
+export async function runProjectResearch(
+  wid: string,
+  pid: string,
+  input: ResearchRunInput,
+): Promise<ResearchRunResult> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api/workspaces/${wid}/projects/${pid}/research/run`, {
+      method: "POST",
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+  } catch {
+    throw new ApiError(0, "network");
+  }
+  if (res.status === 401) throw new ApiError(401, "unauthorized");
+  if (!res.ok) throw new ApiError(res.status, `research ${res.status}`);
+  const body = (await res.json()) as ResearchRunResult;
+  return {
+    query: body.query ?? "",
+    count: body.count ?? 0,
+    papers: body.papers ?? [],
+    prisma: {
+      stages: body.prisma?.stages ?? [],
+      citation_stats: body.prisma?.citation_stats ?? {},
+      counts: body.prisma?.counts ?? { total: 0 },
+    },
+  };
 }
 
 /** Ringkasan on-demand per source (poin 14). degraded jujur via degraded_reason. */
@@ -88,36 +152,49 @@ export interface SourcesState {
   error: boolean;
   source_errors: string[];
   prisma: { stage: string; count: number; exclude_reasons: string[] }[] | null;
+  /** S1b #1: citation_stats per tahun (cred>=75) dari endpoint prisma. */
+  citationStats: Record<string, number>;
+  prismaTotal: number | null;
   summaries: Record<string, { summary: string; degraded?: boolean } | null>;
   summarize: (sid: string) => Promise<{ summary: string; degraded?: boolean } | null>;
   reload: () => void;
 }
 
-export function useSources({ wid }: { wid: string }): SourcesState {
+export function useSources({ wid, pid }: { wid: string; pid?: string }): SourcesState {
   const [papers, setPapers] = useState<SourcesPaper[] | null>(null);
   const [error, setError] = useState(false);
   const [prisma, setPrisma] = useState<SourcesState["prisma"]>(null);
+  const [citationStats, setCitationStats] = useState<Record<string, number>>({});
+  const [prismaTotal, setPrismaTotal] = useState<number | null>(null);
   const [summaries, setSummaries] = useState<Record<string, { summary: string; degraded?: boolean } | null>>({});
   const [nonce, setNonce] = useState(0);
-  const lastWid = useRef(wid);
+  const lastScope = useRef(`${wid}:${pid ?? ""}`);
 
   useEffect(() => {
-    if (lastWid.current !== wid) {
-      lastWid.current = wid;
+    const scopeKey = `${wid}:${pid ?? ""}`;
+    if (lastScope.current !== scopeKey) {
+      lastScope.current = scopeKey;
       setPapers(null);
       setPrisma(null);
+      setCitationStats({});
+      setPrismaTotal(null);
     }
     let alive = true;
     setError(false);
     // PRISMA gagal = bagian PRISMA disembunyikan (degradasi), bukan error layar penuh.
-    getWorkspacePrisma(wid)
-      .then((r) => { if (alive) setPrisma(r); })
-      .catch(() => { if (alive) setPrisma(null); });
+    getWorkspacePrisma(wid, pid)
+      .then((r) => {
+        if (!alive) return;
+        setPrisma(r.stages);
+        setCitationStats(r.citation_stats);
+        setPrismaTotal(r.counts.total);
+      })
+      .catch(() => { if (alive) { setPrisma(null); setCitationStats({}); setPrismaTotal(null); } });
     getWorkspaceSources(wid)
       .then((r) => { if (alive) { setPapers(r); setError(false); } })
       .catch(() => { if (alive) { setPapers([]); setError(true); } });
     return () => { alive = false; };
-  }, [wid, nonce]);
+  }, [wid, pid, nonce]);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
 
@@ -135,5 +212,5 @@ export function useSources({ wid }: { wid: string }): SourcesState {
     [wid],
   );
 
-  return { papers, error, source_errors: [], prisma, summaries, summarize, reload };
+  return { papers, error, source_errors: [], prisma, citationStats, prismaTotal, summaries, summarize, reload };
 }

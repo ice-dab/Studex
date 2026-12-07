@@ -92,6 +92,9 @@ export interface WsAskResponse {
   /** Skor advisor bila router memilih advisor + dokumen ada. */
   advisor_score?: number;
   advisor_total?: number;
+  /** S1b #5: kebutuhan deklaratif BE (intent clarify) — label untuk FE render. */
+  requirements?: { key: string; label: string }[];
+  missing?: string[];
 }
 
 export interface WsSessionSummary {

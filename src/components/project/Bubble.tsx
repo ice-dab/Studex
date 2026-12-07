@@ -19,6 +19,7 @@ import { splitAnswer, type ParsedCitation } from "@/lib/citationParse";
 import type { PaperLite, RouterPaper } from "./logic";
 import { qFromLitEmpty } from "./logic";
 import { MODE_LABEL } from "./modeLabelShim";
+import { TypewriterText } from "./TypewriterText";
 
 /** M8b R3 B8: kutipan halaman URL ter-ingest (kontrak R3 web_ingest). */
 export interface IngestQuote {
@@ -118,7 +119,7 @@ export function Bubble({
       <div className="flex flex-col items-end gap-3">
         <p className={USER}>{m.q}</p>
         <div className={`${CARD} w-full items-start`}>
-          <p className="whitespace-pre-line text-[16px] text-[var(--ink)]">{parsed.text}</p>
+          <p className="whitespace-pre-line text-[16px] text-[var(--ink)]"><TypewriterText key={m.id} text={parsed.text} /></p>
           <ParsedCitations cites={parsed.citations} lang={lang} t={t} />
         </div>
       </div>
@@ -128,10 +129,23 @@ export function Bubble({
   // Wave 3 S1: clarify -> bubble chat bertanya balik + tombol pilihan.
   if (m.kind === "clarify") {
     const parsed = splitAnswer(m.res.answer);
+    const reqs = (m.res.requirements ?? []).filter((r) => r?.label);
+    // S1b fix: field missing BE (kunci kebutuhan) — senyap bila kosong.
+    const missing = m.res.missing ?? [];
     return (
       <div className={CARD} data-testid="clarify-bubble">
         <span className="text-[14px] text-[var(--muted)]">{t(C.situdex)}</span>
-        <p className="whitespace-pre-line text-[16px] leading-relaxed text-[var(--ink)]">{parsed.text}</p>
+        <p className="whitespace-pre-line text-[16px] leading-relaxed text-[var(--ink)]"><TypewriterText key={m.id} text={parsed.text} /></p>
+        {reqs.length > 0 && (
+          <p data-testid="clarify-requirements" className="text-[14px] text-[var(--ink-2)]">
+            {t(C.needThese)} {reqs.map((r) => r.label).join(", ")}
+          </p>
+        )}
+        {missing.length > 0 && (
+          <p data-testid="clarify-missing" className="text-[14px] text-[var(--muted)]">
+            {t(C.missingThese)} {missing.join(", ")}
+          </p>
+        )}
         {m.clarifyOptions.length > 0 && onClarify && (
           <div role="group" aria-label={t(C.mode)} className="flex flex-wrap gap-2">
             {m.clarifyOptions.map((o) => (
@@ -139,7 +153,7 @@ export function Bubble({
                 key={o} type="button" data-testid={`clarify-choice-${o}`} onClick={() => onClarify(o)}
                 className={`${CHOOSE} !min-h-[44px]`}
               >
-                {t(MODE_LABEL[intentLabelSafe(o)])}
+                {clarifyChoiceLabel(o, reqs, t)}
               </button>
             ))}
           </div>
@@ -156,7 +170,7 @@ export function Bubble({
       <div className={CARD}>
         <span className="text-[14px] text-[var(--muted)]">{t(C.situdex)}</span>
         {r.mode === "general" && r.grounded === false && <span className="v2-badge v2-badge-warn">{t(C.notGrounded)}</span>}
-        <p className="whitespace-pre-line text-[16px] leading-relaxed text-[var(--ink)]">{parsed.text}</p>
+        <p className="whitespace-pre-line text-[16px] leading-relaxed text-[var(--ink)]"><TypewriterText key={m.id} text={parsed.text} /></p>
         {/* M8b R3 B8: kutipan halaman URL ter-ingest sebagai blok sumber (bukan teks generik). */}
         {m.ingest && (
           <div data-testid="ingest-block" className="flex flex-col gap-1.5 rounded-[var(--radius-sm)] border border-[var(--line-soft)] bg-[var(--bg)] p-3">
@@ -171,11 +185,11 @@ export function Bubble({
         {r.mode === "general" && r.degraded_reason === "llm_timeout" && <p role="status" className="v2-error px-3 py-2 text-[16px]">{t(C.llmSlow)}</p>}
         {/* M8-B2: search_results SENGAJA tidak dirender di mode Chat. Paper acak hasil pencarian
             literatur milik intent literature (router BE), bukan jawaban atas konteks proyek. */}
-        {r.citations.length > 0 && (
+        {(r.citations?.length ?? 0) > 0 && (
           <div className="border-t border-[var(--line-soft)] pt-3">
             <p className="text-[14px] font-medium text-[var(--muted)]">{t(C.citations)}</p>
             <ul className="mt-1 flex flex-col gap-2">
-              {r.citations.map((c, i) => (
+              {r.citations?.map((c, i) => (
                 <li key={i}>
                   <button type="button" aria-expanded={openCite === i} onClick={() => setOpenCite((o) => (o === i ? null : i))} className={CITE}>
                     <span className="text-[16px] font-medium text-[var(--accent)]">[{i + 1}] {c.file_name ?? "-"}{c.page !== null ? ` · ${t(C.page)} ${c.page}` : ""}</span>
@@ -197,7 +211,7 @@ export function Bubble({
     return (
       <div className={CARD}>
         <span className="text-[14px] text-[var(--muted)]">{t(C.modeAsst)} · {m.doc}</span>
-        <p className="whitespace-pre-line text-[16px] leading-relaxed text-[var(--ink)]">{parsed.text}</p>
+        <p className="whitespace-pre-line text-[16px] leading-relaxed text-[var(--ink)]"><TypewriterText key={m.id} text={parsed.text} /></p>
         {m.res.citations.length > 0 && (
           <ul className="flex flex-col gap-2 border-t border-[var(--line-soft)] pt-3">
             {m.res.citations.map((c, i) => (
@@ -286,11 +300,19 @@ export function Bubble({
   );
 }
 
-function intentLabelSafe(o: string): keyof typeof MODE_LABEL {
-  switch (o) {
-    case "literature": return "literature";
-    case "assistant": return "assistant";
-    case "advisor": return "advisor";
-    default: return "chat";
-  }
+/**
+ * S1b fix: label tombol pilihan clarify. BE kirim clarify_options berupa
+ * string opsi. Prioritas:
+ * 1. label dari requirements BE (r.key === opsi) — teks BE, bukan tebakan FE;
+ * 2. i18n MODE_LABEL bila opsi adalah intent dikenal (literature/assistant/
+ *    advisor/chat);
+ * 3. fallback masuk akal: string opsi itu sendiri (title-case), bukan "Chat"
+ *    generik untuk opsi tak dikenal.
+ */
+function clarifyChoiceLabel(o: string, reqs: { key: string; label: string }[], t: (p: Pair) => string): string {
+  const be = reqs.find((r) => r.key === o && r.label);
+  if (be?.label) return be.label;
+  const pair = MODE_LABEL[o as keyof typeof MODE_LABEL];
+  if (pair) return t(pair);
+  return o.charAt(0).toUpperCase() + o.slice(1);
 }

@@ -43,10 +43,12 @@ def compose_general_extractive(question: str) -> dict[str, Any]:
     return {"answer": GENERAL_FALLBACK.format(q=q)}
 
 
-async def _ilmu_answer(question: str) -> str:
+async def _ilmu_answer(question: str, personal: str = "") -> str:
     from .prompt_guard import guard_system_user
 
-    system, user = guard_system_user(GENERAL_SYSTEM, question.strip()[:2000])
+    # S1b #6: personal (build_personal_context ter-guard) ditambah ke system.
+    system_text = GENERAL_SYSTEM + ((" " + personal) if personal else "")
+    system, user = guard_system_user(system_text, question.strip()[:2000])
     answer = (await research.ilmu_chat(
         [{"role": "system", "content": system},
          {"role": "user", "content": user}],
@@ -61,7 +63,7 @@ def _is_timeout(ex: BaseException) -> bool:
     return isinstance(ex, TimeoutError) or type(ex).__name__.endswith("Timeout")
 
 
-def ask_general(question: str) -> dict[str, Any]:
+def ask_general(question: str, personal: str = "") -> dict[str, Any]:
     """Jawab umum: ILMU bila ada key, fallback deterministik. Never raises.
 
     Sebab degradasi dikembalikan sebagai degraded_reason (dan di-log),
@@ -71,7 +73,7 @@ def ask_general(question: str) -> dict[str, Any]:
     if provider in ("ilmu", "auto") and os.environ.get("ILMU_API_KEY"):
         try:
             answer = asyncio.run(asyncio.wait_for(
-                _ilmu_answer(question), timeout=GENERAL_TIMEOUT_S))
+                _ilmu_answer(question, personal), timeout=GENERAL_TIMEOUT_S))
             return {"answer": answer, "mode": "general", "grounded": False,
                     "degraded_reason": None}
         except Exception as ex:  # noqa: BLE001 — degrade, never 503

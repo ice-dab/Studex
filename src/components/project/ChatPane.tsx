@@ -28,6 +28,8 @@ import { SourcesDialog } from "./SourcesDialog";
 import type { SourcesState } from "@/lib/sourcesAdapter";
 import { askRelevance } from "@/lib/relevanceAdapter";
 import type { useUploads } from "./useUploads";
+import { ProjectResearchPanel } from "./ProjectResearchPanel";
+import { RESEARCH_EVENT, researchBus } from "./researchBus";
 
 // M8b R3 poin 21: chat "relevan kah: <judul/link>" -> pertanyaan relevansi.
 // Pola: awalan "relevan kah"/"relevankah"/"is this relevant"/"relevant?" (ci las, ms).
@@ -68,11 +70,13 @@ const EXAMPLE_PROMPTS: { pair: Pair }[] = [
 ];
 
 export function ChatPane({
-  onAttach, attachBusy, preset, onOpenSources, sources,
+  onAttach, attachBusy, preset, onOpenSources, sources, research,
 }: {
   onAttach: (files: FileList | null) => void; attachBusy: boolean; preset: Preset | null;
   onOpenSources: () => void;
   sources: SourcesState;
+  /** S1b #1: state sources scope project — panel riset (hanya scope project). */
+  research?: SourcesState;
 }) {
   const { lang, wid, pid, scope, workspace, project, documents, error, reload, setProject, onAuthError, reloadProjects, openMenu: openSidebar } = useProject();
   const openSources = onOpenSources;
@@ -98,6 +102,32 @@ export function ChatPane({
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const uid = useId();
+
+  // S1b #1/#2: panel riset bawah chat (scope project saja). Sidebar (bus)
+  // dan fokus awal membuka panel; toggle dari panel sendiri.
+  const [researchOpen, setResearchOpen] = useState(true);
+  const [researchFormOpen, setResearchFormOpen] = useState(false);
+  const [runNotice, setRunNotice] = useState<{ count: number } | null>(null);
+  const researchRef = useRef<HTMLDivElement | null>(null);
+  const prevPid = useRef(pid);
+  useEffect(() => {
+    // Reset hanya saat GANTI project — bukan mount awal (panel default terbuka).
+    if (prevPid.current === pid) return;
+    prevPid.current = pid;
+    setResearchOpen(true);
+    setResearchFormOpen(false);
+    setRunNotice(null);
+  }, [pid]);
+  useEffect(() => {
+    if (scope !== "project") return;
+    const open = () => {
+      setResearchOpen(true);
+      // Waktu tunggu kecil supaya panel terpasang dulu (buka awal: closed).
+      window.setTimeout(() => researchRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
+    };
+    window.addEventListener(RESEARCH_EVENT, open);
+    return () => window.removeEventListener(RESEARCH_EVENT, open);
+  }, [scope]);
 
   useEffect(() => { setMsgs([]); setSessionId(null); setText(""); setFieldErr(null); setSaved({}); }, [pid]);
   useEffect(() => {
@@ -446,6 +476,24 @@ export function ChatPane({
           <p className="mt-2 text-center text-[14px] text-[var(--muted)]">{t(C.grounded)}</p>
         </div>
       </div>
+
+      {/* S1b #1: panel riset (PRISMA + sitasi + papers) scope project aktif.
+          Bukan bagian scroll-area chat — section sendiri, tetap tanpa horizontal
+          scroll. Toggle dari tombol di dalam panel; terbuka default di chat. */}
+      {research && researchOpen && scope === "project" && (
+        <div ref={researchRef}>
+          <ProjectResearchPanel
+            sources={research}
+            wid={wid}
+            pid={pid}
+            formOpen={researchFormOpen}
+            onToggleForm={() => setResearchFormOpen((o) => !o)}
+            onCloseForm={() => setResearchFormOpen(false)}
+            onRunDone={(count) => setRunNotice({ count })}
+            runNotice={runNotice}
+          />
+        </div>
+      )}
     </section>
   );
 }

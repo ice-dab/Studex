@@ -617,6 +617,16 @@ def save_profile(req: ProfileRequest, user: User = Depends(current_user)) -> Pro
         for k in ("field", "department", "research_topic", "level", "study_year", "preferred_language"):
             setattr(p, k, getattr(req, k))
         p.extra_answers = req.extra_answers
+        # S1b #6: mirror ke User HANYA bila field dikirim — klien lama
+        # tanpa field ini tidak menimpa pengaturan nickname user.
+        sent = req.model_dump(exclude_unset=True)
+        if "nickname" in sent or "use_nickname" in sent:
+            urow = db.get(User, user.id)
+            if urow is not None:
+                if "nickname" in sent:
+                    urow.nickname = sent["nickname"]  # "" sudah -> None di validator
+                if "use_nickname" in sent:
+                    urow.use_nickname = sent["use_nickname"]
         db.commit()
         db.refresh(p)
         return get_profile(user=user)
@@ -631,10 +641,17 @@ def get_profile(user: User = Depends(current_user)) -> ProfileResponse:
         p = db.scalar(select(ProfileRow).where(ProfileRow.user_id == user.id))
         if p is None:
             raise HTTPException(status_code=404, detail="Profile not found")
+        # S1b #6: muat ulang baris User dari DB — objek Depends(current_user)
+        # bisa basi relatif terhadap commit save_profile (expire_on_commit=False).
+        urow = db.get(User, user.id) or user
         return ProfileResponse(
             user_id=user.id, field=p.field, department=p.department,
             research_topic=p.research_topic, level=p.level, study_year=p.study_year,
             preferred_language=p.preferred_language, extra_answers=p.extra_answers,
+            # S1b #6: nickname kanonik di users; use None -> True
+            nickname=getattr(urow, "nickname", None),
+            use_nickname=True if getattr(urow, "use_nickname", None) is None
+            else bool(urow.use_nickname),
         )
     finally:
         db.close()

@@ -11,6 +11,8 @@ export const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export interface MyProfile {
   email: string;
   display_name: string | null;
+  nickname: string | null;
+  use_nickname: boolean;
   birth_date: string | null;
   age: number | null;
   education_level: string | null;
@@ -20,8 +22,8 @@ export interface MyProfile {
   personalize_ai: boolean;
   onboarding_done: boolean;
 }
-export type ProfilePatch = Partial<Pick<MyProfile, "display_name" | "birth_date" | "education_level" | "field_of_study" | "personalize_ai">>;
-export const QUIZ_KEYS = ["display_name", "avatar", "birth_date", "education_level", "field_of_study"] as const;
+export type ProfilePatch = Partial<Pick<MyProfile, "display_name" | "nickname" | "use_nickname" | "birth_date" | "education_level" | "field_of_study" | "personalize_ai">>;
+export const QUIZ_KEYS = ["display_name", "nickname", "avatar", "birth_date", "education_level", "field_of_study"] as const;
 export interface OnboardingState { done: boolean; blocking: boolean; personalize_ai: boolean }
 
 function token(): string | null {

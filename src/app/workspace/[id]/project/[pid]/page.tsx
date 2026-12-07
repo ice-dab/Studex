@@ -7,6 +7,8 @@
 // State sources dimuat via adapter tipis src/lib/sourcesAdapter.ts; begitu
 // kontrak M8b-BE (blok RUN_ID 'M8b-BE' di docs/DECISIONS.md) terpasang, hanya
 // adapter itu yang diganti (lihat DECISIONS.md M8b-FE).
+// RUN_ID=s1b2-20261207-owl S1b #1: useSources scope PROJECT (wid+pid) untuk
+// panel riset di ChatPane (PRISMA + sitasi + daftar papers project aktif).
 import { useCallback, useEffect, useState } from "react";
 import { useLang } from "@/i18n";
 import { ChatPane, type Preset } from "@/components/project/ChatPane";
@@ -22,6 +24,8 @@ export default function ProjectViewPage() {
   const [sourcesOpen, setSourcesOpen] = useState(false);
   // M8b: sources state hidup di hook bersama (dipakai SourcesDialog di AppChrome).
   const sources = useSources({ wid });
+  // S1b #1: state sources scope project — panel riset (ChatPane prop `research`).
+  const research = useSources({ wid, pid });
 
   // Wave 3: preset tanpa mode — teks saja (router BE memutuskan intent).
   const quick = useCallback((p: { text: string; docId?: string }) => {
@@ -36,7 +40,7 @@ export default function ProjectViewPage() {
 
   return (
     <>
-      <ChatPane onAttach={attach} attachBusy={uploads.busy} preset={preset} onOpenSources={() => setSourcesOpen(true)} sources={sources} />
+      <ChatPane onAttach={attach} attachBusy={uploads.busy} preset={preset} onOpenSources={() => setSourcesOpen(true)} sources={sources} research={research} />
       <SourcesDialog
         open={sourcesOpen} onClose={() => setSourcesOpen(false)}
         uploads={uploads} onQuick={quick}
@@ -46,4 +50,3 @@ export default function ProjectViewPage() {
     </>
   );
 }
-

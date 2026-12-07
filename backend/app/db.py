@@ -58,6 +58,9 @@ class User(Base):
     avatar_mime: Mapped[str | None] = mapped_column(String(32), nullable=True)
     onboarding_done: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # None = belum
     personalize_ai: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # opt-in
+    # S1b #6: nickname kanonik di users (nullable; use None = True)
+    nickname: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    use_nickname: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     # W1 Neon Auth: identitas Neon (sub claim); nullable, unik via partial index
     neon_user_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
@@ -605,6 +608,9 @@ _COLUMN_ADDITIONS = [
     ("users", "avatar_mime", "VARCHAR(32)"),
     ("users", "onboarding_done", "BOOLEAN"),
     ("users", "personalize_ai", "BOOLEAN"),
+    # S1b #6: nickname (nullable, tanpa default)
+    ("users", "nickname", "VARCHAR(60)"),
+    ("users", "use_nickname", "BOOLEAN"),
     # M8 (RUN_ID=71672d6c): urutan sesi per scope (nullable; default 1 di sisi
     # app — SQLite ADD COLUMN tanpa non-constant default).
     ("ask_sessions", "position", "INTEGER"),

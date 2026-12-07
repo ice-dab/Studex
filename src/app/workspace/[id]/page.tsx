@@ -25,7 +25,8 @@ export default function WorkspaceChatPage() {
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const sources = useSources({ wid });
 
-  const quick = useCallback((p: { mode: Preset["mode"]; text: string; docId?: string }) => {
+  // Wave 3: preset tanpa mode — teks saja (router BE memutuskan intent).
+  const quick = useCallback((p: { text: string; docId?: string }) => {
     setPreset((cur) => ({ ...p, n: (cur?.n ?? 0) + 1 }));
     setSourcesOpen(false);
   }, []);

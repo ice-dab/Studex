@@ -11,7 +11,7 @@ import json
 import logging
 import os
 import re
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -88,6 +88,23 @@ class AskScopedRequest(NoNulModel):
         v = v.strip()
         if not v:
             raise ValueError("question must contain non-whitespace characters")
+        return v
+
+
+# S1b #2: riset terpandu dalam project. Pola modul: NoNulModel tanpa
+# extra="forbid" eksplisit (grep ConfigDict di modul ini kosong) — ikuti pola itu.
+class ResearchRunRequest(NoNulModel):
+    title: str = Field(min_length=1, max_length=300)
+    detail_question: str = Field(default="", max_length=2000)
+    method: str = Field(default="", max_length=2000)
+    type: Literal["full_scope_project"]
+
+    @field_validator("title")
+    @classmethod
+    def _title_not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("title must contain non-whitespace characters")
         return v
 
 
@@ -1190,6 +1207,30 @@ def _route_intent_llm(question: str, has_docs: bool) -> tuple[str, str, float]:
     return "chat", "fallback", 0.5
 
 
+# S1b #5: peta kebutuhan deklaratif per intent — teks dari map, bukan tebakan model.
+REQUIREMENTS = {
+    "advisor": [{"key": "document", "label": "file proposal (PDF/DOCX)"}],
+    "assistant": [{"key": "document", "label": "dokumen yang mau kamu tanya"}],
+    "literature": [{"key": "topic", "label": "topik riset"}],
+    "chat": [],
+    "clarify": [{"key": "document", "label": "file/dokumen"},
+                {"key": "topic", "label": "topik yang mau dicari"}],
+}
+
+
+def _missing_requirements(intent, has_docs, question="") -> list[dict]:
+    """S1b #5: kebutuhan belum terpenuhi untuk intent. advisor/assistant
+    tanpa dokumen -> entri document; literature tanpa topik -> entri topic;
+    clarify -> kedua entri clarify; selain itu []."""
+    if intent in ("advisor", "assistant") and not has_docs:
+        return list(REQUIREMENTS[intent])
+    if intent == "literature" and not (question or "").strip():
+        return list(REQUIREMENTS["literature"])
+    if intent == "clarify":
+        return list(REQUIREMENTS["clarify"])
+    return []
+
+
 async def _ilmu_classify(question: str) -> str:
     from .research import ilmu_chat
     from .prompt_guard import guard_system_user
@@ -1207,11 +1248,19 @@ async def _ilmu_classify(question: str) -> str:
 
 
 def _clarify_response(db: OrmSession, sess, question: str,
-                      scope_type: str, scope_id: str) -> dict:
+                      scope_type: str, scope_id: str, missing=None) -> dict:
     """Ragu -> bertanya balik (FE menampilkan tombol pilihan). Kontrak lama
-    tetap: session_id/answer/mode/citations + clarify_options baru."""
+    tetap: session_id/answer/mode/citations + clarify_options baru.
+
+    S1b #5: missing (dari REQUIREMENTS map) ditambahkan ke jawaban +
+    field requirements/missing; teks murni dari map, model tidak menebak.
+    """
     answer = ("Aku belum yakin maksudmu. Mau apa? (cari literature, "
               "tanya dokumen, evaluasi proposal, atau chat biasa)")
+    if missing:
+        labels = ", ".join(m["label"] for m in missing)
+        answer += (f" Supaya aku bisa bantu, aku butuh: {labels}. "
+                   "Unggah dulu, lalu kirim lagi pesanmu.")
     db.add(AskResult(session_id=sess.id, question=question, answer=answer,
                      mode="clarify", citations=[]))
     db.commit()
@@ -1219,7 +1268,9 @@ def _clarify_response(db: OrmSession, sess, question: str,
             "citations": [], "skipped_files": None, "grounded": False,
             "degraded_reason": None, "search_results": [],
             "sources_link": _sources_link(scope_type, scope_id),
-            "sources_count": 0, "clarify_options": list(INTENTS)}
+            "sources_count": 0, "clarify_options": list(INTENTS),
+            "requirements": missing or [],
+            "missing": [m["key"] for m in (missing or [])]}
 
 
 def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
@@ -1259,9 +1310,22 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
     # ambigu -> ILMU (timeout 3s), gagal -> clarify (bertanya balik).
     intent, route_method, route_conf = _route_intent_llm(
         req.question, has_docs=bool(docs))
-    # S1W4 FIX3: tanpa isi pertanyaan di log (privacy) — intent/method/conf/len.
-    log.info("router intent=%s method=%s conf=%.2f len=%d", intent,
-             route_method, route_conf, len(req.question or ""))
+    # S1b #5: requirement map hanya untuk jalur clarify; log tanpa isi
+    # pertanyaan (privacy) — tambah missing=<kunci koma> atau "-".
+    # Clarify dari rule advisor-tanpa-dokumen: kebutuhan = entri advisor
+    # (file proposal), bukan kedua entri clarify generik.
+    if intent == "clarify" and not docs and _ROUTER_ADV_RE.search(
+            re.sub(r"https?://\S+\.\S*|www\.\S+", " ", (req.question or "").lower())):
+        missing = _missing_requirements("advisor", has_docs=False,
+                                        question=req.question)
+    elif intent == "clarify":
+        missing = _missing_requirements(intent, has_docs=bool(docs),
+                                        question=req.question)
+    else:
+        missing = []
+    log.info("router intent=%s method=%s conf=%.2f len=%d missing=%s", intent,
+             route_method, route_conf, len(req.question or ""),
+             ",".join(m["key"] for m in missing) or "-")
     router_meta = {"method": route_method, "confidence": route_conf}
 
     all_chunks = []
@@ -1292,7 +1356,8 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
         all_chunks.extend(chunks)
     # S1 F1: clarify -> bertanya balik (BUKAN menebak), kontrak lama tetap.
     if intent == "clarify":
-        out = _clarify_response(db, sess, req.question, scope_type, scope_id)
+        out = _clarify_response(db, sess, req.question, scope_type, scope_id,
+                                missing=missing)
         out["intent"] = intent
         out["router"] = router_meta
         return out
@@ -1354,7 +1419,11 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
                 except Exception:  # noqa: BLE001 — ingest gagal -> catat jujur
                     ingest_notes.append({"ok": False, "url": u,
                                          "error": "ingest gagal"})
-        result = ask_general(req.question)
+        # S1b #6: personalisasi prompt (nickname independen personalize_ai)
+        # hanya lewat build_personal_context ter-guard.
+        from .me import build_personal_context
+        personal_ctx = build_personal_context(user)
+        result = ask_general(req.question, personal=personal_ctx)
         if ingest_notes:
             result = _answer_with_ingest(req.question, result, ingest_notes)
         # M8b poin 13 + poin 12-15: konteks project (nama + dokumen) untuk
@@ -1372,7 +1441,9 @@ def _do_ask(db: OrmSession, user: User, scope_type: str, scope_id: str,
                 "sources_link": _sources_link(scope_type, scope_id),
                 "sources_count": len(search_results),
                 "intent": intent, "router": router_meta}
-    result = ask_question(req.question, all_chunks)
+    # S1b #6: teruskan konteks personal ke ask_question (sebelumnya tidak).
+    from .me import build_personal_context
+    result = ask_question(req.question, all_chunks, build_personal_context(user))
     citations = _citations_with_provenance(result["citations"], provenance)
     db.add(AskResult(session_id=sess.id, question=req.question, answer=result["answer"],
                      mode=result["mode"], citations=citations))
@@ -1403,6 +1474,144 @@ def ask_project(wid: str, pid: str, req: AskScopedRequest, user: User = Depends(
     try:
         _owned_project(db, user, wid, pid)
         return _do_ask(db, user, "project", pid, req)
+    finally:
+        db.close()
+
+
+# ---- S1b #2: riset terpandu dalam project ----
+
+def _source_out(s: ProjectSource) -> dict:
+    """Serialisasi ProjectSource — SATU bentuk untuk list sources existing
+    (sources_list) dan research/run (S1b #2). Terjemahan on-read sama pola
+    sources_list (fallback jujur, tanpa panggilan jaringan baru di luar
+    translate_text existing)."""
+    from .citations import format_all as _fa
+    from .langdetect import translate_text
+
+    t_title, t_abstract, lang = s.translated_title, s.translated_abstract, s.language
+    if lang and lang != "en" and t_title is None and (s.title or "").strip():
+        t_title = translate_text(s.title or "")
+    if lang and lang != "en" and t_abstract is None and (s.abstract or "").strip():
+        t_abstract = translate_text(s.abstract or "")
+    return {"id": s.id, "origin": s.origin, "title": s.title,
+            "authors": s.authors or [], "year": s.year,
+            "doi": s.doi, "source_url": s.source_url,
+            "journal": s.journal, "abstract": s.abstract,
+            "language": lang,
+            "translated_title": t_title,
+            "translated_abstract": t_abstract,
+            "credibility": s.credibility,
+            "tier": tier_of(s.credibility or 0),
+            "citation_count": s.citation_count or 0,
+            "relevance": s.relevance,
+            "citations": _fa(s),
+            "score_explain": s.score_explain}
+
+
+def _prisma_summary(srcs: list[ProjectSource]) -> dict:
+    """Hitung ulang seperti sources_prisma untuk scope project pid:
+    stages/counts + citation_stats (#1)."""
+    by_stage: dict[str, list] = {"identified": [], "screened": [],
+                                 "included": [], "excluded": []}
+    for s in srcs:
+        cred = s.credibility or 0
+        by_stage["identified"].append(s)
+        if cred >= 50:
+            by_stage["screened"].append(s)
+        if cred >= 75:
+            by_stage["included"].append(s)
+        else:
+            by_stage["excluded"].append(s)
+    stages = []
+    for name in ("identified", "screened", "included", "excluded"):
+        stages.append({
+            "stage": name, "count": len(by_stage[name]),
+            "exclude_reasons": (
+                [f"credibility {s.credibility or 0} < 75 (tier {tier_of(s.credibility or 0)})"
+                 for s in by_stage["excluded"]] if name == "excluded" else [])})
+    citation_stats: dict[str, int] = {}
+    for s in sorted(by_stage["included"], key=lambda x: (x.year or 0)):
+        if s.year is not None:
+            citation_stats[str(s.year)] = citation_stats.get(str(s.year), 0) + 1
+    return {"stages": stages, "citation_stats": citation_stats,
+            "counts": {"total": len(srcs)}}
+
+
+def _paper_dict_credibility(paper: dict) -> int:
+    """Skor ProjectSource.credibility — fungsi skor sama dengan jalur save
+    paper existing (_paper_credibility -> score_paper), tapi input paper di
+    sini dict hasil literature_search (fields: title/doi/year/venue/authors/
+    credibility_score). Pakai credibility_score server bila ada; selain itu
+    hitung ulang via score_paper dari Paper(title/authors/year/journal/doi)
+    persis pola _paper_credibility. Gagal skor -> default 40 (pola lama)."""
+    cs = paper.get("credibility_score")
+    if isinstance(cs, (int, float)):
+        return max(0, min(100, int(cs)))
+    try:
+        from .credibility import score_paper
+        res = score_paper(Paper(
+            id="s1b-research-run", title=paper.get("title") or "",
+            authors=list(paper.get("authors") or []), year=paper.get("year"),
+            citation_count=int(paper.get("citation_count") or 0),
+            journal=paper.get("venue") or None, doi=paper.get("doi")))
+        return max(0, min(100, int(res.score)))
+    except Exception:  # noqa: BLE001 — skor pelengkap, jangan gagalkan run
+        return 40
+
+
+@router.post("/workspaces/{wid}/projects/{pid}/research/run")
+def research_run(wid: str, pid: str, req: ResearchRunRequest, user: User = Depends(current_user)) -> dict:
+    """S1b #2: riset terpandu — literature_search(title+detail+method) ->
+    simpan ProjectSource baru (dedup DOI/judul di project), SATU commit.
+    Hasil kosong -> 200 count 0."""
+    ask_rate_check(user.id)  # pola route ask existing (egress LLM/search)
+    db = _db()
+    try:
+        scope = _m8b(db, user, wid, pid)  # otorisasi scope, 404 lintas-user
+        query = " ".join(x for x in (req.title, req.detail_question, req.method)
+                         if x and x.strip()).strip()
+        papers = literature_search(query, limit=25,
+                                    context=_scope_context(db, wid, pid))
+        existing = _scope_sources(db, wid, pid)
+        seen_doi = {s.doi for s in existing if s.doi}
+        seen_title = {(s.title or "").strip().lower() for s in existing if s.title}
+        saved = 0
+        try:
+            for paper in papers or []:
+                doi = paper.get("doi")
+                title = (paper.get("title") or "").strip()
+                if doi and doi in seen_doi:
+                    continue
+                if title and title.lower() in seen_title:
+                    continue
+                db.add(ProjectSource(
+                    project_id=pid,
+                    origin=paper.get("source") or "manual",
+                    title=title, authors=list(paper.get("authors") or []),
+                    year=paper.get("year"), doi=doi,
+                    source_url=paper.get("url") or None,
+                    journal=paper.get("venue") or None,
+                    abstract=paper.get("abstract"),
+                    language=detect_language(title),
+                    credibility=_paper_dict_credibility(paper),
+                    citation_count=paper.get("citation_count"),
+                    relevance=(int(paper["relevance"])
+                               if isinstance(paper.get("relevance"), (int, float)) else None),
+                    score_explain={"signals": [],
+                                   "explanation": "Saved from guided research run (S1b #2)"}))
+                seen_doi.add(doi) if doi else None
+                if title:
+                    seen_title.add(title.lower())
+                saved += 1
+            db.commit()  # SATU commit di akhir (gagal -> rollback semua)
+        except Exception:
+            db.rollback()
+            raise
+        srcs = _scope_sources(db, wid, pid)
+        out = [_source_out(s) for s in srcs]
+        out.sort(key=lambda x: (x["relevance"] or 0, x["credibility"] or 0), reverse=True)
+        return {"query": query, "count": saved, "papers": out,
+                "prisma": _prisma_summary(srcs)}
     finally:
         db.close()
 
@@ -1580,9 +1789,16 @@ def sources_prisma(wid: str, pid: str | None = None,
         per_source: dict[str, int] = {}
         for s in srcs:
             per_source[s.origin or "manual"] = per_source.get(s.origin or "manual", 0) + 1
+        # S1b #1: citation_stats per tahun dari source included (cred>=75,
+        # definisi sama seperti stages di atas), urut tahun.
+        citation_stats: dict[str, int] = {}
+        for s in sorted(by_stage["included"], key=lambda x: (x.year or 0)):
+            if s.year is not None:
+                citation_stats[str(s.year)] = citation_stats.get(str(s.year), 0) + 1
         return {"scope": {"workspace_id": wid, "project_id": pid},
                 "stages": stages,
                 "per_source": per_source,
+                "citation_stats": citation_stats,
                 "counts": {"total": len(srcs)}}
     finally:
         db.close()
@@ -1677,36 +1893,13 @@ def sources_citation_style(wid: str, sid: str, pid: str | None = None,
 def sources_list(wid: str, pid: str | None = None,
                  user: User = Depends(current_user)) -> dict:
     """Poin 12-14: daftar source scope (workspace = gabungan project-nya),
-    tiap paper: credibility (skor+tier), citation_count, relevansi."""
-    from .citations import format_all as _fa
+    tiap paper: credibility (skor+tier), citation_count, relevansi.
+    Serialisasi lewat _source_out — bentuk yang SAMA dengan research/run (#2).
+    """
     db = _db()
     try:
         srcs = _m8b(db, user, wid, pid).sources()
-        out = []
-        from .langdetect import translate_text  # M8b B7
-
-        for s in srcs:
-            # B7: terjemahan judul/abstrak paper non-EN, dihitung on-read bila
-            # belum ada (fallback jujur bila LLM tidak aktif; tanpa LLM tetap
-            # memberi label bahasa supaya UI tidak berpura-pura EN).
-            t_title, t_abstract, lang = s.translated_title, s.translated_abstract, s.language
-            if lang and lang != "en" and t_title is None and (s.title or "").strip():
-                t_title = translate_text(s.title or "")
-            if lang and lang != "en" and t_abstract is None and (s.abstract or "").strip():
-                t_abstract = translate_text(s.abstract or "")
-            out.append({"id": s.id, "origin": s.origin, "title": s.title,
-                        "authors": s.authors or [], "year": s.year,
-                        "doi": s.doi, "source_url": s.source_url,
-                        "journal": s.journal, "abstract": s.abstract,
-                        "language": lang,
-                        "translated_title": t_title,
-                        "translated_abstract": t_abstract,
-                        "credibility": s.credibility,
-                        "tier": tier_of(s.credibility or 0),
-                        "citation_count": s.citation_count or 0,
-                        "relevance": s.relevance,
-                        "citations": _fa(s),
-                        "score_explain": s.score_explain})
+        out = [_source_out(s) for s in srcs]
         out.sort(key=lambda x: (x["relevance"] or 0, x["credibility"] or 0), reverse=True)
         return {"scope": {"workspace_id": wid, "project_id": pid},
                 "sources": out}

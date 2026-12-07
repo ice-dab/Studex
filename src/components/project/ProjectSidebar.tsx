@@ -13,6 +13,7 @@ import { useProject } from "./ProjectShell";
 import { AccountMenu } from "@/components/v2/AccountMenu";
 import { C, tr } from "./copy";
 import { M as M8, tr as tr8 } from "@/components/m8/copy";
+import { researchBus } from "./researchBus";
 
 const ROW = "flex min-h-[44px] w-full items-center gap-3 rounded-[var(--radius-sm)] px-3 text-[16px] text-[var(--ink-2)] transition-colors hover:bg-[var(--hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]";
 
@@ -118,6 +119,23 @@ export function ProjectSidebar({
           {t(C.newProject)}
         </button>
       </nav>
+
+      {/* S1b #2: bagian Research — buka panel riset + form terpandu di project
+          AKTIF (bukan redirect /research/new). Hanya scope project. */}
+      {scope === "project" && (
+        <nav aria-label={t(C.research)} className="flex flex-col gap-1">
+          <p className="px-3 text-[14px] text-[var(--muted)]">{t(C.research)}</p>
+          <button
+            type="button"
+            onClick={() => { onNavigate?.(); researchBus.open(); }}
+            className={ROW}
+            data-testid="pj-research"
+          >
+            <V2Icon name="search" size={16} strokeWidth={1.5} className="shrink-0 text-[var(--muted)]" />
+            {t(C.researchPanelTitle)}
+          </button>
+        </nav>
+      )}
 
       {/* FIXER 7e8b155c: Research Assistant (chat General) aktif saat ini di scope workspace. */}
       <nav aria-label="Tools" className="flex flex-col gap-1 border-t border-[var(--line)] pt-4">
