@@ -78,24 +78,21 @@ export function Bar({ pct, color }: { pct: number; color: string }) {
 // Reference (Primitives.tsx): rect 32 rx-8 fill #0F766E, document path
 // stroke #FAFAF8 2.2, check stroke 2.4 — drawn on a 32 viewBox.
 export function LogoMark({ size = 32, className = "" }: { size?: number; className?: string }) {
+  // Situdex concept-2 symbol (buku terbuka + lensa) — teal #0E6F59, aksen #A3291F.
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 32 32"
+      viewBox="0 0 128 128"
       fill="none"
       aria-hidden="true"
       className={className}
     >
-      <rect width="32" height="32" rx="8" fill="#0F766E" />
-      <path
-        d="M20 6.5H10.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V12.5L20 6.5Z"
-        stroke="#FAFAF8"
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
-      <path d="M19.5 6.5v6h5" stroke="#FAFAF8" strokeWidth="2.2" strokeLinejoin="round" />
-      <path d="m13 18.5 2.5 2.5 5-5.5" stroke="#FAFAF8" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="64" cy="42" r="26" fill="none" stroke="#0E6F59" strokeWidth="7" />
+      <line x1="64" y1="68" x2="64" y2="80" stroke="#0E6F59" strokeWidth="7" strokeLinecap="round" />
+      <circle cx="55" cy="35" r="5.5" fill="#A3291F" />
+      <path d="M62 74 C48 66 32 66 20 72 L20 108 C32 102 48 102 62 110 Z" fill="#0E6F59" />
+      <path d="M66 74 C80 66 96 66 108 72 L108 108 C96 102 80 102 66 110 Z" fill="#0E6F59" />
     </svg>
   );
 }
@@ -105,7 +102,9 @@ export function Logo({ size = 32, dark = false }: { size?: number; dark?: boolea
   return (
     <span className="flex items-center gap-2.5">
       <LogoMark size={size} />
-      <span className={`font-serif text-lg font-semibold ${dark ? "text-white" : "text-ink2"}`}>Situdex</span>
+      <span className={`font-serif text-lg font-semibold ${dark ? "text-white" : "text-[#0E6F59]"}`}>
+        Situd<span className={dark ? "" : "text-[#A3291F]"}>ex</span>
+      </span>
     </span>
   );
 }

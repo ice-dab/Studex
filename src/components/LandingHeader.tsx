@@ -33,13 +33,16 @@ export function LangToggle({ compact = false }: { compact?: boolean }) {
 export function Logo({ height = "h-9" }: { height?: string }) {
   return (
       <Link href="/" className="flex min-h-[44px] items-center gap-2" aria-label="Situdex — home">
-      <span aria-hidden="true" className={`flex ${height} w-9 items-center justify-center rounded-lg bg-teal`}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+      <span aria-hidden="true" className={`flex ${height} w-9 items-center justify-center`}>
+        <svg width="28" height="28" viewBox="0 0 128 128" role="img" aria-hidden="true" focusable="false">
+          <circle cx="64" cy="42" r="26" fill="none" stroke="#0E6F59" strokeWidth="7" />
+          <line x1="64" y1="68" x2="64" y2="80" stroke="#0E6F59" strokeWidth="7" strokeLinecap="round" />
+          <circle cx="55" cy="35" r="5.5" fill="#A3291F" />
+          <path d="M62 74 C48 66 32 66 20 72 L20 108 C32 102 48 102 62 110 Z" fill="#0E6F59" />
+          <path d="M66 74 C80 66 96 66 108 72 L108 108 C96 102 80 102 66 110 Z" fill="#0E6F59" />
         </svg>
       </span>
-      <span className="font-sans text-[16px] font-semibold text-ink">Situdex</span>
+      <span className="font-serif text-[18px] font-semibold text-[#0E6F59]">Situd<span className="text-[#A3291F]">ex</span></span>
     </Link>
   );
 }

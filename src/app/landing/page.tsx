@@ -5,7 +5,7 @@ const description =
   "Situdex grades every source on four visible signals — citation band, retraction status, predatory checklist and metadata — so you know what is safe to cite before you cite it. Product previews on this page are illustrative mockups with sample data.";
 
 export const metadata: Metadata = {
-  title: "Situdex — Credibility you can see",
+  title: { absolute: "Situdex — Credibility you can see" },
   description,
   alternates: { canonical: "/landing" },
   openGraph: {
