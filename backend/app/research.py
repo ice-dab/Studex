@@ -7,8 +7,10 @@ replaced with [unsourced] — never a fabricated citation.
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import re
+import time
 from typing import Any
 
 import httpx
@@ -110,6 +112,35 @@ def papers_per_year(journals: list[TopicJournal]) -> dict[str, int]:
     return {str(y): hist[y] for y in sorted(hist)}
 
 
+log = logging.getLogger(__name__)
+
+# s2ui3: header rate-limit/quota ILMU yang relevan (case-insensitive saat dibaca)
+_RATELIMIT_HEADERS = (
+    "x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset-after",
+    "x-quota-remaining",
+)
+
+
+def _ratelimit_info(r: httpx.Response) -> dict[str, str] | None:
+    """Ambil header rate-limit/quota yang ADA saja (case-insensitive). None bila kosong."""
+    out: dict[str, str] = {}
+    for name in _RATELIMIT_HEADERS:
+        v = r.headers.get(name)  # httpx headers case-insensitive
+        if v is not None:
+            out[name] = v
+    return out or None
+
+
+def _log_ilmu_chat(event: dict[str, Any], warning: bool, exc: BaseException | None = None) -> None:
+    # s2ui3: satu baris json-ish; TIDAK ada teks user / Authorization / key.
+    if exc is not None:
+        event["error"] = type(exc).__name__
+    if warning:
+        log.warning("ilmu_chat %s", event)
+    else:
+        log.info("ilmu_chat %s", event)
+
+
 async def ilmu_chat(messages: list[dict[str, str]], max_tokens: int = 600) -> str:
     """Call OpenAI-compatible ILMU endpoint. Raises on failure (caller handles)."""
     base = os.environ.get("ILMU_BASE_URL", "http://localhost:20128/v1").rstrip("/")
@@ -121,10 +152,29 @@ async def ilmu_chat(messages: list[dict[str, str]], max_tokens: int = 600) -> st
         "max_tokens": max_tokens,
         "temperature": 0.2,
     }
-    async with httpx.AsyncClient(timeout=60) as client:
-        r = await client.post(f"{base}/chat/completions", headers=headers, json=payload)
-        r.raise_for_status()
-        return r.json()["choices"][0]["message"]["content"]
+    t0 = time.monotonic()
+    try:
+        async with httpx.AsyncClient(timeout=60) as client:
+            r = await client.post(f"{base}/chat/completions", headers=headers, json=payload)
+            latency_ms = round((time.monotonic() - t0) * 1000)
+            rl = _ratelimit_info(r)
+            _log_ilmu_chat(
+                {"event": "ilmu_chat", "status": r.status_code, "model": payload["model"],
+                 "latency_ms": latency_ms, "ratelimit": rl},
+                warning=r.status_code == 429,
+            )
+            r.raise_for_status()
+            return r.json()["choices"][0]["message"]["content"]
+    except Exception as e:  # noqa: BLE001 — log WARNING, tetap raise (kontrak caller tidak berubah)
+        latency_ms = round((time.monotonic() - t0) * 1000)
+        resp = getattr(e, "response", None)
+        status = resp.status_code if resp is not None else None
+        _log_ilmu_chat(
+            {"event": "ilmu_chat", "status": status, "model": payload["model"],
+             "latency_ms": latency_ms, "ratelimit": None},
+            warning=True, exc=e,
+        )
+        raise
 
 
 def _source_list(journals: list[TopicJournal]) -> str:

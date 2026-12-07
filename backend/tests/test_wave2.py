@@ -483,9 +483,12 @@ def test_profile_length_and_validation_422(client):
     # valid still passes
     r = client.post("/api/profile", json={**base, "extra_answers": {"q1": "a1"}}, headers=h)
     assert r.status_code == 200
-    # language normalized lowercase
+    # s2ui5: kontrak 2 bahasa (en/ms) — "ID" kini invalid
     r = client.post("/api/profile", json={**base, "preferred_language": "ID"}, headers=h)
-    assert r.status_code == 200 and r.json()["preferred_language"] == "id"
+    assert r.status_code == 422
+    # ms valid, normalized lowercase
+    r = client.post("/api/profile", json={**base, "preferred_language": "MS"}, headers=h)
+    assert r.status_code == 200 and r.json()["preferred_language"] == "ms"
 
 
 def test_purpose_invalid_422(client, monkeypatch):

@@ -12,8 +12,11 @@ Upgrade: fasttext lid.176 bila misklasifikasi jadi masalah.
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 from typing import Any
+
+log = logging.getLogger(__name__)
 
 # rentang karakter khas (satu bahasa paling spesifik menang)
 # ponytail: 6 bahasa yang muncul di OpenAlex paling sering di Eropa/Asia;
@@ -106,8 +109,16 @@ def translate_text(text: str, target: str = "en",
             if out:
                 return {"text": out, "language": lang, "mode": "llm"}
         except Exception as ex:  # noqa: BLE001 — fallback jujur, never raise
+            # s2ui3: WARNING structured — teks user TIDAK di-log (hanya panjang)
             if _is_timeout(ex):
-                pass  # timeout: fallback
+                log.warning("translate_fallback %s", {
+                    "event": "translate_fallback", "reason": "llm_timeout",
+                    "language": lang, "text_len": len(text or "")})
+            else:
+                log.warning("translate_fallback %s", {
+                    "event": "translate_fallback", "reason": "llm_unavailable",
+                    "language": lang, "text_len": len(text or ""),
+                    "error": type(ex).__name__})
     return {"text": text, "language": lang, "mode": "fallback"}
 
 

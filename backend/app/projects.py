@@ -789,13 +789,26 @@ def _doi_of(url: str | None) -> str | None:
 
 def _paper_credibility(req: PaperDocumentRequest) -> int:
     """S1 B3: skor 0-100 untuk ProjectSource.credibility — dari kredibilitas
-    paper bila field cukup, else default 40 (manual-save)."""
+    paper bila field cukup, else default 40 (manual-save).
+
+    s2ui4 fix (RUN_ID=s2ui4-20261207-owl): authors diambil dari req.authors
+    (dulu hardcoded [] -> score_paper -10 metadata authors kosong -> paper
+    lengkap pun tersimpan 67 < 75 PRISMA Included; bukti a3
+    s2ui4-prod-baseline.txt). citation_count tetap 0 (tidak ada di request).
+    Defensif (pola _paper_dict_credibility): bila skema request kelak punya
+    field credibility_score, pakai nilai 0<=x<=100 itu apa adanya.
+    """
+    cs = getattr(req, "credibility_score", None)
+    if isinstance(cs, (int, float)) and 0 <= cs <= 100:
+        return max(0, min(100, int(cs)))
     try:
         from .credibility import score_paper
 
         res = score_paper(Paper(
-            id="s1-save", title=req.title, authors=[], year=req.year,
-            citation_count=0, journal=req.venue or None, doi=_doi_of(req.url)))
+            id="s1-save", title=req.title,
+            authors=[a.strip() for a in (req.authors or "").split(",") if a.strip()],
+            year=req.year, citation_count=0,
+            journal=req.venue or None, doi=_doi_of(req.url)))
         return max(0, min(100, int(res.score)))
     except Exception:  # noqa: BLE001 — skor pelengkap, jangan gagalkan save
         return 40

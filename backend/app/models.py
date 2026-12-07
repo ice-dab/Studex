@@ -171,8 +171,10 @@ class ProfileRequest(NoNulModel):
     @classmethod
     def _lang(cls, v: str) -> str:
         v = v.lower()
-        if v not in ("en", "id"):
-            raise ValueError("preferred_language must be 'en' or 'id'")
+        # s2ui5: demo EN+BM — "id" keluar dari locale produk (hackathon terms 9.3).
+        # Data lama "id" tetap aman: kolom string, GET profile read polos tanpa validator.
+        if v not in ("en", "ms"):
+            raise ValueError("preferred_language must be 'en' or 'ms'")
         return v
 
     @field_validator("extra_answers")
